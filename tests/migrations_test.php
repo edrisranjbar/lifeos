@@ -23,7 +23,9 @@ function database(): PDO {
 }
 try {
     $db = database();
-    check(life_os_migrate($db) === 4, 'Fresh database receives all four migrations');
+    check(life_os_migrate($db) === LIFE_OS_SCHEMA_VERSION, 'Fresh database runs every migration');
+    check(life_os_schema_version($db) === LIFE_OS_SCHEMA_VERSION, 'Current schema version is recorded');
+    check((int) $db->query('SELECT COUNT(*) FROM notepad_revisions')->fetchColumn() === 0, 'Fresh Notepad revision table is empty');
     check((int) $db->query('SELECT COUNT(*) FROM mail_accounts')->fetchColumn() === 0 && (int) $db->query('SELECT COUNT(*) FROM mail_digests')->fetchColumn() === 0, 'Mail tables created empty');
     check((int) $db->query("SELECT COUNT(*) FROM app_users WHERE id = 1 AND role = 'admin' AND active = 1")->fetchColumn() === 1, 'Fresh database has an active original administrator');
     check((int) $db->query('SELECT COUNT(*) FROM habits')->fetchColumn() === 3, 'First setup seeds defaults');
@@ -35,18 +37,18 @@ try {
     // Simulate an existing installation that has no migration history.
     $db->exec('DROP TABLE schema_migrations');
     file_put_contents($fixture . '/config.php', "<?php return ['db_host'=>'127.0.0.1','db_name'=>'unused','db_user'=>'root','db_password'=>''];");
-    check(life_os_migrate($db) === 4, 'Unversioned installation upgrades without bootstrap password');
+    check(life_os_migrate($db) === LIFE_OS_SCHEMA_VERSION, 'Unversioned installation upgrades without bootstrap password');
     check($db->query('SELECT password_hash FROM app_users WHERE id = 1')->fetchColumn() === $hash, 'Original account keeps its password hash');
     check((int) $db->query("SELECT user_id FROM app_state WHERE state_key='preserve'")->fetchColumn() === 1, 'Existing records belong to the original account');
     check($db->query("SELECT GROUP_CONCAT(column_name ORDER BY seq_in_index) FROM information_schema.statistics WHERE table_schema = DATABASE() AND table_name = 'app_state' AND index_name = 'PRIMARY'")->fetchColumn() === 'user_id,state_key', 'State documents are unique per account');
     $db->exec("INSERT INTO app_state (user_id, state_key, state_value) VALUES (2, 'preserve', 'second account')");
     check($db->query("SELECT state_value FROM app_state WHERE user_id = 1 AND state_key='preserve'")->fetchColumn() === '{"unknown":{}}', 'Another account can reuse a key without touching the original');
     check($db->query('SELECT password_hash FROM app_credentials')->fetchColumn() === $hash, 'Credentials preserved');
-    check($db->query("SELECT state_value FROM app_state WHERE state_key='preserve'")->fetchColumn() === '{"unknown":{}}', 'State bytes preserved');
+    check($db->query("SELECT state_value FROM app_state WHERE user_id=1 AND state_key='preserve'")->fetchColumn() === '{"unknown":{}}', 'State bytes preserved');
     check((int) $db->query('SELECT COUNT(*) FROM habits')->fetchColumn() === 0, 'Existing empty installation not seeded');
     $db->exec('DELETE FROM schema_migrations WHERE version >= 2');
     $db->exec('DROP TABLE login_throttle');
-    check(life_os_migrate($db) === 3, 'Prototype version one upgrades');
+    check(life_os_migrate($db) === LIFE_OS_SCHEMA_VERSION - 1, 'Prototype version one upgrades');
     check((int) $db->query('SELECT COUNT(*) FROM login_throttle')->fetchColumn() === 0, 'Throttle table restored by upgrade');
     // A real version 2 installation upgrades to accounts with its data owned by the original account.
     file_put_contents($fixture . '/config.php', '<?php return ' . var_export($fixtureConfig, true) . ';');
@@ -56,12 +58,39 @@ try {
     $old->exec('INSERT INTO schema_migrations (version) VALUES (1), (2)');
     $old->exec("INSERT INTO app_state (state_key, state_value) VALUES ('edi_notes_v1', 'owner notes')");
     $oldHash = $old->query('SELECT password_hash FROM app_credentials')->fetchColumn();
-    check(life_os_migrate($old) === 2, 'Version 2 installation applies the accounts and mail migrations');
+    check(life_os_migrate($old) === LIFE_OS_SCHEMA_VERSION - 2, 'Version 2 installation upgrades through current schema');
     check($old->query("SELECT CONCAT(role, ':', active, ':', password_hash) FROM app_users WHERE id = 1")->fetchColumn() === 'admin:1:' . $oldHash, 'Original sign-in becomes the active administrator');
     check((int) $old->query("SELECT user_id FROM app_state WHERE state_key = 'edi_notes_v1'")->fetchColumn() === 1, 'Version 2 records belong to the original account');
     check((int) $old->query('SELECT COUNT(*) FROM habits WHERE user_id = 1')->fetchColumn() === (int) $old->query('SELECT COUNT(*) FROM habits')->fetchColumn(), 'Version 2 habits belong to the original account');
     $old->exec("INSERT INTO categories (user_id, name, created_at) VALUES (2, 'Focus', 'now')");
     check((int) $old->query("SELECT COUNT(*) FROM categories WHERE name = 'Focus'")->fetchColumn() === 2, 'Category names are unique per account, not globally');
+    // Version 4 had Notepad documents but no revision table. Preserve both
+    // accounts' original bytes and create exactly one snapshot per document.
+    $v4 = database();
+    $v4->exec('CREATE TABLE schema_migrations (version INT UNSIGNED PRIMARY KEY, applied_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP) ENGINE=InnoDB');
+    life_os_schema_initial($v4);
+    life_os_schema_upgrade($v4);
+    life_os_schema_users($v4);
+    life_os_schema_mail($v4);
+    $v4->exec('INSERT INTO schema_migrations (version) VALUES (1), (2), (3), (4)');
+    $documents = [
+        1 => ['id' => 'same-note', 'title' => 'First note', 'body' => '# First body', 'format' => 'markdown'],
+        2 => ['id' => 'same-note', 'title' => 'Second note', 'body' => '<p>Second body</p>', 'format' => 'html'],
+    ];
+    $state = $v4->prepare("INSERT INTO app_state (user_id, state_key, state_value) VALUES (?, 'edi_notepad_v1', ?)");
+    foreach ($documents as $account => $note) $state->execute([$account, json_encode(['notes' => [$note]], JSON_THROW_ON_ERROR)]);
+    check(life_os_migrate($v4) === LIFE_OS_SCHEMA_VERSION - 4, 'Version 4 upgrades through current schema');
+    $revisions = $v4->query('SELECT user_id, note_id, event, snapshot FROM notepad_revisions ORDER BY user_id')->fetchAll(PDO::FETCH_ASSOC);
+    check(count($revisions) === count($documents), 'Each account receives its own initial Notepad revision');
+    foreach ($revisions as $revision) {
+        $account = (int) $revision['user_id'];
+        check(isset($documents[$account]) && $revision['note_id'] === 'same-note' && $revision['event'] === 'saved'
+            && json_decode($revision['snapshot'], true, flags: JSON_THROW_ON_ERROR) === $documents[$account], 'Notepad snapshot preserves the corresponding account document');
+    }
+    $preserved = $v4->query("SELECT user_id, state_value FROM app_state WHERE state_key='edi_notepad_v1' ORDER BY user_id")->fetchAll(PDO::FETCH_KEY_PAIR);
+    check($preserved === array_map(static fn(array $note): string => json_encode(['notes' => [$note]], JSON_THROW_ON_ERROR), $documents), 'Original Notepad documents are unchanged');
+    check(life_os_migrate($v4) === 0 && (int) $v4->query('SELECT COUNT(*) FROM notepad_revisions')->fetchColumn() === count($documents), 'Repeated runs never duplicate the Notepad revisions');
+
     $db->exec('INSERT INTO schema_migrations (version) VALUES (99)');
     try { life_os_migrate($db); throw new LogicException('Future schema accepted'); }
     catch (RuntimeException $error) { check(str_contains($error->getMessage(), 'newer'), 'Future schemas rejected'); }

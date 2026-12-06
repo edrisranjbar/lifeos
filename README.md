@@ -102,7 +102,7 @@ Dates follow **Asia/Tehran**. The weather card shows Qeshm Island via Open-Meteo
 
 ## Talk to your Life OS with AI
 
-Edi Life OS ships with an optional [MCP](https://modelcontextprotocol.io) server that exposes **15 tools** across your dashboard, goals, tasks, habits, finances and notes. Connect it to Claude Desktop, Claude Code or any MCP client and ask in plain language:
+Edi Life OS ships with an optional [MCP](https://modelcontextprotocol.io) server that exposes **18 tools** across your dashboard, goals, tasks, habits, finances and notes. Connect it to Claude Desktop, Claude Code or any MCP client and ask in plain language:
 
 > *"Show me my LifeOS dashboard."*
 >
