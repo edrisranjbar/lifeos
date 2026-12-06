@@ -1,6 +1,6 @@
 # LifeOS backend migration review
 
-Baseline: `cae6873`. This is a separate, test-only Laravel runtime, not a production cutover. One pull request contains the migration; commits within it isolate reviewable changes. Existing public browser paths, static UI, MCP tool definitions and MySQL tables stay stable.
+Baseline: `cae6873`. This is a separate, test-only Laravel runtime, not a production cutover. One pull request contains the migration; commits within it isolate reviewable changes. Existing browser paths, MCP tool definitions and MySQL tables stay stable. The frontend commits address pre-existing language and number-format failures without changing app data.
 
 ## Contract inventory
 
@@ -20,7 +20,7 @@ Do not enable on live data until a copied MySQL fixture proves account isolation
 
 ## Release risk review
 
-- Compatibility is the goal of the preview, not framework substitution for its own sake. The UI, SQL migrations, legacy Docker entry point, release tags and MCP implementation are not changed. The new runtime is opt-in and shares the same persistent formats. A separate Laravel session cookie avoids accidentally accepting a previous session after swapping runtimes.
+- Compatibility is the goal of the preview, not framework substitution for its own sake. SQL migrations, the legacy Docker entry point, release tags and MCP implementation are not changed. The new runtime is opt-in and shares the same persistent formats. A separate Laravel session cookie avoids accidentally accepting a previous session after swapping runtimes.
 - Verified test coverage includes both anonymous and authenticated routing, separate bearer auth, active accounts, private Notes, safe redirects, login/logout CSRF, account-data isolation, stale revisions, password-change revocation, login throttling, and cross-account attachment access. The smoke tests also check that the legacy HTTP runtime can read state written via Laravel.
-- Baseline is not fully green: the existing frontend suite reports six failures around due alerts and translation parity; MCP tests expecting 15 tool schemas see 18; the original schema regression expects four migrations although HEAD registers five. These failures are outside the Laravel directories and not changed by this migration. They should be fixed separately before replacing the default runtime.
-- Still required before deployment: production-like reverse proxy and secure cookies, a sanitized existing-data rehearsal with state backups and attachment volumes, and mock plus staging validation of actual IMAP, AI and weather workflows. Do not mark the draft safe to merge because the test-only HTTP contract passes.
+- The known baseline test failures have been fixed in follow-up commits. A clean local fixture passed 38 frontend tests, 17 MCP tests (the optional live legacy integration was not run), PHPUnit and the existing isolated PHP checks, 30 schema assertions, and 63 Laravel HTTP contract checks. The local database was MariaDB 11.8.9 with PHP 8.4.28. The separate Laravel preview workflow checks the opt-in runtime on the CI MySQL 8/PHP 8.3 service without hiding failures in the existing workflow.
+- Still required before deployment: production-like reverse proxy and secure cookies, a sanitized existing-data rehearsal with state backups and attachment volumes, and mock plus staging validation of actual IMAP, AI and weather workflows. Merging an opt-in preview is not permission to change the production runtime.

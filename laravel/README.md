@@ -29,4 +29,4 @@ With Node.js 22+ and a **dedicated disposable localhost MySQL** service:
 
     LIFEOS_TEST_DB_PORT=3308 LIFEOS_TEST_DB_PASSWORD=fixture-only-password bash laravel/tests/run-http-contract.sh
 
-The runner refuses to override an existing root config, creates a randomly named fixture database, binds the app to localhost, then removes only its own fixture. CI can run this same command against a disposable MySQL service. See the [pre-migration review](../docs/laravel-backend-review.md) for preserved contracts and residual release risks.
+The runner refuses to override an existing root config, creates a randomly named fixture database, binds the app to localhost, then removes only its own fixture. The separate Laravel preview workflow runs the same command against a disposable MySQL service while the existing core tests remain independent. See the [pre-migration review](../docs/laravel-backend-review.md) for preserved contracts and residual release risks.
