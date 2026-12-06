@@ -5,7 +5,8 @@
 // shared Kanban document is never written from here.
 
 const tr = (...args) => globalThis.window?.lifeOsI18n?.t(...args) ?? args[0];
-const num = value => globalThis.window?.lifeOsI18n?.number(value) ?? String(value);
+const defaultNumber = new Intl.NumberFormat('en-US');
+const num = value => globalThis.window?.lifeOsI18n?.number(value) ?? defaultNumber.format(value);
 const DAY = 86400000;
 const ICONS = {
   bell: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>',

@@ -5,12 +5,11 @@
   const KEY = 'edi_language_v1';
   // Per-device hint so the first paint already has the right direction.
   const HINT = 'lifeos-language';
-  const VERSION = 'overview-compact-1';
+  const VERSION = 'shipped-locales-1';
+  // Only list translations that this build actually ships.
   const LANGUAGES = [
     { code: 'en', name: 'English', dir: 'ltr', locale: null },
-    { code: 'fr', name: 'Français', dir: 'ltr', locale: 'fr-FR' },
     { code: 'fa', name: 'فارسی', dir: 'rtl', locale: 'fa-IR-u-ca-gregory' },
-    { code: 'ar', name: 'العربية', dir: 'rtl', locale: 'ar-u-nu-arab-ca-gregory' },
   ];
   const find = code => LANGUAGES.find(language => language.code === code) || LANGUAGES[0];
   const root = document.documentElement;

@@ -1,0 +1,16 @@
+{
+  "name": "edicodes/lifeos-laravel",
+  "description": "LifeOS experimental Laravel transport",
+  "type": "project",
+  "require": {
+    "php": "^8.3",
+    "laravel/framework": "^13.0",
+    "ext-mbstring": "*",
+    "ext-pdo": "*"
+  },
+  "autoload": {"psr-4": {"LifeOS\\": "app/"}},
+  "config": {"sort-packages": true, "optimize-autoloader": true,
+    "platform": {
+      "php": "8.3.0"
+    }}
+}

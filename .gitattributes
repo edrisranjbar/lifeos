@@ -17,3 +17,5 @@
 /composer.json export-ignore
 /composer.lock export-ignore
 /phpunit.xml export-ignore
+
+/laravel export-ignore
