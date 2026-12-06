@@ -8,4 +8,6 @@ The PHP static-file handler allows JSON only at the public `assets/i18n/fa.json`
 
 Names, notes, descriptions, amounts, record identifiers, and stored dates are not translated or rewritten. Variable values such as usernames and task titles remain unchanged inside translated messages. Existing built-in Kanban workflow column names are translated for display while their stored names remain intact.
 
-For interface changes, keep dictionary placeholders identical to their English keys and bump the changed browser assets' query versions. `tests/i18n-keys.mjs` collects markup, translation calls, and explicitly listed runtime keys. Run Persian coverage with `node --test --test-name-pattern="fa:|Persian|t\(" tests/i18n.test.mjs`, plus the affected browser tests. Arabic remains unfinished: its translation dictionary has not been supplied, so the Arabic-specific coverage tests still fail.
+For interface changes, keep dictionary placeholders identical to their English keys and bump the changed browser assets' query versions. `tests/i18n-keys.mjs` collects markup, translation calls, and explicitly listed runtime keys. Run `node --test tests/i18n.test.mjs`, plus the affected browser tests. Tests check that every available language ships its dictionary and covers all interface strings and placeholders.
+
+French and Arabic are not offered until their dictionaries ship. Older preferences for an unavailable locale fall back to English without rewriting the account preference or changing the direction of any note content.

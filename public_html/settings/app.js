@@ -159,7 +159,7 @@
   }); };
   addEventListener('scroll',spy,{passive:true}); addEventListener('resize',spy);
   // Browser notifications for due items; the bell panel in the top bar shares this setting.
-  import('/assets/due-alerts.js?v=due-alerts-1').then(due=>{
+  import('/assets/due-alerts.js?v=shipped-locales-1').then(due=>{
     const button=$('dueNotifyToggle');
     const sync=()=>{
       if (!due.notificationsSupported()) { button.hidden=true; $('dueNotifyHint').textContent=t('This browser does not support notifications.'); return; }
