@@ -128,3 +128,23 @@ test('Notepad write tools preserve source as data and use the declared methods',
     ['DELETE', '/notepad/my%2Fnote', undefined],
   ]);
 });
+
+test('task search and custom fields use the API contract, including Unicode limits', async () => {
+  const calls = [];
+  const tools = toolDefinitions({ request: async (...args) => { calls.push(args); return {}; } });
+  const query = tools.find(t => t.name === 'lifeos_query');
+  const create = tools.find(t => t.name === 'lifeos_create_task');
+  const update = tools.find(t => t.name === 'lifeos_update_task');
+  assert.equal((await executeTool(query, {type:'tasks', source:'kanban', q:'linkedin:123'})).isError, undefined);
+  assert.deepEqual(calls[0], ['GET', '/tasks', {query:{source:'kanban', q:'linkedin:123'}}]);
+  assert.equal((await executeTool(query, {type:'task', id:'one', q:'linkedin:123'})).isError, true);
+  const card = {source:'kanban',board_id:'b',column_id:'c',title:'Job'};
+  const unicode = {name:'🚀'.repeat(60),value:'🧪'.repeat(500)};
+  assert.equal((await executeTool(create, {...card,custom_fields:[unicode]})).isError, undefined);
+  assert.deepEqual(calls[1][2].body.custom_fields,[unicode]);
+  assert.equal((await executeTool(create, {...card,custom_fields:[{name:unicode.name+'a'}]})).isError,true);
+  assert.equal((await executeTool(create, {...card,custom_fields:[{name:'Name',value:unicode.value+'a'}]})).isError,true);
+  assert.equal((await executeTool(create, {source:'goal',goal_id:'g',title:'Goal',custom_fields:[unicode]})).isError,true);
+  assert.equal((await executeTool(update, {id:'one',patch:{custom_fields:[]}})).isError,undefined);
+  assert.deepEqual(calls[2][2].body,{custom_fields:[]});
+});
