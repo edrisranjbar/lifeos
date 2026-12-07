@@ -1,8 +1,8 @@
 import { mountFocusAudio } from './focus-audio.js?v=issue19-1';
 import { remainingSeconds, nextMode } from './timer.mjs';
-import { mountDashboard, refreshDashboard } from './dashboard.js?v=translation-2';
-import { mountMobileNavigation } from './mobile-nav.js?v=todo-i18n-2';
-import { mountDueAlerts } from './due-alerts.js?v=translation-2';
+import { mountDashboard, refreshDashboard } from './dashboard.js?v=workspace-dates-1';
+import { mountMobileNavigation } from './mobile-nav.js?v=sidebar-1';
+import { mountDueAlerts } from './due-alerts.js?v=workspace-dates-1';
 await window.appStorageReady;
 const {t,number,digits}=window.lifeOsI18n;
 mountDashboard();
@@ -65,7 +65,7 @@ let focusAudio=null;
 // Adopt focus state saved by another tab or device so the timer and Overview agree.
 addEventListener('app-storage-change',()=>{const raw=appStorage.getItem('edi_focus_v1');if(!raw||raw===JSON.stringify(data))return;let next;try{next=JSON.parse(raw)}catch{return}if(!next||typeof next!=='object')return;data={history:[],lengths:{focus:25,short:5,long:15},mode:'focus',remaining:1500,deadline:null,round:0,...next};for(const mode of ['focus','short','long'])$(mode+'Length').value=data.lengths[mode];focusAudio?.sync(data.soundtrack);render()});
 function save(){try{appStorage.setItem('edi_focus_v1',JSON.stringify(data))}catch{if(!storageFailed){storageFailed=true;$('status').textContent=t('Unable to save focus data to the server.')}}}
-const day=(time=Date.now())=>new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Tehran',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(time));
+const day = window.lifeOsDates.day;
 function applyTheme(theme){document.documentElement.dataset.theme=theme;try{for(const key of ['edi_os_theme','edifinance_theme','habittify_theme','edi_kanban_theme','edi_goals_theme','edi_notes_theme'])appStorage.setItem(key,theme)}catch{}for(const id of ['growth','finance','habittify','todo','kanban','calendar','goals','notes','notepad','settings']){const doc=$(id).contentDocument;if(doc)doc.documentElement.dataset.theme=theme}const sunIcon=document.querySelector('.sun-icon'),moonIcon=document.querySelector('.moon-icon');if(sunIcon&&moonIcon){sunIcon.style.display=theme==='dark'?'none':'block';moonIcon.style.display=theme==='dark'?'block':'none'}}
 let theme='dark';try{theme=appStorage.getItem('edi_os_theme')||appStorage.getItem('edifinance_theme')||theme}catch{}applyTheme(theme);
 $('theme').onclick=()=>applyTheme(document.documentElement.dataset.theme==='dark'?'light':'dark');
@@ -86,7 +86,7 @@ focusAudio=mountFocusAudio(data.soundtrack,settings=>{data.soundtrack=settings;s
 const sceneEl=document.querySelector('.focus-scene');
 function updateScene(){
   if(!sceneEl)return;
-  const now=new Date(),h=now.getHours()+now.getMinutes()/60;
+  const [hour, minute] = window.lifeOsDates.clock().time.split(':').map(Number), h = hour + minute / 60;
   const tS=Math.min(Math.max((h-6)/12,0),1),eS=Math.sin(Math.PI*tS);
   const tM=((((h-18)%24)+24)%24)/12,eM=Math.sin(Math.PI*tM);
   let day=0,warm=0;

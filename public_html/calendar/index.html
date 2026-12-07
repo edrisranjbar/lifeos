@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Calendar · Edi Life OS</title><script src="/assets/storage.js?v=calendar-i18n-1"></script><script src="/assets/i18n.js?v=translation-2"></script><script src="/assets/currency.js?v=currency-4"></script><link rel="stylesheet" href="../assets/base.css"><link rel="stylesheet" href="style.css?v=issue19-1"></head>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Calendar · Edi Life OS</title><script src="/assets/storage.js?v=workspace-dates-1"></script><script src="/assets/dates.js?v=workspace-dates-1"></script><script src="/assets/i18n.js?v=workspace-dates-1"></script><script src="/assets/currency.js?v=currency-4"></script><link rel="stylesheet" href="../assets/base.css"><link rel="stylesheet" href="style.css?v=issue19-1"></head>
 <body>
   <header class="calendar-toolbar">
     <div class="calendar-brand"><span class="calendar-logo" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4M17 3v4M3 11h18M8 15h2M14 15h2"/></svg></span><h1>Calendar</h1></div>
@@ -12,7 +12,7 @@
       <section class="boards-section"><div class="sidebar-heading"><h3>Calendars</h3><button id="allBoardsBtn">Show all</button></div><div id="boardFilters"></div><label class="completed-filter"><input id="includeCompleted" type="checkbox" checked>Include completed</label></section>
       <button id="overdueBtn" class="overdue-summary"><span class="overdue-icon">!</span><span><strong id="overdueCount">0</strong><small>Overdue items</small></span><span>›</span></button>
       <section class="day-agenda"><div class="sidebar-heading"><h3 id="selectedDayTitle"></h3><span id="selectedDayCount"></span></div><div id="dayTasks"></div></section>
-      <p class="calendar-note" id="calendarNote"></p><span class="calendar-timezone">Asia/Tehran · Kanban dates & financial dues</span>
+      <p class="calendar-note" id="calendarNote"></p><span class="calendar-timezone" id="calendarTimezone"></span>
     </aside>
     <section class="calendar-content" aria-label="Dated tasks and financial commitments">
       <div id="calendarStatus" role="status" aria-live="polite">Loading your board tasks…</div>
@@ -20,5 +20,5 @@
       <div id="scheduleView" class="schedule-view" hidden></div>
     </section>
   </main>
-  <script type="module" src="app.js?v=persian-1"></script>
+  <script type="module" src="app.js?v=workspace-dates-1"></script>
 </body></html>

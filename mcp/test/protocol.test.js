@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { stableToolNames } from './tool-contract.js';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
 import { createServer } from 'node:http';
@@ -17,12 +18,12 @@ test('real SDK stdio initialization, tool schemas, invocation and errors', async
   try {
     await client.connect(transport);
     const { tools } = await client.listTools();
-    assert.equal(tools.length, 18);
+    assert.deepEqual(tools.map(t => t.name).sort(), stableToolNames);
     for (const tool of tools) assert.equal(tool.inputSchema.type, 'object', tool.name);
     assert.ok(tools.find(t => t.name === 'lifeos_create_task').inputSchema.properties.source);
     const query = tools.find(t => t.name === 'lifeos_query');
     assert.equal(query.annotations.readOnlyHint, true);
-    assert.ok(query.inputSchema.properties.type.enum.includes('today_habits'));
+    for (const type of ['today_habits', 'notepad_documents', 'notepad_document']) assert.ok(query.inputSchema.properties.type.enum.includes(type));
     const result = await client.callTool({ name: 'lifeos_query', arguments: { type: 'dashboard' } });
     assert.deepEqual(result.structuredContent, { data: { today: '2026-10-07' } });
     const error = await client.callTool({ name: 'lifeos_create_note', arguments: { title: 'Test' } });

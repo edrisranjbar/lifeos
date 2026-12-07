@@ -24,18 +24,21 @@ function tasks_aggregate(array $goals, array $boards): array
     return $tasks;
 }
 
-function tasks_search_text(array $task): string
-{
-    $parts = [$task['title'] ?? '', $task['description'] ?? ''];
-    foreach ($task['custom_fields'] ?? [] as $field) $parts[] = ($field['name'] ?? '') . ' ' . ($field['value'] ?? '');
-    return mb_strtolower(implode(' ', $parts));
-}
-
 function tasks_matches(array $task, array $query): bool
 {
     foreach (['source', 'goal_id', 'board_id', 'column_id'] as $field) if (isset($query[$field]) && (string) ($task[$field] ?? '') !== $query[$field]) return false;
-    $search = is_string($query['q'] ?? null) ? trim($query['q']) : '';
-    return $search === '' || str_contains(tasks_search_text($task), mb_strtolower($search));
+    return true;
+}
+
+function tasks_contains(array $task, string $search): bool
+{
+    if ($search === '') return true;
+    $contains = static fn (mixed $value): bool => is_string($value) && mb_stripos($value, $search, 0, 'UTF-8') !== false;
+    if ($contains($task['title'] ?? null) || $contains($task['description'] ?? null)) return true;
+    foreach ($task['custom_fields'] ?? [] as $field) {
+        if (is_array($field) && $contains($field['value'] ?? null)) return true;
+    }
+    return false;
 }
 
 function tasks_card_field(string $field): string
@@ -89,9 +92,13 @@ function tasks_validate(array $body, bool $create): array
 function tasks_api(StateStore $store, string $method, ?string $id, bool $complete, array $body, array $query): array
 {
     api_method($complete ? ['POST'] : ($id === null ? ['GET', 'POST'] : ['GET', 'PATCH', 'DELETE']), $method);
+    if (array_key_exists('q', $query) && ($method !== 'GET' || $id !== null)) {
+        throw new ApiException(422, 'validation_error', 'q is only supported when listing tasks.');
+    }
     $defaults = [GOALS_KEY => ['goals' => []], KANBAN_KEY => ['boards' => [], 'activeBoardId' => null]];
     if ($method === 'GET') {
-        $tasks = array_values(array_filter(tasks_aggregate($store->get(GOALS_KEY, $defaults[GOALS_KEY]), $store->get(KANBAN_KEY, $defaults[KANBAN_KEY])), fn ($task) => ($id === null || $task['id'] === $id) && tasks_matches($task, $query)));
+        $search = api_text($query['q'] ?? '', 'q', 500);
+        $tasks = array_values(array_filter(tasks_aggregate($store->get(GOALS_KEY, $defaults[GOALS_KEY]), $store->get(KANBAN_KEY, $defaults[KANBAN_KEY])), fn ($task) => ($id === null || $task['id'] === $id) && tasks_matches($task, $query) && tasks_contains($task, $search)));
         if ($id === null) return $tasks;
         if (count($tasks) > 1) throw new ApiException(409, 'ambiguous_task', 'Specify source and goal_id or board_id to identify this task.');
         return $tasks[0] ?? throw new ApiException(404, 'not_found', 'Task not found.');
@@ -108,7 +115,7 @@ function tasks_api(StateStore $store, string $method, ?string $id, bool $complet
                     if (array_key_exists('due_date', $body)) $new['dueDate'] = $body['due_date'];
                     if (isset($body['priority'])) $new['priority'] = $body['priority'];
                     $goal['tasks'][] = $new; $goal['updatedAt'] = api_now();
-                    return ['id' => $new['id'], 'source' => 'goal', 'goal_id' => $goal['id'], 'title' => $new['title'], 'done' => $new['done'], 'due_date' => $new['dueDate'] ?? $goal['deadline'] ?? null, 'priority' => $new['priority'] ?? $goal['priority'] ?? 'medium'];
+                    return ['id' => $new['id'], 'source' => 'goal', 'goal_id' => $goal['id'], 'title' => $new['title'], 'done' => $new['done'], 'due_date' => $new['dueDate'] ?? $goal['deadline'] ?? null, 'priority' => $new['priority'] ?? $goal['priority'] ?? 'medium', 'custom_fields' => []];
                 }
                 throw new ApiException(404, 'not_found', 'Goal not found.');
             }

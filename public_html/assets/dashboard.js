@@ -1,9 +1,9 @@
 import { mountMailCard } from './mail-card.js?v=translation-2';
 import './html-escape.js?v=issue19-1';
-import './goal-progress.js?v=goal-measures-2';
-import { refreshWeatherCard } from './weather.js?v=translation-2';
+import './goal-progress.js?v=workspace-dates-1';
+import { refreshWeatherCard } from './weather.js?v=overview-compact-1';
 import { remainingSeconds } from './timer.mjs';
-import { mountGrowthOverview, refreshGrowthOverview } from './growth-overview.js?v=persian-1';
+import { mountGrowthOverview, refreshGrowthOverview } from './growth-overview.js?v=overview-2';
 
 const readJson = (key) => {
   try { return JSON.parse(appStorage.getItem(key) || 'null'); } catch { return null; }
@@ -22,10 +22,10 @@ const clamp = (value, min = 0, max = 100) => Math.min(max, Math.max(min, Number(
 const ARROW_UP = '<svg class="darr" viewBox="0 0 12 12" aria-hidden="true"><path d="M6 2l4.5 7h-9z" fill="currentColor"/></svg>';
 const ARROW_DOWN = '<svg class="darr" viewBox="0 0 12 12" aria-hidden="true"><path d="M6 10L1.5 3h9z" fill="currentColor"/></svg>';
 
-const tehranKeyNow = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Tehran', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
-const tehranDayOfWeek = () => window.lifeOsI18n.date(new Date(), { timeZone: 'Asia/Tehran', weekday: 'long' });
-const tehranLongDate = () => window.lifeOsI18n.date(new Date(), { timeZone: 'Asia/Tehran', month: 'long', day: 'numeric', year: 'numeric', calendar: appStorage.getItem('edi_calendar_v1') === 'jalali' ? 'persian' : 'gregory' });
-const tehranHour = () => Number(new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Tehran', hour: 'numeric', hourCycle: 'h23' }).format(new Date()));
+const workspaceDay = window.lifeOsDates.day;
+const workspaceDayOfWeek = () => window.lifeOsI18n.date(new Date(), { timeZone: window.lifeOsDates.timezone(), weekday: 'long' });
+const workspaceLongDate = () => window.lifeOsI18n.date(new Date(), { timeZone: window.lifeOsDates.timezone(), month: 'long', day: 'numeric', year: 'numeric', calendar: window.lifeOsDates.calendar() });
+const workspaceHour = () => Number(window.lifeOsDates.clock().time.slice(0, 2));
 
 function addDaysISO(key, delta) {
   const [y, m, d] = key.split('-').map(Number);
@@ -65,7 +65,7 @@ function smoothPath(points) {
 export function mountDashboard() {
   const stylesheet = document.createElement('link');
   stylesheet.rel = 'stylesheet';
-  stylesheet.href = 'assets/dashboard.css?v=mail-1';
+  stylesheet.href = 'assets/dashboard.css?v=overview-2';
   document.head.append(stylesheet);
   const nav = document.querySelector('.os-nav nav');
   const overview = document.createElement('a');
@@ -85,8 +85,11 @@ export function mountDashboard() {
   main.setAttribute('aria-labelledby', 'dashboard-heading');
   main.innerHTML = `
     <header class="dash-topbar" aria-labelledby="dashboard-heading">
-      <div><span class="dash-kicker">LIFE &amp; WORK OS · TEHRAN</span><h1 id="dashboard-heading" tabindex="-1"></h1><p></p></div>
-      <div class="dash-date-chip" aria-label="Today in Tehran"><time id="dashboard-date"></time><small id="dashboard-weekday"></small></div>
+      <div class="dash-greeting">
+        <p class="dash-dateline"><span id="dashboard-weekday"></span><span class="dash-dot" aria-hidden="true">·</span><time id="dashboard-date"></time></p>
+        <h1 id="dashboard-heading" tabindex="-1"></h1>
+      </div>
+      <button type="button" class="weather-peek" id="weather-open" aria-haspopup="dialog" aria-controls="weather-dialog"><span id="weather-peek-icon" aria-hidden="true"></span><span class="weather-peek-copy"><strong><span id="weather-peek-location">Local forecast</span><span id="weather-peek-temperature">—°C</span></strong><span id="weather-peek-condition">Loading forecast</span></span><span class="weather-peek-arrow" aria-hidden="true">↗</span></button>
     </header>
 
     <section class="dash-score" aria-label="Productivity score">
@@ -94,27 +97,30 @@ export function mountDashboard() {
         <svg viewBox="0 0 120 120"><defs><linearGradient id="scoreGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="var(--accent)"/><stop offset="1" stop-color="#2bd39c"/></linearGradient></defs><circle class="ring-bg" cx="60" cy="60" r="52"/><circle class="ring-fg" id="ring-fg" cx="60" cy="60" r="52" fill="none" stroke-dasharray="326.73" stroke-dashoffset="326.73"/></svg>
         <div class="score-center"><strong id="score-value">0</strong><span>Score</span></div>
       </div>
-      <div class="score-head">
-        <span class="dash-kicker">TODAY · PERFORMANCE INDEX</span>
+      <div class="score-summary">
         <h2>Your productivity pulse</h2>
         <p id="score-copy">A live composite of how your day is shaping up across focus, habits, goals and work.</p>
-        <span class="score-grade">Grade: <em id="score-grade">—</em></span><span class="score-delta" id="score-delta"></span>
-        <div class="score-parts" aria-label="Score breakdown">
-          <div class="score-part" title="Today's focus time toward a 90-minute daily target"><small>Focus today</small><strong id="part-focus">0</strong><span class="part-track"><span class="part-fill" id="fill-focus"></span></span></div>
-          <div class="score-part"><small>Habits</small><strong id="part-habits">0</strong><span class="part-track"><span class="part-fill" id="fill-habits"></span></span></div>
-          <div class="score-part"><small>Goals</small><strong id="part-goals">0</strong><span class="part-track"><span class="part-fill" id="fill-goals"></span></span></div>
-          <div class="score-part"><small>Work</small><strong id="part-work">0</strong><span class="part-track"><span class="part-fill" id="fill-work"></span></span></div>
+        <div class="score-meta">
+          <span class="score-grade">Grade: <em id="score-grade">—</em></span>
+          <span class="score-delta" id="score-delta"></span>
         </div>
+      </div>
+      <div class="score-parts" aria-label="Score breakdown">
+        <div class="score-part" title="Today's focus time toward a 90-minute daily target"><small>Focus today</small><strong id="part-focus">0</strong><span class="part-track"><span class="part-fill" id="fill-focus"></span></span></div>
+        <div class="score-part"><small>Habits</small><strong id="part-habits">0</strong><span class="part-track"><span class="part-fill" id="fill-habits"></span></span></div>
+        <div class="score-part"><small>Goals</small><strong id="part-goals">0</strong><span class="part-track"><span class="part-fill" id="fill-goals"></span></span></div>
+        <div class="score-part"><small>Work</small><strong id="part-work">0</strong><span class="part-track"><span class="part-fill" id="fill-work"></span></span></div>
       </div>
     </section>
 
     <section class="dash-metrics" aria-label="Key metrics today">
-      <a href="#focus" class="dash-metric"><div class="metric-top"><span class="metric-symbol symbol-focus" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 14"/></svg></span><span class="metric-delta flat" id="focus-delta">—</span></div><span class="metric-label">Focus time today</span><span class="metric-value-row"><strong class="metric-value" id="m-focus">0</strong><span class="metric-unit">min</span></span><span class="metric-foot" id="m-focus-foot"></span></a>
+      <a href="#focus" class="dash-metric"><div class="metric-top"><span class="metric-symbol symbol-focus" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 14"/></svg></span><span class="metric-delta flat" id="focus-delta">—</span></div><span class="metric-label">Focus time today</span><span class="metric-value-row"><strong class="metric-value" id="m-focus">0</strong><span class="metric-unit">min</span></span><span class="metric-foot" id="m-focus-foot"></span><span class="metric-track"><span id="m-focus-track"></span></span></a>
       <a href="#habittify" class="dash-metric"><div class="metric-top"><span class="metric-symbol symbol-habit" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></span><span class="metric-delta flat" id="habit-delta">—</span></div><span class="metric-label">Habits completed</span><span class="metric-value-row"><strong class="metric-value" id="m-habits">0</strong><span class="metric-unit" id="m-habits-unit">/ 0</span></span><span class="metric-foot" id="m-habits-foot">Loading…</span><span class="metric-track"><span id="m-habits-track"></span></span></a>
-      <a href="#goals" class="dash-metric"><div class="metric-top"><span class="metric-symbol symbol-goal" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/></svg></span><span class="metric-delta flat" id="goal-delta">—</span></div><span class="metric-label">Active goals</span><span class="metric-value-row"><strong class="metric-value" id="m-goals">0</strong><span class="metric-unit">open</span></span><span class="metric-foot" id="m-goals-foot"></span></a>
+      <a href="#goals" class="dash-metric"><div class="metric-top"><span class="metric-symbol symbol-goal" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/></svg></span><span class="metric-delta flat" id="goal-delta">—</span></div><span class="metric-label">Active goals</span><span class="metric-value-row"><strong class="metric-value" id="m-goals">0</strong><span class="metric-unit">open</span></span><span class="metric-foot" id="m-goals-foot"></span><span class="metric-track"><span id="m-goals-track"></span></span></a>
       <a href="#kanban" class="dash-metric"><div class="metric-top"><span class="metric-symbol symbol-work" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="5" height="16" rx="1"/><rect x="9.5" y="4" width="5" height="11" rx="1"/><rect x="16" y="4" width="5" height="7" rx="1"/></svg></span><span class="metric-delta flat" id="task-delta">—</span></div><span class="metric-label">Cards in flight</span><span class="metric-value-row"><strong class="metric-value" id="m-tasks">0</strong><span class="metric-unit">moving</span></span><span class="metric-foot" id="m-tasks-foot"></span><span class="metric-track"><span id="m-tasks-track"></span></span></a>
     </section>
 
+    <dialog class="weather-dialog" id="weather-dialog" aria-labelledby="kish-weather-title"><div class="weather-dialog-toolbar"><span>Weather forecast</span><button type="button" id="weather-close" autofocus aria-label="Close weather forecast">×</button></div>
     <section class="kish-weather dash-card" id="kish-weather" aria-labelledby="kish-weather-title" aria-busy="true">
       <div class="kish-weather-glow" aria-hidden="true"></div>
       <div class="kish-weather-header"><div><span class="card-kicker">LOCAL WEATHER</span><h2 id="kish-weather-title">Local forecast</h2></div><span class="kish-weather-live" id="kish-weather-status"><i></i> Loading forecast</span></div>
@@ -126,6 +132,14 @@ export function mountDashboard() {
       <div class="kish-weather-footer"><span id="kish-weather-updated">Loading local forecast</span><span>Coastal tide estimate; not for navigation · <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a> / <a href="https://open-meteo.com/en/docs/marine-weather-api" target="_blank" rel="noopener noreferrer">DWD</a></span></div>
     </section>
 
+    </dialog>
+    <section class="dash-row tri" aria-label="Goals, workflow and finance">
+      <article class="dash-card"><div class="card-head"><div><span class="card-kicker">TARGETS</span><h3 class="card-title">Goal progress</h3></div><div class="card-extra" id="goal-extra"></div></div><div id="goal-list"></div></article>
+      <article class="dash-card"><div class="card-head"><div><span class="card-kicker">WORKFLOW</span><h3 class="card-title">Kanban load</h3></div></div><div id="flow-body"></div></article>
+      <article class="dash-card"><div class="card-head"><div><span class="card-kicker">FINANCE · CURRENT PERIOD</span><h3 class="card-title">Spend watch</h3></div></div><div id="fin-body"></div></article>
+    </section>
+
+    <details class="dash-disclosure" id="dashboard-trends"><summary>Trends &amp; insights</summary><div class="dash-disclosure-body">
     <section class="dash-row" aria-label="Focus and habit charts">
       <article class="dash-card"><div class="card-head"><div><span class="card-kicker">FOCUS · LAST 14 DAYS</span><h3 class="card-title">Deep-work minutes</h3></div><div class="card-extra"><strong id="focus-14-total">0</strong>min total</div></div><div id="focus-chart" class="rise"></div></article>
       <article class="dash-card"><div class="card-head"><div><span class="card-kicker">HABITS · LAST 14 DAYS</span><h3 class="card-title">Completion rate</h3></div><div class="card-extra"><strong id="habit-14-avg">0%</strong>avg daily</div></div><div id="habit-chart" class="rise"></div></article>
@@ -136,28 +150,33 @@ export function mountDashboard() {
       <article class="dash-card"><div class="card-head"><div><span class="card-kicker">INSIGHTS</span><h3 class="card-title">Signals worth knowing</h3></div></div><div class="insight-list" id="insight-list"></div></article>
     </section>
 
-    <section class="dash-row tri" aria-label="Goals, workflow and finance">
-      <article class="dash-card"><div class="card-head"><div><span class="card-kicker">TARGETS</span><h3 class="card-title">Goal progress</h3></div></div><div id="goal-list"></div></article>
-      <article class="dash-card"><div class="card-head"><div><span class="card-kicker">WORKFLOW</span><h3 class="card-title">Kanban load</h3></div></div><div id="flow-body"></div></article>
-      <article class="dash-card"><div class="card-head"><div><span class="card-kicker">FINANCE · CURRENT PERIOD</span><h3 class="card-title">Spend watch</h3></div></div><div id="fin-body"></div></article>
-    </section>
+    </div></details>
 
-    <nav class="dash-launch" aria-label="Applications">
-      <a href="#focus"><i style="background:#c49bff"></i>Focus</a>
-      <a href="#finance"><i style="background:#3bb273"></i>Finance</a>
-      <a href="#habittify"><i style="background:#39e6ad"></i>Habittify</a>
-      <a href="#todo"><i style="background:#ff8060"></i>Todo</a>
-      <a href="#kanban"><i style="background:#7dbafa"></i>Kanban</a>
-      <a href="#goals"><i style="background:#f3c969"></i>Goals</a>
-      <a href="#notes"><i style="background:#ff9ec4"></i>Notes</a>
-      <a href="#notepad"><i style="background:#b79cff"></i>Notepad</a>
-    </nav>
-    <p class="dash-privacy">Your data is saved in MySQL on this server.</p>`;
+`;
 
   document.getElementById('focus').before(main);
   window.lifeOsI18n.apply(main);
   mountGrowthOverview(main);
   mountMailCard(main);
+  const mailDetails = document.createElement('details');
+  mailDetails.className = 'dash-disclosure';
+  const mailSummary = document.createElement('summary');
+  mailSummary.textContent = t('Email & daily summary');
+  mailDetails.append(mailSummary, main.querySelector('.mail-row'));
+  main.append(mailDetails);
+  const weatherDialog = $('weather-dialog');
+  $('weather-open').addEventListener('click', () => {
+    weatherDialog.showModal();
+    document.documentElement.classList.add('weather-modal-open');
+    refreshWeatherCard();
+  });
+  const closeWeather = () => weatherDialog.close();
+  $('weather-close').addEventListener('click', closeWeather);
+  weatherDialog.addEventListener('close', () => {
+    document.documentElement.classList.remove('weather-modal-open');
+    if (!main.hidden) $('weather-open').focus();
+  });
+  addEventListener('hashchange', () => { if (weatherDialog.open) closeWeather(); });
   addEventListener('storage', () => { if (!main.hidden) refreshDashboard(); });
   addEventListener('app-storage-change', () => { if (!main.hidden) refreshDashboard(); });
   addEventListener('focus', () => { if (!main.hidden) { appStorage.sync(); refreshDashboard(); } });
@@ -172,13 +191,12 @@ let lastScore = 0;
 export async function refreshDashboard() {
   const sequence = ++refreshSequence;
   refreshWeatherCard();
-  const today = tehranKeyNow();
-  const hour = tehranHour();
+  const today = workspaceDay();
+  const hour = workspaceHour();
   const greeting = hour < 6 ? 'Working late' : hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : hour < 21 ? 'Good evening' : 'Winding down';
   $('dashboard-heading').textContent = t(greeting) + '.';
-  $('dashboard-heading').parentElement.querySelector('p')?.remove();
-  $('dashboard-date').textContent = tehranLongDate();
-  $('dashboard-weekday').textContent = tehranDayOfWeek();
+  $('dashboard-date').textContent = workspaceLongDate();
+  $('dashboard-weekday').textContent = workspaceDayOfWeek();
 
   const focus = readJson('edi_focus_v1');
   const history = safeArray(focus?.history);
@@ -319,6 +337,8 @@ export async function refreshDashboard() {
   animateFill('fill-goals', goalAvg);
   animateFill('fill-habits', habitAvg);
   animateFill('fill-work', doneShare);
+  animateFill('m-focus-track', focusPct);
+  animateFill('m-goals-track', goalAvg);
   renderScoreDelta(score, prevScore);
 
   // ── focus chart (14 days) ──────────────────────────────────────────
@@ -548,11 +568,14 @@ function renderGoalList(goalProgress, today) {
     if (!a.goal.deadline) return 1;
     if (!b.goal.deadline) return -1;
     return new Date(a.goal.deadline) - new Date(b.goal.deadline);
-  }).slice(0, 4);
+  }).slice(0, 3);
   if (!sorted.length) {
+    set('goal-extra', '');
     wrap.innerHTML = `<div class="empty-sm">${esc(t('No active goals yet.'))}<br>${esc(t('Set a SMART goal to start tracking real outcomes.'))}</div>`;
     return;
   }
+  // The overview keeps the priority order and shows only what fits on one screen.
+  set('goal-extra', goalProgress.length > sorted.length ? t('Top {shown} of {total}', { shown: number(sorted.length), total: number(goalProgress.length) }) : '');
   wrap.innerHTML = sorted.map(({ goal, total, done, pct }) => {
     let chip = `<span class="chip flat">${esc(t('no deadline'))}</span>`;
     if (goal.deadline) {
@@ -563,9 +586,9 @@ function renderGoalList(goalProgress, today) {
       else chip = `<span class="chip ok">${esc(t('{days}d left', { days: number(days) }))}</span>`;
     }
     return `<div class="goal-row">
-      <div class="goal-head"><span class="goal-name">${esc(goal.title)}<span class="goal-cat">${esc(goal.category || t('General'))}${total ? ` · ${esc(t(goal.progressSource === "habit" ? '{done}/{total} days' : '{done}/{total} tasks', { done: done === null || done === undefined ? '—' : number(done), total: number(total) }))}` : ''}</span></span><span class="goal-pct">${pct===null?"—":esc(pctText(Math.round(pct)))}</span></div>
+      <div class="goal-head"><span class="goal-name"><bdi>${esc(goal.title)}</bdi><span class="goal-cat" dir="auto">${esc(goal.category || t('General'))}${total ? ` · ${esc(t(goal.progressSource === "habit" ? '{done}/{total} days' : '{done}/{total} tasks', { done: done === null || done === undefined ? '—' : number(done), total: number(total) }))}` : ''}</span></span><span class="goal-pct">${pct===null?"—":esc(pctText(Math.round(pct)))}</span></div>
       <span class="goal-track"><span class="goal-fill" data-w="${clamp(pct)}"></span></span>
-      <span class="goal-meta"><span>${esc(goal.metric)}</span>${chip}</span>
+      <span class="goal-meta"><span dir="auto">${esc(goal.metric)}</span>${chip}</span>
     </div>`;
   }).join('');
   requestAnimationFrame(() => wrap.querySelectorAll('.goal-fill').forEach(el => { el.style.width = `${el.dataset.w}%`; }));
@@ -618,7 +641,7 @@ function renderFinance() {
     .map(([id, amount]) => ({ category: categories.find(c => c.id === id), amount }))
     .filter(item => item.category)
     .sort((a, b) => b.amount - a.amount)
-    .slice(0, 3);
+    .slice(0, 4);
   if (!expenses.length && !income) {
     wrap.innerHTML = `<div class="empty-sm">${esc(t('No entries in this period.'))}<br>${esc(t('Track a transaction in Finance to light up the spend watch.'))}</div>`;
     return;
@@ -631,7 +654,7 @@ function renderFinance() {
       const pct = unlimited ? null : category.target > 0 ? clamp(amount / category.target * 100) : 100;
       const over = !unlimited && category.target > 0 && amount > category.target;
       return `<div class="fin-cat">
-        <div class="fin-cat-head"><span>${esc(category.label)}${over ? ' · ' + esc(t('over')) : ''}</span><b>${unlimited ? esc(t('Unlimited')) : esc(t('{percent} of budget', { percent: pctText(Math.round(pct)) }))}</b></div>
+        <div class="fin-cat-head"><span><bdi>${esc(category.label)}</bdi>${over ? ' · ' + esc(t('over')) : ''}</span><b>${unlimited ? esc(t('Unlimited')) : esc(t('{percent} of budget', { percent: pctText(Math.round(pct)) }))}</b></div>
         ${unlimited ? '' : `<span class="fin-cat-track"><span class="fin-cat-fill" data-w="${pct}" style="${over ? 'background:var(--danger)' : ''}"></span></span>`}
       </div>`;
     }).join('')}</div>`;

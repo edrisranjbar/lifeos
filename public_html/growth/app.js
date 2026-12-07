@@ -1,5 +1,5 @@
 import '../assets/html-escape.js?v=issue19-1';
-import {KEY, dimensions, dimensionIcon, array, documentState, sources, habitData, summary, goalProgress, today, nextReview} from '../assets/growth-model.js?v=persian-1';
+import {KEY, dimensions, dimensionIcon, array, documentState, sources, habitData, summary, goalProgress, today, nextReview} from '../assets/growth-model.js?v=workspace-dates-1';
 import {createReviewStepper} from './review-stepper.js?v=persian-1';
 import {shareReviewImage} from './share-image.js?v=issue19-1';
 const $=id=>document.getElementById(id);

@@ -10,10 +10,17 @@ function life_os_setting(string $key, string $environment, mixed $default): mixe
     return $default;
 }
 
+function life_os_timezone_valid(string $value): bool
+{
+    static $identifiers;
+    $identifiers ??= array_fill_keys(DateTimeZone::listIdentifiers(), true);
+    return isset($identifiers[$value]);
+}
+
 function life_os_timezone(): string
 {
     $value = (string) life_os_setting('timezone', 'LIFEOS_TIMEZONE', 'Asia/Tehran');
-    if (!in_array($value, DateTimeZone::listIdentifiers(), true)) throw new RuntimeException('Invalid configured timezone.');
+    if (!life_os_timezone_valid($value)) throw new RuntimeException('Invalid configured timezone.');
     return $value;
 }
 

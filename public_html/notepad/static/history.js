@@ -16,7 +16,7 @@ window.mountNotepadHistory = ({ activeNote, save, checkSnapshot }) => {
   detail.append(previewTitle,preview,restore); layout.append(list,detail); dialog.append(header,help,label,select,layout,status); document.body.append(dialog);
   let selected=null, generation=0, busy=false;
   const request=async path=>{const r=await fetch('/notepad-history.php'+path,{cache:'no-store',headers:{Accept:'application/json'},redirect:'error'});const d=await r.json();if(!r.ok)throw Error(d.error||t('Unable to load history.'));return d;};
-  const date=value=>new Intl.DateTimeFormat(window.lifeOsI18n.locale('en-GB'),{dateStyle:'medium',timeStyle:'medium',timeZone:'Asia/Tehran'}).format(new Date(value));
+  const date=value=>new Intl.DateTimeFormat(window.lifeOsI18n.locale('en-GB'),{dateStyle:'medium',timeStyle:'medium',timeZone:window.lifeOsDates.timezone(),calendar:window.lifeOsDates.calendar()}).format(new Date(value));
   async function versions(before=null) {
     const token=generation, note=select.value;
     if(!before){list.replaceChildren();selected=null;preview.value='';previewTitle.textContent='';restore.disabled=true;}

@@ -2,26 +2,53 @@
 const DEFAULT_INCOMES = [];
 
 const DEFAULT_CATEGORIES = [
-  { id: "food", label: "🛒 Food & Drinks", target: 6000000 },
-  { id: "family", label: "👨‍👩‍👧 Family", target: 5000000 },
-  { id: "housing", label: "🏗️ Housing & Construction", target: 5000000 },
-  { id: "work", label: "💼 Work & Growth", target: 2000000 },
-  { id: "project", label: "💻 Project Expenses", target: 5000000 },
-  { id: "saving", label: "💰 Saving & Investment", target: 2227196 },
-  { id: "transport", label: "🚗 Transportation", target: 500000 },
-  { id: "loans", label: "🏦 Loans & Debts", target: 5000000 },
-  { id: "bills", label: "📡 Bills, Internet, VPN", target: 1000000 },
-  { id: "clothing", label: "👕 Clothing", target: 1000000 },
-  { id: "charity", label: "🕌 Charity & Donation", target: 500000 },
-  { id: "health", label: "💊 Health & Beauty", target: 500000 },
+  { id: "food", label: "Food & Drinks", icon: "cart", target: 6000000 },
+  { id: "family", label: "Family", icon: "users", target: 5000000 },
+  { id: "housing", label: "Housing & Construction", icon: "home", target: 5000000 },
+  { id: "work", label: "Work & Growth", icon: "briefcase", target: 2000000 },
+  { id: "project", label: "Project Expenses", icon: "code", target: 5000000 },
+  { id: "saving", label: "Saving & Investment", icon: "wallet", target: 2227196 },
+  { id: "transport", label: "Transportation", icon: "car", target: 500000 },
+  { id: "loans", label: "Loans & Debts", icon: "bank", target: 5000000 },
+  { id: "bills", label: "Bills, Internet, VPN", icon: "wifi", target: 1000000 },
+  { id: "clothing", label: "Clothing", icon: "shirt", target: 1000000 },
+  { id: "charity", label: "Charity & Donation", icon: "heart", target: 500000 },
+  { id: "health", label: "Health & Beauty", icon: "pill", target: 500000 },
 ];
 
 // ── STATE ─────────────────────────────────────────────────────────────────────
 let state = {
-  incomes: [],
-  expenses: [], // { id, categoryId, desc, amount, date }
-  categories: [], // { id, label, target }
+  incomes: [], // { id, name, amount, dateISO }
+  expenses: [], // { id, categoryId, desc, amount, dateISO }
+  categories: [], // { id, label, target, unlimited? }
 };
+
+// ── DATES ─────────────────────────────────────────────────────────────────────
+// Ledger dates are stored as ISO (YYYY-MM-DD) and shown in the chosen language.
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+
+function financeTodayISO() {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: window.lifeOsDates.timezone(),
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(new Date());
+}
+
+function financeDate(entry) {
+  const value = entry?.dateISO;
+  if (!ISO_DATE.test(String(value || ""))) return null;
+  const date = new Date(`${value}T12:00:00`);
+  return Number.isNaN(date.getTime()) ? null : date;
+}
+
+// "8 Nov" when we know the date, otherwise the legacy saved label ("Oct 7").
+function financeDateLabel(entry) {
+  const date = financeDate(entry);
+  if (date) return window.lifeOsI18n.date(date, { day: "numeric", month: "short" });
+  return entry?.date || "—";
+}
 
 // ── Tiny template helper (replaces former t() with {var} interpolation) ──
 function __t(str, vars) {
@@ -65,6 +92,9 @@ function normalizeState(value) {
   if (!Array.isArray(normalized.expenses)) normalized.expenses = [];
   if (!Array.isArray(normalized.categories) || normalized.categories.length === 0) {
     normalized.categories = DEFAULT_CATEGORIES.map((category) => ({ ...category }));
+  }
+  for (const entry of [...normalized.incomes, ...normalized.expenses]) {
+    if (entry && entry.dateISO != null && !ISO_DATE.test(String(entry.dateISO))) delete entry.dateISO;
   }
   return normalized;
 }
@@ -129,7 +159,7 @@ function renderPeriodSelector() {
 
 const FINANCE_MONTHS = ['فروردین', 'اردیبهشت', 'خرداد', 'تیر', 'مرداد', 'شهریور', 'مهر', 'آبان', 'آذر', 'دی', 'بهمن', 'اسفند'];
 function currentFinanceMonth() {
-  const parts = new Intl.DateTimeFormat('en-US-u-ca-persian', {timeZone: 'Asia/Tehran', year: 'numeric', month: 'numeric'}).formatToParts(new Date());
+  const parts = new Intl.DateTimeFormat('en-US-u-ca-persian', {timeZone: window.lifeOsDates.timezone(), year: 'numeric', month: 'numeric'}).formatToParts(new Date());
   return {year: Number(parts.find(p => p.type === 'year').value), month: Number(parts.find(p => p.type === 'month').value)};
 }
 function financeMonthName(month) { return `${FINANCE_MONTHS[month.month - 1]} ${month.year}`; }

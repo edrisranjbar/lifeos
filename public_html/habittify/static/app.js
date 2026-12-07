@@ -50,6 +50,7 @@ const monthYear = j => t("{month} {year}", { month: monthName(j.jm), year: plain
 const jalaliLabel = j => t("{day} {month} {year}", { day: plain(j.jd), month: monthName(j.jm), year: plain(j.jy) });
 // Shared with Settings. Gregorian unless the user picks the Jalali calendar.
 const CALENDAR_KEY = "edi_calendar_v1";
+const workspaceToday = () => window.lifeOsDates.localDate();
 
 const state = {
   habits: [],
@@ -60,7 +61,6 @@ const state = {
   activityRange: null,
   month: null,
   calendar: "gregorian",
-  today: new Date(),
 };
 
 const $ = (id) => document.getElementById(id);
@@ -262,14 +262,14 @@ async function loadCategories() {
 }
 
 async function loadRecentLogs() {
-  const end = new Date(), start = new Date(end);
+  const end = workspaceToday(), start = new Date(end);
   start.setDate(start.getDate() - 6);
   const data = await api(`/api/logs?start=${toISODate(start)}&end=${toISODate(end)}`);
   state.recentLogs = data.logs || {};
 }
 
 function renderDailyProgress() {
-  const today = toISODate(new Date());
+  const today = toISODate(workspaceToday());
   const doneIds = new Set((state.recentLogs[today] || []).map(Number));
   const done = state.habits.filter(habit => doneIds.has(habit.id)).length;
   const total = state.habits.length;
@@ -281,7 +281,7 @@ function renderDailyProgress() {
   let completed = 0, possible = 0, activeDays = 0;
   const bars = [];
   for (let offset = 6; offset >= 0; offset--) {
-    const date = new Date(); date.setDate(date.getDate() - offset);
+    const date = workspaceToday(); date.setDate(date.getDate() - offset);
     const key = toISODate(date), ids = new Set((state.recentLogs[key] || []).map(Number));
     const eligible = state.habits.filter(habit => !habit.created_at || habit.created_at.slice(0, 10) <= key);
     const count = eligible.filter(habit => ids.has(habit.id)).length;
@@ -472,12 +472,12 @@ function renderActivityGrid() {
 
 function renderHeader(days) {
   $("monthName").textContent = monthLabel(state.month);
-  $("monthDateRange").textContent = dayLabel(new Date());
+  $("monthDateRange").textContent = dayLabel(workspaceToday());
 }
 
 function renderTodayList() {
-  const todayIso = toISODate(new Date());
-  $("todayDateLabel").textContent = dayLabel(new Date());
+  const todayIso = toISODate(workspaceToday());
+  $("todayDateLabel").textContent = dayLabel(workspaceToday());
 
   const list = $("todayList");
   renderDailyProgress();
@@ -508,7 +508,7 @@ function renderTodayList() {
 }
 
 async function toggleToday(habitId) {
-  const todayIso = toISODate(new Date());
+  const todayIso = toISODate(workspaceToday());
   const habit = state.habits.find((item) => item.id === habitId);
   if (!habit) return;
   const button = document.querySelector(`[data-toggle-today="${habitId}"]`);
@@ -521,7 +521,7 @@ async function toggleToday(habitId) {
   }); } catch (error) { showToast(error.message); if (button) button.disabled = false; return; }
   setDoneLocal(habitId, todayIso, data.done);
   renderTodayList();
-  if (sameMonth(state.month, monthOf(new Date()))) {
+  if (sameMonth(state.month, monthOf(workspaceToday()))) {
     renderTable();
   } else {
     renderStats(monthDays(state.month));
@@ -542,7 +542,7 @@ function renderTable() {
     return;
   }
 
-  const todayIso = toISODate(new Date());
+  const todayIso = toISODate(workspaceToday());
   const head = `
     <caption class="sr-only">${escapeHtml(t("Habits and daily completion for {month}", { month: monthLabel(state.month) }))}</caption>
     <thead>
@@ -617,7 +617,7 @@ async function toggleCell(button) {
   button.classList.toggle("done", data.done);
   button.setAttribute("aria-pressed", String(data.done));
   renderStats(monthDays(state.month));
-  if (date === toISODate(new Date())) renderTodayList();
+  if (date === toISODate(workspaceToday())) renderTodayList();
   else renderDailyProgress();
   await loadActivity();
   renderActivityGrid();
@@ -625,7 +625,7 @@ async function toggleCell(button) {
 
 function renderStats(days) {
   const activeIds = new Set(state.habits.map((h) => h.id));
-  const today = toISODate(new Date());
+  const today = toISODate(workspaceToday());
   const eligibleDays = days.filter(day => day.iso <= today);
   const eligibleHabits = day => state.habits.filter(habit => !habit.created_at || habit.created_at.slice(0, 10) <= day.iso);
   const total = eligibleDays.reduce((sum, day) => sum + eligibleHabits(day).length, 0);
@@ -733,7 +733,7 @@ function bindEvents() {
   });
 
   $("todayBtn").addEventListener("click", async () => {
-    state.month = monthOf(new Date());
+    state.month = monthOf(workspaceToday());
     await Promise.all([loadLogs(), loadActivity()]);
     renderTable();
     renderActivityGrid();
@@ -794,15 +794,18 @@ function bindEvents() {
 
 async function boot() {
   state.calendar = readCalendar();
-  state.month = monthOf(new Date());
+  let zone = window.lifeOsDates.timezone();
+  state.month = monthOf(workspaceToday());
   bindEvents();
   await refresh();
   // Follow a calendar change made in Settings without a reload.
   addEventListener("app-storage-change", async () => {
     const calendar = readCalendar();
-    if (calendar === state.calendar) return;
+    const nextZone = window.lifeOsDates.timezone();
+    if (calendar === state.calendar && zone === nextZone) return;
+    zone = nextZone;
     state.calendar = calendar;
-    state.month = monthOf(new Date());
+    state.month = monthOf(workspaceToday());
     await Promise.all([loadLogs(), loadActivity()]);
     renderTable();
     renderActivityGrid();

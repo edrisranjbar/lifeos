@@ -1,6 +1,6 @@
 // Derived progress: habit logs remain the single attendance record.
 (() => {
-  const today = () => new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Tehran',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+  const today = window.lifeOsDates.day;
   const measures = goal => Array.isArray(goal.measures) ? goal.measures : (goal.target != null ? [{target:goal.target,current:goal.current ?? null}] : []);
   function progressSource(goal) {
     if (goal.progressSource) return goal.progressSource;
