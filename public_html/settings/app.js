@@ -131,7 +131,11 @@
   window.appStorageReady.then(()=>{
     for (const currency of lifeOsCurrency.list) $('currency').append(new Option(`${t(currency.name)} (${t(currency.unit)})`,currency.code));
     document.documentElement.dataset.theme=appStorage.getItem('edi_os_theme') || 'dark'; updateThemeButtons();
-    $('currency').value=lifeOsCurrency.current().code; $('currency').disabled=false; themeButtons.forEach(button=>button.disabled=false);
+    const currentCurrency = lifeOsCurrency.current().code;
+    if (!lifeOsCurrency.list.some(currency => currency.code === currentCurrency)) {
+      $('currency').append(new Option(currentCurrency, currentCurrency));
+    }
+    $('currency').value=currentCurrency; $('currency').disabled=false; themeButtons.forEach(button=>button.disabled=false);
     showDatePreferences(); $('calendar').disabled=false; $('timezone').disabled=false;
     $('language').value=window.lifeOsI18n.lang(); $('language').disabled=false;
   }).catch(()=>status('preferenceMessage',t('Unable to load preferences. Reload to try again.'),'error'));
