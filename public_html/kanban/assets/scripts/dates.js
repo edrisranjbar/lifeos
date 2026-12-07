@@ -32,7 +32,7 @@ function openCardDates() {
   $('datePickerStart').value = card.startDate || '';
   $('dateStartEnabled').checked = !!card.startDate;
   $('datePickerStart').disabled = !card.startDate;
-  $('datePickerDue').value = card.dueDate || cardDateString(new Date());
+  $('datePickerDue').value = card.dueDate || window.lifeOsDates.day();
   $('dateDueEnabled').checked = true;
   $('datePickerDue').disabled = false;
   $('datePickerTime').value = card.dueTime || '09:00';
@@ -41,7 +41,7 @@ function openCardDates() {
   $('datePickerReminder').value = card.reminder || 'none';
   $('datePickerError').hidden = true;
   state.calendarTarget = 'Due';
-  const selected = parseCardDate($('datePickerDue').value) || new Date();
+  const selected = parseCardDate($('datePickerDue').value) || window.lifeOsDates.localDate();
   state.calendarMonth = new Date(selected.getFullYear(), selected.getMonth(), 1);
   renderDateCalendar();
   menu.showPopover();
@@ -60,7 +60,7 @@ function renderDateCalendar() {
   const month = state.calendarMonth;
   $('dateCalendarMonth').textContent = month.toLocaleDateString(window.lifeOsI18n.locale(), {month: 'long', year: 'numeric'});
   const first = new Date(month.getFullYear(), month.getMonth(), 1 - month.getDay());
-  const today = cardDateString(new Date());
+  const today = window.lifeOsDates.day();
   const selected = $(`datePicker${state.calendarTarget}`).value;
   const grid = $('dateCalendarDays');
   grid.replaceChildren();
@@ -115,7 +115,7 @@ function checkCardReminders() {
     for (const column of board.columns) {
       for (const card of column.cards) {
         if (!card.dueDate || card.completed || card.reminder == null || card.reminder === 'none') continue;
-        const due = new Date(`${card.dueDate}T${card.dueTime || '09:00'}`).getTime();
+        const due = window.lifeOsDates.wallTime(card.dueDate, card.dueTime || '09:00');
         const minutes = Number(card.reminder);
         if (!Number.isFinite(due) || ![0, 5, 60, 1440].includes(minutes)) continue;
         const key = `${card.dueDate}/${card.dueTime}/${card.reminder}`;

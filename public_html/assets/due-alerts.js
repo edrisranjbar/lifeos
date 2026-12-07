@@ -5,7 +5,8 @@
 // shared Kanban document is never written from here.
 
 const tr = (...args) => globalThis.window?.lifeOsI18n?.t(...args) ?? args[0];
-const num = value => globalThis.window?.lifeOsI18n?.number(value) ?? String(value);
+const defaultNumber = new Intl.NumberFormat('en-US');
+const num = value => globalThis.window?.lifeOsI18n?.number(value) ?? defaultNumber.format(value);
 const DAY = 86400000;
 const ICONS = {
   bell: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>',
@@ -23,17 +24,20 @@ const DEFAULT_TIME = '09:00';
 // notifications on does not replay old overdue items.
 export const NOTIFY_WINDOW = 6 * 3600000;
 
-/** Today's YYYY-MM-DD in Tehran, the app-wide calendar day. */
-export function tehranDay(now = Date.now()) {
-  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Tehran', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(now));
+/** Today's YYYY-MM-DD in the workspace timezone. */
+export function workspaceDay(now = Date.now()) {
+  return globalThis.lifeOsDates?.day(now) ?? new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Tehran', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(now));
 }
 export function addDays(day, delta) {
   const [y, m, d] = day.split('-').map(Number);
   const date = new Date(Date.UTC(y, m - 1, d + delta));
   return date.toISOString().slice(0, 10);
 }
-// Local wall-clock time, matching Kanban's own reminder check.
-const dueAtOf = (date, time) => new Date(`${date}T${TIME.test(time || '') ? time : DEFAULT_TIME}`).getTime();
+// The browser uses the same workspace wall clock as Kanban.
+const dueAtOf = (date, time) => {
+  const hour = TIME.test(time || '') ? time : DEFAULT_TIME;
+  return globalThis.lifeOsDates?.wallTime(date, hour) ?? new Date(`${date}T${hour}`).getTime();
+};
 
 /**
  * Normalize every source into one list of open, dated items.
@@ -82,7 +86,7 @@ export function collectDueItems({ boards = [], goals = [], payments = [], goalDo
 
 /** Group items into overdue, today and coming up (next 24 h for cards, 3 days otherwise). */
 export function classify(items, now = Date.now()) {
-  const today = tehranDay(now);
+  const today = workspaceDay(now);
   const soonLimit = addDays(today, 3);
   const groups = { overdue: [], today: [], soon: [] };
   for (const item of items) {
@@ -102,7 +106,7 @@ export function classify(items, now = Date.now()) {
  */
 export function pendingNotifications(items, now, shown) {
   const pending = [];
-  const today = tehranDay(now);
+  const today = workspaceDay(now);
   for (const item of items) {
     const stages = [{ stage: 'due', at: item.dueAt }];
     if (item.reminderMinutes) stages.push({ stage: `before-${item.reminderMinutes}`, at: item.dueAt - item.reminderMinutes * 60000 });
@@ -134,7 +138,7 @@ export async function enableNotifications() {
 export function disableNotifications() { writeLocal(NOTIFY_PREF, false); }
 
 function whenText(item, now) {
-  const today = tehranDay(now);
+  const today = workspaceDay(now);
   const day = item.date === today ? tr('Today') : item.date === addDays(today, 1) ? tr('Tomorrow') : item.date === addDays(today, -1) ? tr('Yesterday')
     : new Date(`${item.date}T12:00:00`).toLocaleDateString(window.lifeOsI18n.locale('en-US'), { month: 'short', day: 'numeric' });
   return item.time ? `${day} · ${window.lifeOsI18n.digits(item.time)}` : day;
@@ -228,7 +232,7 @@ export function mountDueAlerts({ esc, openItem }) {
   }
 
   async function loadPayments() {
-    const today = tehranDay();
+    const today = workspaceDay();
     try {
       const response = await fetch(`/finance-obligations.php?start=${today}&end=${addDays(today, 7)}`, { headers: { Accept: 'application/json' }, cache: 'no-store', redirect: 'error' });
       if (!response.ok) throw new Error(`HTTP ${response.status}`);

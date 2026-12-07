@@ -5,7 +5,7 @@ declare(strict_types=1);
 $fixture = sys_get_temp_dir() . '/lifeos_category_' . bin2hex(random_bytes(6));
 mkdir($fixture . '/public_html/habittify', 0700, true);
 mkdir($fixture . '/lib');
-foreach (['api_response.php', 'runtime_config.php', 'habits.php', 'user_context.php'] as $file) copy(dirname(__DIR__) . '/lib/' . $file, $fixture . '/lib/' . $file);
+foreach (['api_response.php', 'date_preferences.php', 'runtime_config.php', 'habits.php', 'user_context.php'] as $file) copy(dirname(__DIR__) . '/lib/' . $file, $fixture . '/lib/' . $file);
 copy(dirname(__DIR__) . '/public_html/habittify/api.php', $fixture . '/public_html/habittify/api.php');
 file_put_contents($fixture . '/auth.php', '<?php function life_os_require_auth(): void {} function life_os_require_csrf(): void {} function life_os_db(): PDO { return $GLOBALS["db"]; }');
 file_put_contents($fixture . '/request.php', <<<'PHP'

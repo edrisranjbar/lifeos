@@ -1,6 +1,32 @@
 (() => {
   const $ = id => document.getElementById(id);
   const { t } = window.lifeOsI18n;
+  const {timezoneKey, calendarKey, defaultTimezone, timezone} = window.lifeOsDates;
+  for (const zone of new Set(['UTC', ...(Intl.supportedValuesOf?.('timeZone') ?? [])])) {
+    $('timezones').append(new Option(zone, zone));
+  }
+  function showDatePreferences() {
+    const saved = appStorage.getItem(timezoneKey);
+    $('timezone').value = saved && saved !== 'system' ? saved : '';
+    $('timezone').placeholder = defaultTimezone();
+    $('timezoneHint').textContent = t('In use: {zone}. Leave blank to follow the server default.', {zone: timezone()});
+    $('calendar').value = appStorage.getItem(calendarKey) === 'jalali' ? 'jalali' : 'gregorian';
+  }
+  addEventListener('app-storage-change', () => {
+    if (!$('timezone').disabled && document.activeElement !== $('timezone')) showDatePreferences();
+  });
+  async function saveDatePreference(key, value) {
+    await appStorage.mutateItem(key, async ({csrf:token, revision}) => {
+      const response = await fetch('/state.php', {method:'PUT', redirect:'error', headers:{'Content-Type':'application/json','X-CSRF-Token':token}, body:JSON.stringify({key,value,revision})});
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        const error = new Error(t(data.error || 'Unable to save date preferences.'));
+        error.stateConflict = response.status === 409;
+        throw error;
+      }
+      return {value, revision:data.revision};
+    });
+  }
   let csrf = '', currentUserId = null, isAdmin = false, editingUser = null, savingUser = false;
   const roleName = role => t(role === 'admin' ? 'Administrator' : 'Member');
   const joined = value => { const date = new Date(String(value).replace(' ', 'T')); return Number.isNaN(date.getTime()) ? '' : t('Joined {date}', { date: window.lifeOsI18n.date(date, {year:'numeric', month:'short', day:'numeric'}) }); };
@@ -105,8 +131,12 @@
   window.appStorageReady.then(()=>{
     for (const currency of lifeOsCurrency.list) $('currency').append(new Option(`${t(currency.name)} (${t(currency.unit)})`,currency.code));
     document.documentElement.dataset.theme=appStorage.getItem('edi_os_theme') || 'dark'; updateThemeButtons();
-    $('currency').value=lifeOsCurrency.current().code; $('currency').disabled=false; themeButtons.forEach(button=>button.disabled=false);
-    $('calendar').value=appStorage.getItem('edi_calendar_v1')==='jalali'?'jalali':'gregorian'; $('calendar').disabled=false;
+    const currentCurrency = lifeOsCurrency.current().code;
+    if (!lifeOsCurrency.list.some(currency => currency.code === currentCurrency)) {
+      $('currency').append(new Option(currentCurrency, currentCurrency));
+    }
+    $('currency').value=currentCurrency; $('currency').disabled=false; themeButtons.forEach(button=>button.disabled=false);
+    showDatePreferences(); $('calendar').disabled=false; $('timezone').disabled=false;
     $('language').value=window.lifeOsI18n.lang(); $('language').disabled=false;
   }).catch(()=>status('preferenceMessage',t('Unable to load preferences. Reload to try again.'),'error'));
   // Save first, then reload the whole workspace so every app switches language and direction.
@@ -131,9 +161,20 @@
   });
   $('calendar').addEventListener('change',async()=>{
     $('calendar').disabled=true;
-    try { appStorage.setItem('edi_calendar_v1',$('calendar').value); await appStorage.flush(); status('preferenceMessage',t('Calendar saved.'),'success'); }
+    try { await saveDatePreference(calendarKey, $('calendar').value); status('preferenceMessage',t('Calendar saved.'),'success'); }
     catch (error) { status('preferenceMessage',error.message,'error'); }
-    finally { $('calendar').disabled=false; }
+    finally { showDatePreferences(); $('calendar').disabled=false; }
+  });
+  $('timezone').addEventListener('change', async () => {
+    const value = $('timezone').value.trim() || 'system';
+    $('timezone').disabled = true;
+    try {
+      if (value !== 'system') new Intl.DateTimeFormat('en', {timeZone:value});
+      await saveDatePreference(timezoneKey, value);
+      status('preferenceMessage', t('Timezone saved.'), 'success');
+    } catch (error) {
+      status('preferenceMessage', error instanceof RangeError ? t('Enter an IANA timezone, like America/New_York.') : error.message, 'error');
+    } finally { showDatePreferences(); $('timezone').disabled = false; }
   });
   themeButtons.forEach(button=>button.addEventListener('click',async()=>{
     themeButtons.forEach(item=>item.disabled=true);
@@ -159,7 +200,7 @@
   }); };
   addEventListener('scroll',spy,{passive:true}); addEventListener('resize',spy);
   // Browser notifications for due items; the bell panel in the top bar shares this setting.
-  import('/assets/due-alerts.js?v=due-alerts-1').then(due=>{
+  import('/assets/due-alerts.js?v=workspace-dates-1').then(due=>{
     const button=$('dueNotifyToggle');
     const sync=()=>{
       if (!due.notificationsSupported()) { button.hidden=true; $('dueNotifyHint').textContent=t('This browser does not support notifications.'); return; }

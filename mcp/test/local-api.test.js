@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { stableToolNames } from './tool-contract.js';
 import { readFile } from 'node:fs/promises';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
@@ -62,7 +63,7 @@ test('disposable MySQL app: API CRUD, browser persistence and real MCP', { skip:
   const mcp = new Client({ name: 'local-api-test', version: '1.0' });
   try {
     await mcp.connect(new StdioClientTransport({ command: process.execPath, args: [fileURLToPath(new URL('../src/index.js', import.meta.url))], env: { ...process.env, LIFEOS_BASE_URL: base, LIFEOS_API_TOKEN: context.token }, stderr: 'pipe' }));
-    assert.equal((await mcp.listTools()).tools.length, 15);
+    assert.deepEqual((await mcp.listTools()).tools.map(t => t.name).sort(), stableToolNames);
     const dashboard = await mcp.callTool({ name: 'lifeos_query', arguments: { type: 'dashboard' } });
     assert.equal(dashboard.structuredContent.data.finance.balance, expectedBalance);
     const created = await mcp.callTool({ name: 'lifeos_create_goal', arguments: { title: 'MCP Studio', deadline: '2027-01-07' } });

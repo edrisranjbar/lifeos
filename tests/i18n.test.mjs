@@ -4,7 +4,28 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 import {collectKeys, dictionaryPath, placeholders} from './i18n-keys.mjs';
 
-const LANGUAGES = ['fa', 'ar'];
+const script = fs.readFileSync(new URL('../public_html/assets/i18n.js', import.meta.url), 'utf8');
+const inventory = {document: {documentElement: {}}, localStorage: {getItem: () => null}, addEventListener() {}};
+inventory.window = inventory;
+vm.runInNewContext(script, inventory);
+const LANGUAGES = Array.from(inventory.lifeOsI18n.languages, ({code}) => code).filter(code => code !== 'en');
+
+test('each advertised translation has a shipped dictionary and vice versa', () => {
+  const dictionaries = fs.readdirSync(new URL('assets/i18n/', new URL('../public_html/', import.meta.url)))
+    .filter(file => file.endsWith('.json')).map(file => file.slice(0, -5));
+  assert.ok(LANGUAGES.includes('fa'), 'Persian remains a supported locale');
+  assert.deepEqual([...LANGUAGES].sort(), dictionaries.sort());
+});
+
+test('old preferences for unshipped locales fall back to English', () => {
+  for (const locale of ['ar', 'fr']) {
+    const context = {...inventory, document: {documentElement: {}}, localStorage: {getItem: () => locale}};
+    context.window = context;
+    vm.runInNewContext(script, context);
+    assert.equal(context.lifeOsI18n.lang(), 'en');
+    assert.equal(context.document.documentElement.dir, 'ltr');
+  }
+});
 const keys = collectKeys();
 const read = code => JSON.parse(fs.readFileSync(dictionaryPath(code), 'utf8'));
 
@@ -29,8 +50,9 @@ for (const code of LANGUAGES) {
   });
 }
 
-test('both dictionaries cover the same keys', () => {
-  assert.deepEqual(Object.keys(read('fa')).sort(), Object.keys(read('ar')).sort());
+if (LANGUAGES.length > 1) test('all shipped dictionaries cover the same keys', () => {
+  const expected = Object.keys(read(LANGUAGES[0])).sort();
+  for (const code of LANGUAGES.slice(1)) assert.deepEqual(Object.keys(read(code)).sort(), expected, code);
 });
 
 test('t() substitutes values and falls back to English', () => {
@@ -41,7 +63,7 @@ test('t() substitutes values and falls back to English', () => {
     addEventListener() {}, Intl, Node: {DOCUMENT_NODE: 9}, console,
   });
   context.window = context;
-  vm.runInContext(fs.readFileSync(new URL('../public_html/assets/i18n.js', import.meta.url), 'utf8'), context);
+  vm.runInContext(script, context);
   const i18n = context.lifeOsI18n;
   assert.equal(i18n.lang(), 'fa');
   assert.equal(context.document.documentElement.dir, 'rtl');
@@ -66,14 +88,14 @@ test('Persian dictionary loads before application readiness and translates label
     NodeFilter: {SHOW_TEXT: 4, FILTER_REJECT: 2, FILTER_ACCEPT: 1}, console,
   });
   context.window = context;
-  vm.runInContext(fs.readFileSync(new URL('../public_html/assets/i18n.js', import.meta.url), 'utf8'), context);
+  vm.runInContext(script, context);
   await context.appStorageReady;
   assert.match(requests[0][0], /^\/assets\/i18n\/fa\.json\?v=/);
   assert.equal(requests[0][1], 'error');
   assert.equal(root.lang, 'fa');
   assert.equal(root.dir, 'rtl');
   assert.equal(nodes[0].nodeValue, '  تنظیمات  ');
-  assert.equal(attributes.get('placeholder'), 'جستجوی یادداشت‌ها');
+  assert.equal(attributes.get('placeholder'), 'جست‌وجوی یادداشت‌ها');
   assert.equal(context.lifeOsI18n.t('  Save\n changes '), 'ذخیره تغییرات');
   assert.equal(context.lifeOsI18n.t('DEBTS &amp; CREDITS'), 'بدهی‌ها و طلب‌ها');
   assert.equal(context.lifeOsI18n.t('Signed in as {name}', {name: 'Save'}), 'واردشده با نام Save');

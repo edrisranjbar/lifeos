@@ -9,7 +9,7 @@ const esc = globalThis.lifeOsHtml.escapeHtml;
 const money=value=>window.lifeOsI18n.number(value||0);
 // Unit label from the currency chosen in Settings (amounts are never converted).
 const unit=()=>window.lifeOsCurrency?.unit()??'Toman';
-const today=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Tehran',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+const today=window.lifeOsDates.day;
 const fmt=(date,options)=>new Intl.DateTimeFormat(window.lifeOsI18n.locale('en-GB'),{timeZone:'UTC',...options}).format(new Date(date+'T12:00:00Z'));
 const longDate=date=>fmt(date,{day:'numeric',month:'short',year:'numeric'});
 const parse=key=>JSON.parse(appStorage.getItem(key)||'null');
@@ -145,7 +145,7 @@ function render(){
   }).join(''):`<p class="ob-muted">No plans yet.</p>`;
   const names=Object.fromEntries(view.plans.map(p=>[p.id,p.title]));
   const verbs={pay:'Recorded',undo:'Undid',reject:'Deferred',restore:'Restored',delete:'Deleted'};
-  $('obHistory').innerHTML=view.history?.length?[...view.history].reverse().map(h=>`<p><span>${esc(new Date(h.at).toLocaleString(window.lifeOsI18n.locale('en-GB'),{timeZone:'Asia/Tehran',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}))}</span>${esc(tr(verbs[h.action]||h.action))} · ${esc(names[h.occurrenceId.split(':')[0]]||(h.action==='delete'?h.note:'')||tr('Removed entry'))}${h.note&&h.action!=='delete'?` · <i dir="auto">${esc(h.note)}</i>`:''}</p>`).join(''):window.lifeOsI18n.markup('<p class="ob-muted">No activity yet.</p>');
+  $('obHistory').innerHTML=view.history?.length?[...view.history].reverse().map(h=>`<p><span>${esc(new Date(h.at).toLocaleString(window.lifeOsI18n.locale('en-GB'),{timeZone:window.lifeOsDates.timezone(),day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}))}</span>${esc(tr(verbs[h.action]||h.action))} · ${esc(names[h.occurrenceId.split(':')[0]]||(h.action==='delete'?h.note:'')||tr('Removed entry'))}${h.note&&h.action!=='delete'?` · <i dir="auto">${esc(h.note)}</i>`:''}</p>`).join(''):window.lifeOsI18n.markup('<p class="ob-muted">No activity yet.</p>');
   // Static controls (tabs, filters) outlive re-renders, so restore them after a save too.
   root.querySelectorAll('button').forEach(b=>b.disabled=mutating);
 }

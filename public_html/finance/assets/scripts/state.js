@@ -29,7 +29,7 @@ const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 function financeTodayISO() {
   return new Intl.DateTimeFormat("en-CA", {
-    timeZone: "Asia/Tehran",
+    timeZone: window.lifeOsDates.timezone(),
     year: "numeric",
     month: "2-digit",
     day: "2-digit",
@@ -159,7 +159,7 @@ function renderPeriodSelector() {
 
 const FINANCE_MONTHS = ['فروردین', 'اردیبهشت', 'خرداد', 'تیر', 'مرداد', 'شهریور', 'مهر', 'آبان', 'آذر', 'دی', 'بهمن', 'اسفند'];
 function currentFinanceMonth() {
-  const parts = new Intl.DateTimeFormat('en-US-u-ca-persian', {timeZone: 'Asia/Tehran', year: 'numeric', month: 'numeric'}).formatToParts(new Date());
+  const parts = new Intl.DateTimeFormat('en-US-u-ca-persian', {timeZone: window.lifeOsDates.timezone(), year: 'numeric', month: 'numeric'}).formatToParts(new Date());
   return {year: Number(parts.find(p => p.type === 'year').value), month: Number(parts.find(p => p.type === 'month').value)};
 }
 function financeMonthName(month) { return `${FINANCE_MONTHS[month.month - 1]} ${month.year}`; }

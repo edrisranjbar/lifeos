@@ -134,15 +134,13 @@ function renderDetailMeasures(goal) {
 }
 
 function todayISO() {
-  const d = new Date();
-  return d.toISOString().slice(0, 10);
+  return window.lifeOsDates.day();
 }
 
 function daysUntil(iso) {
   if (!iso) return null;
   const target = new Date(iso + "T00:00:00");
-  const now = new Date();
-  now.setHours(0, 0, 0, 0);
+  const now = new Date(todayISO() + 'T00:00:00');
   const diff = Math.round((target - now) / (1000 * 60 * 60 * 24));
   return diff;
 }

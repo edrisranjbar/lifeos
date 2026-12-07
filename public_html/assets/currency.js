@@ -40,7 +40,12 @@
   function current() {
     let code = null;
     try { code = window.appStorage?.getItem(KEY); } catch { /* Storage not ready yet. */ }
-    return CURRENCIES.find(currency => currency.code === code) || CURRENCIES[0];
+    const known = CURRENCIES.find(currency => currency.code === code);
+    if (known) return known;
+    // A newer client may store a currency this build does not know. Preserve
+    // the unit rather than labeling the same numeric amounts as Toman.
+    if (typeof code === 'string' && /^[A-Z]{3}$/.test(code)) return { code, name: code, unit: code };
+    return CURRENCIES[0];
   }
 
   // Toman and Rial have local names; ISO codes stay as they are.

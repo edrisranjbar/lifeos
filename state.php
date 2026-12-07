@@ -19,7 +19,7 @@ try {
     $db = life_os_db();
     $allowed = [
         'edi_focus_v1', 'daramd_periods_v1', 'daramd_active_period_v1', 'daramd_v1',
-        'kanban_boards_v1', 'edi_goals_v1', 'edi_goals_drafts_v1', 'edi_notes_v1', 'edi_notepad_v1', 'edi_todos_v1', 'edi_growth_v1', 'edi_currency_v1', 'edi_language_v1', 'edi_calendar_v1',
+        'kanban_boards_v1', 'edi_goals_v1', 'edi_goals_drafts_v1', 'edi_notes_v1', 'edi_notepad_v1', 'edi_todos_v1', 'edi_growth_v1', 'edi_currency_v1', 'edi_language_v1', 'edi_calendar_v1', LIFE_OS_TIMEZONE_KEY,
         'edi_os_theme', 'edifinance_theme', 'habittify_theme',
         'edi_kanban_theme', 'edi_goals_theme', 'edi_notes_theme',
     ];
@@ -34,7 +34,7 @@ try {
         }
         life_os_start_session();
         $_SESSION['state_csrf'] ??= bin2hex(random_bytes(32));
-        state_reply(['data' => (object) $data, 'revisions' => (object) $revisions, 'csrf' => $_SESSION['state_csrf'], 'user_id' => life_os_user_id()]);
+        state_reply(['data' => (object) $data, 'revisions' => (object) $revisions, 'csrf' => $_SESSION['state_csrf'], 'user_id' => life_os_user_id(), 'default_timezone' => life_os_timezone()]);
     }
     if ($method !== 'PUT') state_reply(['error' => 'Method not allowed'], 405);
     life_os_require_csrf(fn () => state_reply(['error' => 'Invalid request token'], 403));
@@ -45,6 +45,7 @@ try {
     $value = $payload['value'] ?? null;
     $isBackup = is_string($key) && preg_match('/^legacy_backup_[0-9a-f]{32}$/', $key);
     if (!is_string($key) || (!in_array($key, $allowed, true) && !$isBackup) || !is_string($value)) state_reply(['error' => 'Invalid data'], 400);
+    if (!life_os_date_preference_valid($key, $value)) state_reply(['error' => 'Invalid date preference.'], 422);
     if (!array_key_exists('revision', $payload)) state_reply(['error' => 'Reload the app to use the current save protocol.'], 409);
     $revision = $payload['revision'];
     if ($revision !== null && (!is_string($revision) || !preg_match('/^[a-f0-9]{64}$/D', $revision))) state_reply(['error' => 'Invalid revision'], 400);

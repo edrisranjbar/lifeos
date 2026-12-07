@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { stableToolNames } from './tool-contract.js';
 import { createClient } from '../src/client.js';
 import { toolDefinitions, executeTool } from '../src/tools.js';
 
@@ -10,10 +11,9 @@ const query = c => toolDefinitions(c).find(t => t.name === 'lifeos_query');
 
 test('all stable tools have schemas and destructive annotations', () => {
   const tools = toolDefinitions(client(async () => response({ data: {} })));
-  assert.equal(tools.length, 15);
-  assert.equal(new Set(tools.map(t => t.name)).size, 15);
+  assert.deepEqual(tools.map(t => t.name).sort(), stableToolNames);
   assert.deepEqual(tools.filter(t => t.annotations.readOnlyHint).map(t => t.name), ['lifeos_query']);
-  for (const t of tools.filter(t => /delete_(goal|task|note)$/.test(t.name))) {
+  for (const t of tools.filter(t => /delete_(goal|task|note|notepad_document)$/.test(t.name))) {
     assert.match(t.description, /Permanently delete/);
     assert.equal(t.annotations.destructiveHint, true);
   }
@@ -23,9 +23,9 @@ test('successful tool returns structured data and uses bearer HTTP only', async 
     assert.equal(url.pathname, '/api/v1/dashboard');
     assert.equal(options.headers.Authorization, `Bearer ${token}`);
     assert.equal(options.redirect, 'error');
-    return response({ data: { today: '2026-10-07' } });
+    return response({ data: { today: '2027-06-30', timezone: 'America/New_York', calendar: 'jalali' } });
   });
-  assert.deepEqual((await executeTool(query(c), { type: 'dashboard' })).structuredContent, { data: { today: '2026-10-07' } });
+  assert.deepEqual((await executeTool(query(c), { type: 'dashboard' })).structuredContent, { data: { today: '2027-06-30', timezone: 'America/New_York', calendar: 'jalali' } });
 });
 for (const [status, code, message] of [[401, 'unauthorized', 'Invalid token'], [422, 'validation_error', 'amount must be positive']]) {
   test(`API ${status} surfaces a safe error`, async () => {
@@ -77,6 +77,7 @@ test('lifeos_query routes every type to the same API calls as the old read tools
   const calls = [];
   const q = query({ request: async (method, path, options) => { calls.push([method, path, options?.query]); return {}; } });
   const cases = [
+    [{ type: 'notepad_documents' }, '/notepad'], [{ type: 'notepad_document', id: 'my/note' }, '/notepad/my%2Fnote'],
     [{ type: 'dashboard' }, '/dashboard'], [{ type: 'goals' }, '/goals'], [{ type: 'goal', id: 'g/1' }, '/goals/g%2F1'],
     [{ type: 'tasks', source: 'kanban', board_id: 'b', column_id: 'c' }, '/tasks', { source: 'kanban', board_id: 'b', column_id: 'c' }],
     [{ type: 'task', id: 't', source: 'goal', goal_id: 'g' }, '/tasks/t', { source: 'goal', goal_id: 'g', board_id: undefined }],
@@ -93,7 +94,7 @@ test('lifeos_query routes every type to the same API calls as the old read tools
     assert.equal(calledPath, path, args.type);
     if (expected) assert.deepEqual(sent, expected, args.type);
   }
-  assert.equal(calls.length, 12);
+  assert.equal(calls.length, cases.length);
 });
 test('lifeos_query rejects parameters that do not apply to the type', async () => {
   let called = false;
@@ -108,4 +109,22 @@ test('lifeos_query rejects parameters that do not apply to the type', async () =
     assert.match(JSON.parse(result.content[0].text).error.message, pattern);
   }
   assert.equal(called, false);
+});
+
+test('Notepad write tools preserve source as data and use the declared methods', async () => {
+  const calls = [];
+  const tools = toolDefinitions({ request: async (...args) => { calls.push(args); return {}; } });
+  const doc = { title: 'Notebook', body: '<p>Hello</p>', format: 'html' };
+  const id = 'my/note';
+  for (const [name, args] of [
+    ['create', doc], ['update', { id, patch: { body: '# Edited', format: 'markdown' } }], ['delete', { id }]
+  ]) {
+    const definition = tools.find(t => t.name === `lifeos_${name}_notepad_document`);
+    assert.equal((await executeTool(definition, args)).isError, undefined);
+  }
+  assert.deepEqual(calls, [
+    ['POST', '/notepad', { body: doc }],
+    ['PATCH', '/notepad/my%2Fnote', { body: { body: '# Edited', format: 'markdown' } }],
+    ['DELETE', '/notepad/my%2Fnote', undefined],
+  ]);
 });

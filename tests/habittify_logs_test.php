@@ -5,7 +5,7 @@ declare(strict_types=1);
 $directory = sys_get_temp_dir() . '/lifeos_logs_' . bin2hex(random_bytes(6));
 mkdir($directory . '/public_html/habittify', 0700, true);
 mkdir($directory . '/lib');
-foreach (['api_response.php', 'habits.php', 'runtime_config.php', 'user_context.php'] as $file) copy(dirname(__DIR__) . '/lib/' . $file, $directory . '/lib/' . $file);
+foreach (['api_response.php', 'date_preferences.php', 'habits.php', 'runtime_config.php', 'user_context.php'] as $file) copy(dirname(__DIR__) . '/lib/' . $file, $directory . '/lib/' . $file);
 copy(dirname(__DIR__) . '/public_html/habittify/api.php', $directory . '/public_html/habittify/api.php');
 file_put_contents($directory . '/auth.php', '<?php function life_os_require_auth(): void {} function life_os_require_csrf(): void { throw new RuntimeException("Unexpected write"); } function life_os_db(): PDO { return $GLOBALS["fixtureDb"]; }');
 file_put_contents($directory . '/request.php', <<<'PHP'

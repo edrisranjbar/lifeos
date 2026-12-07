@@ -35,7 +35,7 @@ function life_os_migrate(PDO $db): int {
     }
 }
 
-/** Mail credentials live only in these server-side tables, never in app_state documents. */
+/** Existing Notepad documents gain their first account-scoped revision. */
 function life_os_schema_notepad_history(PDO $db): void
 {
     $db->exec("CREATE TABLE IF NOT EXISTS notepad_revisions (
@@ -56,6 +56,7 @@ function life_os_schema_notepad_history(PDO $db): void
     }
 }
 
+/** Mail credentials live only in these server-side tables, never in app_state documents. */
 function life_os_schema_mail(PDO $db): void
 {
     $db->exec("CREATE TABLE IF NOT EXISTS mail_accounts (

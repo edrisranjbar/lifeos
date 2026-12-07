@@ -205,8 +205,7 @@ function createCardElement(board, column, card, cardIndex, showProject = false) 
   const checklist = card.checklist || [];
   const completed = checklist.filter(item => item.done).length;
   const dueDate = /^\d{4}-\d{2}-\d{2}$/.test(card.dueDate || '') ? card.dueDate : '';
-  const now = new Date();
-  const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+  const today = window.lifeOsDates.day();
   const dueClass = dueDate && column.name.toLowerCase() !== 'done' ? (dueDate < today ? 'overdue' : dueDate === today ? 'due-today' : '') : '';
 
   // Card content with inline edit support
