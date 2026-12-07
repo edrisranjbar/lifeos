@@ -23,9 +23,9 @@ test('successful tool returns structured data and uses bearer HTTP only', async 
     assert.equal(url.pathname, '/api/v1/dashboard');
     assert.equal(options.headers.Authorization, `Bearer ${token}`);
     assert.equal(options.redirect, 'error');
-    return response({ data: { today: '2026-10-07' } });
+    return response({ data: { today: '2027-06-30', timezone: 'America/New_York', calendar: 'jalali' } });
   });
-  assert.deepEqual((await executeTool(query(c), { type: 'dashboard' })).structuredContent, { data: { today: '2026-10-07' } });
+  assert.deepEqual((await executeTool(query(c), { type: 'dashboard' })).structuredContent, { data: { today: '2027-06-30', timezone: 'America/New_York', calendar: 'jalali' } });
 });
 for (const [status, code, message] of [[401, 'unauthorized', 'Invalid token'], [422, 'validation_error', 'amount must be positive']]) {
   test(`API ${status} surfaces a safe error`, async () => {

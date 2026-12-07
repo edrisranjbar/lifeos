@@ -133,4 +133,34 @@ request('POST', 'notes', ['title' => 'Second account note']);
 check(count($store->get(NOTES_KEY, ['notes' => []])['notes']) === 1, 'second account writes its own notes document');
 $GLOBALS['life_os_request_user_id'] = 1;
 check($store->raw(NOTES_KEY) === $ownerNotes, 'owner notes unchanged by the second account');
+$previousZone = getenv('LIFEOS_TIMEZONE');
+putenv('LIFEOS_TIMEZONE=America/New_York');
+try {
+    $fixture = new DateTimeImmutable('2027-07-01T03:30:00Z');
+    check(api_today($fixture) === '2027-06-30', 'operator timezone resolves the prior Gregorian day');
+    $dateNow = request('GET', 'dashboard');
+    check($dateNow['timezone'] === 'America/New_York' && $dateNow['calendar'] === 'gregorian', 'dashboard reports configured defaults');
+    check(life_os_date_preference_valid(LIFE_OS_TIMEZONE_KEY, 'UTC') && life_os_date_preference_valid(LIFE_OS_TIMEZONE_KEY, 'system'), 'valid timezone and inherit preference');
+    check(!life_os_date_preference_valid(LIFE_OS_TIMEZONE_KEY, '+03:30') && !life_os_date_preference_valid(LIFE_OS_CALENDAR_KEY, 'invalid'), 'invalid date preferences rejected');
+    $calendarRevision = $store->compareAndSwap(LIFE_OS_CALENDAR_KEY, 'jalali', null);
+    $tzRevision = $store->compareAndSwap(LIFE_OS_TIMEZONE_KEY, 'Pacific/Kiritimati', null);
+    $dateNow = request('GET', 'dashboard');
+    check($dateNow['timezone'] === 'Pacific/Kiritimati' && $dateNow['calendar'] === 'jalali', 'authenticated dashboard exposes overrides');
+    $store->compareAndSwap(LIFE_OS_TIMEZONE_KEY, 'America/New_York', $tzRevision);
+    request('POST', 'tasks', ['source' => 'kanban', 'board_id' => 'board', 'column_id' => 'todo', 'title' => 'Midnight fixture', 'due_date' => '2027-06-30']);
+    $frozen = life_os_with_workspace_dates($store, fn () => api_dashboard($store, $db, $fixture));
+    check($frozen['today'] === '2027-06-30' && $frozen['timezone'] === 'America/New_York' && $frozen['tasks']['due_today'] === 1, 'frozen dashboard classifies the New York due day');
+    request('POST', 'habits/1/complete');
+    check($db->query('SELECT log_date FROM habit_logs')->fetchColumn() === request('GET', 'dashboard')['today'], 'implicit habit date uses dashboard day');
+    $GLOBALS['life_os_request_user_id'] = 2;
+    check(life_os_workspace_dates($store) === ['timezone' => 'America/New_York', 'calendar' => 'gregorian'], 'another account does not inherit override');
+    unset($GLOBALS['life_os_request_user_id']);
+    check(life_os_effective_dates()['calendar'] === 'gregorian', 'request scope restored');
+    $store->compareAndSwap(LIFE_OS_CALENDAR_KEY, 'gregorian', $calendarRevision);
+    $store->compareAndSwap(LIFE_OS_TIMEZONE_KEY, 'system', hash('sha256','America/New_York'));
+    check(request('GET', 'dashboard')['timezone'] === 'America/New_York', 'inherit restores operator timezone');
+} finally {
+    unset($GLOBALS['life_os_request_user_id']);
+    putenv($previousZone === false ? 'LIFEOS_TIMEZONE' : 'LIFEOS_TIMEZONE='.$previousZone);
+}
 echo "PASS: $checks isolated API assertions\n";

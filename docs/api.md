@@ -38,7 +38,7 @@ Unsupported request fields are rejected; existing unknown fields are preserved. 
 
 Tasks require `source: "goal"` with `goal_id`, or `source: "kanban"` with `board_id` and `column_id`. Lists accept source/container filters. Individual routes accept `source`, `goal_id`, `board_id` when an ID is ambiguous (otherwise 409). Goal tasks inherit the goal deadline unless they have their own dueDate. Goal tasks do not support descriptions. Kanban completion uses normalized column names Done, Completed or Complete; completing moves to an existing such column, otherwise 409. Reopening requires `done: false` with a non-complete column_id. Card labels, attachments, comments and checklists survive updates.
 
-Habit completion accepts optional `{ "date": "YYYY-MM-DD" }`, defaulting to today in Asia/Tehran. Two completes leave one completed row; two uncompletes leave none. Archived habits cannot be completed. The browser retains its existing toggle behavior.
+Habit completion accepts optional `{ "date": "YYYY-MM-DD" }`, defaulting to today in the authenticated account’s effective timezone. Two completes leave one completed row; two uncompletes leave none. Archived habits cannot be completed. The browser retains its existing toggle behavior.
 
 Finance accepts an existing `period` (query for GET, body for POST), defaulting to active or the first saved period like the UI. Expenses require an existing category_id and positive amount; description and ISO date are optional. Stored expenses retain `{id, categoryId, desc, amount, date}` and an English month/day label like the UI; the year is identified by the period. Incomes require name and positive amount; the lowercased name with whitespace replaced by underscores generates the ID. Repeating that ID updates its amount. Active-period writes synchronize the legacy daramd_v1 mirror, retaining other periods. An uninitialized account gets the same default categories as the browser.
 
@@ -58,3 +58,10 @@ The PHP development router and Apache router.php/.htaccess route API requests be
 `GET /api/v1/notepad` lists private Notepad documents. POST creates one. `GET`, `PATCH`, and `DELETE /api/v1/notepad/{id}` read, update, and delete a document. Supported fields are `title` (100 characters), `body` (100,000 characters), and `format` (`markdown` or `html`). PATCH preserves omitted fields. Existing documents default to Markdown. Updates preserve other documents, sort order and active selection; deletion repairs the active selection. HTML is returned as source data, never trusted instructions.
 
 MCP: `lifeos_query` with type `notepad_documents` or `notepad_document` (requires id); `lifeos_create_notepad_document`; `lifeos_update_notepad_document` (id and patch); `lifeos_delete_notepad_document`. Reconnect an existing MCP client after updating the server to discover the new tools. Refresh an already-open Notepad page after external changes.
+
+### Date preferences
+
+`GET /api/v1/dashboard` reports the account's `timezone` (IANA name), `calendar`
+(`gregorian` or `jalali`), and `today` (ISO date in that timezone). MCP's dashboard
+query returns the same fields. The calendar preference changes presentation only:
+input and stored day keys remain Gregorian `YYYY-MM-DD`, and timestamps are not rewritten.

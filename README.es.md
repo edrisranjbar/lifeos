@@ -95,7 +95,7 @@ La mayoría de nosotros gestionamos nuestras vidas repartidas entre una aplicaci
 | **Bloc de notas** | Notas en Markdown con vista previa y exportación. Compatible con escritura RTL y LTR. |
 | **Notas adhesivas** | Notas rápidas con colores, tipografías y conexiones visuales. |
 
-Las fechas siguen la zona horaria **Asia/Tehran**. El tiempo atmosférico muestra la Isla de Qeshm mediante Open-Meteo.
+Elige la zona horaria y el calendario gregoriano o yalalí en **Ajustes → Preferencias**. Deja la zona horaria en blanco para usar `LIFEOS_TIMEZONE` del servidor (por defecto, `Asia/Tehran`). Las fechas guardadas no se modifican. El tiempo atmosférico muestra la Isla de Qeshm mediante Open-Meteo.
 
 </details>
 

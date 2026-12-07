@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 globalThis.window = {};
+await import('../public_html/assets/dates.js');
 const { addDays, nextReview } = await import('../public_html/assets/growth-model.js');
 const review = (cadence, date) => ({ cadence, date });
 test('adding a day moves past the end of a month',()=>assert.equal(addDays('2026-01-31',1),'2026-02-01'));

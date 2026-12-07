@@ -96,7 +96,7 @@ Most of us run our lives across a to-do app, a habit tracker, a budgeting spread
 | **Notepad** | Full-width Markdown and HTML notes with previews, matching .md/.html exports and a fullscreen toggle. Choose the format per note; HTML/CSS previews run in an isolated sandbox without access to the LifeOS session. Persian/Arabic and Hebrew notes automatically use RTL writing; mixed-language preview blocks detect their own direction, while code stays LTR. Persian text uses the bundled Vazirmatn font in the editor, preview, note titles and list, independently of the interface language. |
 | **Notes** | Sticky notes with colors, fonts and connections on an infinite canvas. Ctrl/Command + wheel zooms at the cursor; wheel pans, and blank-canvas drag, middle-drag or Space + drag pans in any direction. Fit notes brings the notes back into view. |
 
-Dates follow **Asia/Tehran**. The weather card shows Qeshm Island via Open-Meteo; its tide figure is a modeled estimate, not for navigation.
+Choose your timezone and Gregorian or Jalali calendar in **Settings → Preferences**. Leave the timezone blank to follow the server’s `LIFEOS_TIMEZONE` (defaults to `Asia/Tehran`). Calendar choices do not rewrite saved dates. The weather card shows Qeshm Island via Open-Meteo; its tide figure is a modeled estimate, not for navigation.
 
 </details>
 

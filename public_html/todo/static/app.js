@@ -27,8 +27,8 @@ const VIEWS = [
 ];
 
 // Due dates are plain calendar days, compared in the viewer's local time.
-const dayKey = (date = new Date()) => date.toLocaleDateString('en-CA');
-const addDays = (days) => { const date = new Date(); date.setDate(date.getDate() + days); return dayKey(date); };
+const dayKey = (date = window.lifeOsDates.localDate()) => date.toLocaleDateString('en-CA');
+const addDays = (days) => { const date = window.lifeOsDates.localDate(); date.setDate(date.getDate() + days); return dayKey(date); };
 function dueLabel(due) {
   if (!due) return '';
   const today = dayKey();
@@ -36,7 +36,7 @@ function dueLabel(due) {
   if (due === addDays(1)) return tr('Tomorrow');
   if (due === addDays(-1)) return tr('Yesterday');
   const date = new Date(`${due}T00:00`);
-  return date.toLocaleDateString(window.lifeOsI18n.locale(), {month: 'short', day: 'numeric', ...(date.getFullYear() !== new Date().getFullYear() ? {year: 'numeric'} : {})});
+  return date.toLocaleDateString(window.lifeOsI18n.locale(), {month: 'short', day: 'numeric', ...(date.getFullYear() !== window.lifeOsDates.localDate().getFullYear() ? {year: 'numeric'} : {})});
 }
 const dueState = task => !task.due || task.done ? '' : task.due < dayKey() ? 'overdue' : task.due === dayKey() ? 'today' : '';
 

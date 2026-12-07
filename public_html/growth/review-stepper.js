@@ -1,5 +1,5 @@
 import '../assets/html-escape.js?v=issue19-1';
-import {dimensionIcon} from '../assets/growth-model.js?v=persian-1';
+import {dimensionIcon} from '../assets/growth-model.js?v=workspace-dates-1';
 const escape = globalThis.lifeOsHtml.escapeHtml;
 const { t, number } = window.lifeOsI18n;
 const pct = value => value === null ? t('Not measured') : t('{value}%', { value: number(value) });
