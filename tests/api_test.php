@@ -147,9 +147,10 @@ try {
     $dateNow = request('GET', 'dashboard');
     check($dateNow['timezone'] === 'Pacific/Kiritimati' && $dateNow['calendar'] === 'jalali', 'authenticated dashboard exposes overrides');
     $store->compareAndSwap(LIFE_OS_TIMEZONE_KEY, 'America/New_York', $tzRevision);
+    $initialDueToday = life_os_with_workspace_dates($store, fn () => api_dashboard($store, $db, $fixture))['tasks']['due_today'];
     request('POST', 'tasks', ['source' => 'kanban', 'board_id' => 'board', 'column_id' => 'todo', 'title' => 'Midnight fixture', 'due_date' => '2027-06-30']);
     $frozen = life_os_with_workspace_dates($store, fn () => api_dashboard($store, $db, $fixture));
-    check($frozen['today'] === '2027-06-30' && $frozen['timezone'] === 'America/New_York' && $frozen['tasks']['due_today'] === 1, 'frozen dashboard classifies the New York due day');
+    check($frozen['today'] === '2027-06-30' && $frozen['timezone'] === 'America/New_York' && $frozen['tasks']['due_today'] === $initialDueToday + 1, 'frozen dashboard classifies the New York due day');
     request('POST', 'habits/1/complete');
     check($db->query('SELECT log_date FROM habit_logs')->fetchColumn() === request('GET', 'dashboard')['today'], 'implicit habit date uses dashboard day');
     $GLOBALS['life_os_request_user_id'] = 2;
