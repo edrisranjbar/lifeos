@@ -1,22 +1,19 @@
 const $ = id => document.getElementById(id);
 const { t, number: formatNumber, digits } = window.lifeOsI18n;
-const displayDate = (date, options) => window.lifeOsI18n.date(date, options);
+const dates = window.lifeOsDates;
+const displayDate = (date, options) => window.lifeOsI18n.date(date, {...options, calendar:dates.calendar(), timeZone:'UTC'});
 const KEY = 'kanban_boards_v1';
 const colors = ['#39e6ad', '#7da5ee', '#d5a66b', '#b69ce0', '#e9918c', '#6bc6ce'];
-const tehran = () => {
-  const parts = new Intl.DateTimeFormat('en-GB', {timeZone: 'Asia/Tehran', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23'}).formatToParts(new Date());
-  const p = Object.fromEntries(parts.map(part => [part.type, part.value]));
-  return {date: `${p.year}-${p.month}-${p.day}`, time: `${p.hour}:${p.minute}`};
-};
-const dateKey = date => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+const {clock, iso:dateKey, addDays, calendarDay, monthStart, shiftMonth} = dates;
+const gridStart = () => addDays(month, -month.getUTCDay());
 function parseDate(value) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value || '')) return null;
-  const date = new Date(`${value}T12:00:00`);
+  const date = dates.utcDate(value);
   return !Number.isNaN(date.getTime()) && dateKey(date) === value ? date : null;
 }
-let currentTime = tehran();
+let currentTime = clock();
 let today = currentTime.date;
-let month = new Date(parseDate(today).getFullYear(), parseDate(today).getMonth(), 1);
+let month = monthStart(parseDate(today));
 let selectedDay = today;
 let boards = [];
 let events = [];
@@ -61,8 +58,7 @@ function readBoards(raw) {
   events.sort((a, b) => (a.date + (a.time || '00:00')).localeCompare(b.date + (b.time || '00:00')) || a.title.localeCompare(b.title));
 }
 function isOverdue(event) {
-  const now = currentTime;
-  return !event.completed && (event.date < now.date || (event.date === now.date && event.time && event.time < now.time));
+  return !event.completed && (event.time ? dates.wallTime(event.date, event.time) < Date.now() : event.date < today);
 }
 function visibleEvents() {
   return events.filter(event => enabledBoards.get(event.boardId) && ($('includeCompleted').checked || !event.completed) && (!query || `${event.title} ${event.boardName} ${event.columnName}`.toLocaleLowerCase().includes(query)));
@@ -89,7 +85,7 @@ function taskButton(event, kind) {
   } else {
     const leading = document.createElement(kind === 'day-task' ? 'span' : 'time');
     if (kind === 'day-task') leading.className = 'board-dot';
-    else { leading.textContent = event.time ? digits(event.time) : t('All day'); leading.dateTime = event.date + (event.time ? `T${event.time}+03:30` : ''); }
+    else { leading.textContent = event.time ? digits(event.time) : t('All day'); const due = event.time ? dates.wallTime(event.date, event.time) : NaN; leading.dateTime = Number.isFinite(due) ? new Date(due).toISOString() : event.date; }
     const info = document.createElement('div');
     const title = document.createElement('strong'); title.textContent = event.title;
     const board = document.createElement('small'); board.textContent = `${event.boardName} · ${kind === 'day-task' ? (event.time ? digits(event.time) : t('All day')) : event.columnName}`;
@@ -100,12 +96,12 @@ function taskButton(event, kind) {
   return button;
 }
 function selectDay(date, showSchedule = false) {
-  const previousMonth=month.getFullYear()+'-'+month.getMonth();
+  const previousMonth = dateKey(month);
   selectedDay = dateKey(date);
-  month = new Date(date.getFullYear(), date.getMonth(), 1);
+  month = monthStart(date);
   if (showSchedule) { view = 'schedule'; dayOnly = true; overdueOnly = false; }
   render();
-  if(previousMonth!==month.getFullYear()+'-'+month.getMonth())refresh();
+  if (previousMonth !== dateKey(month)) refresh();
 }
 function renderBoardFilters() {
   const focusedBoard = document.activeElement?.dataset.boardId;
@@ -125,14 +121,14 @@ function renderDays(filtered) {
   const grid = $('monthGrid'); const mini = $('miniDays'); grid.replaceChildren(); mini.replaceChildren();
   const byDate = new Map();
   filtered.forEach(event => { if (!byDate.has(event.date)) byDate.set(event.date, []); byDate.get(event.date).push(event); });
-  const first = new Date(month.getFullYear(), month.getMonth(), 1 - month.getDay());
+  const first = gridStart();
   for (let index = 0; index < 42; index++) {
-    const date = new Date(first.getFullYear(), first.getMonth(), first.getDate() + index);
-    const key = dateKey(date); const outside = date.getMonth() !== month.getMonth();
+    const date = addDays(first, index);
+    const key = dateKey(date); const outside = +monthStart(date) !== +month;
     const label = displayDate(date, {weekday: 'long', month: 'long', day: 'numeric', year: 'numeric'});
-    const miniButton = document.createElement('button'); miniButton.type = 'button'; miniButton.textContent = formatNumber(date.getDate()); miniButton.className = `${outside ? 'outside' : ''} ${key === today ? 'today' : ''} ${key === selectedDay ? 'selected' : ''}`; miniButton.setAttribute('aria-label', label); miniButton.setAttribute('aria-pressed', String(key === selectedDay)); miniButton.addEventListener('click', () => selectDay(date)); mini.append(miniButton);
+    const miniButton = document.createElement('button'); miniButton.type = 'button'; miniButton.textContent = formatNumber(calendarDay(date)); miniButton.className = `${outside ? 'outside' : ''} ${key === today ? 'today' : ''} ${key === selectedDay ? 'selected' : ''}`; miniButton.setAttribute('aria-label', label); miniButton.setAttribute('aria-pressed', String(key === selectedDay)); miniButton.addEventListener('click', () => selectDay(date)); mini.append(miniButton);
     const cell = document.createElement('div'); cell.className = `month-cell ${outside ? 'outside' : ''} ${key === selectedDay ? 'selected' : ''}`;
-    const number = document.createElement('button'); number.type = 'button'; number.className = `day-number ${key === today ? 'today' : ''}`; number.textContent = formatNumber(date.getDate()); number.setAttribute('aria-label', t('Show tasks for {date}', { date: label })); if (key === today) number.setAttribute('aria-current', 'date'); number.addEventListener('click', () => selectDay(date, true)); cell.append(number);
+    const number = document.createElement('button'); number.type = 'button'; number.className = `day-number ${key === today ? 'today' : ''}`; number.textContent = formatNumber(calendarDay(date)); number.setAttribute('aria-label', t('Show tasks for {date}', { date: label })); if (key === today) number.setAttribute('aria-current', 'date'); number.addEventListener('click', () => selectDay(date, true)); cell.append(number);
     const dayEvents = byDate.get(key) || [];
     dayEvents.slice(0, 3).forEach(event => cell.append(taskButton(event, 'calendar-event')));
     if (dayEvents.length > 3) { const more = document.createElement('button'); more.className = 'more-events'; more.textContent = t('+{count} more', { count: formatNumber(dayEvents.length - 3) }); more.setAttribute('aria-label', t('Show all {count} tasks for {date}', { count: formatNumber(dayEvents.length), date: label })); more.addEventListener('click', () => selectDay(date, true)); cell.append(more); }
@@ -152,15 +148,16 @@ function renderSchedule(filtered) {
   grouped.forEach((tasks, key) => {
     const group = document.createElement('section'); group.className = 'schedule-day';
     const date = parseDate(key); const heading = document.createElement('div'); heading.className = 'schedule-date';
-    const number = document.createElement('strong'); number.textContent = formatNumber(date.getDate());
+    const number = document.createElement('strong'); number.textContent = formatNumber(calendarDay(date));
     const labels = document.createElement('div'); const weekday = document.createElement('span'); weekday.textContent = displayDate(date, {weekday: 'short'}).toUpperCase(); const monthLabel = document.createElement('span'); monthLabel.textContent = displayDate(date, {month: 'short', year: 'numeric'}); labels.append(weekday, monthLabel); heading.append(number, labels);
     const cards = document.createElement('div'); tasks.forEach(event => cards.append(taskButton(event, 'schedule-task'))); group.append(heading, cards); container.append(group);
   });
   if (!list.length) container.append(emptyState(t(overdueOnly ? 'All caught up' : query ? 'No matching items' : 'A little room to breathe'), t(overdueOnly ? 'No overdue items in the selected calendars.' : query ? 'Try another title, board name, or list name.' : 'No items are due here. Add a Kanban due date or a Finance payment plan.')));
 }
 function render() {
-  currentTime = tehran(); today = currentTime.date;
+  currentTime = clock(); today = currentTime.date;
   const filtered = visibleEvents();
+  $('calendarTimezone').textContent = t('{zone} · Kanban dates & financial dues', {zone:dates.timezone()});
   const monthName = displayDate(month, {month: 'long', year: 'numeric'});
   $('monthTitle').textContent = overdueOnly ? t('Overdue items') : query ? t('Search results') : dayOnly ? displayDate(parseDate(selectedDay), {month: 'long', day: 'numeric'}) : view === 'schedule' ? t('Schedule') : monthName;
   $('miniMonthTitle').textContent = monthName;
@@ -176,15 +173,15 @@ function render() {
   $('dayTasks').replaceChildren(...dayTasks.map(event => taskButton(event, 'day-task')));
   if (!dayTasks.length) { const empty = document.createElement('p'); empty.className = 'day-empty'; empty.textContent = t('No tasks or financial dues on this day.'); $('dayTasks').append(empty); }
   $('calendarNote').textContent = `${t('{count} dated items, including {finance} financial dues in the loaded range and earlier unpaid dues.', { count: formatNumber(events.length), finance: formatNumber(financialEvents.length) })}${undated ? ' ' + t('{count} cards have no due date.', { count: formatNumber(undated) }) : ''} ${financialError}`;
-  const inMonth = filtered.filter(event => event.date.startsWith(dateKey(month).slice(0, 7))).length;
+  const inMonth = filtered.some(event => event.date >= dateKey(month) && event.date < dateKey(shiftMonth(month, 1)));
   $('calendarStatus').textContent = financialError || (!schedule && !inMonth ? t('No items due this month. Choose another month or add a Kanban date or Finance payment plan.') : '');
 }
 async function refresh() {
   const token=++refreshToken;
   refreshing = true; $('refreshBtn').disabled = true;
   try {
-    const first=new Date(month.getFullYear(),month.getMonth(),1-month.getDay());
-    const last=new Date(first.getFullYear(),first.getMonth(),first.getDate()+41);
+    const first = gridStart();
+    const last = addDays(first, 41);
     const [boardResult,financeResult]=await Promise.allSettled([
       fetch('/state.php', {headers: {Accept: 'application/json'}, cache: 'no-store', redirect: 'error'}),
       fetch(`/finance-obligations.php?start=${dateKey(first)}&end=${dateKey(last)}`,{cache:'no-store',redirect:'error'})
@@ -206,8 +203,8 @@ async function refresh() {
   } catch (error) { $('calendarStatus').textContent = error.message; }
   finally {if(token===refreshToken){refreshing = false; $('refreshBtn').disabled = false;}}
 }
-$('todayBtn').addEventListener('click', () => { overdueOnly = false; dayOnly = false; query = ''; $('searchInput').value = ''; selectDay(parseDate(tehran().date)); });
-for (const [id, offset] of [['prevBtn', -1], ['nextBtn', 1]]) $(id).addEventListener('click', () => { month = new Date(month.getFullYear(), month.getMonth() + offset, 1); selectedDay = dateKey(month); overdueOnly = false; dayOnly = false; view = 'month'; render(); refresh(); });
+$('todayBtn').addEventListener('click', () => { overdueOnly = false; dayOnly = false; query = ''; $('searchInput').value = ''; selectDay(parseDate(clock().date)); });
+for (const [id, offset] of [['prevBtn', -1], ['nextBtn', 1]]) $(id).addEventListener('click', () => { month = shiftMonth(month, offset); selectedDay = dateKey(month); overdueOnly = false; dayOnly = false; view = 'month'; render(); refresh(); });
 $('viewSelect').addEventListener('change', () => { view = $('viewSelect').value; overdueOnly = false; dayOnly = false; render(); });
 $('includeCompleted').addEventListener('change', render);
 $('allBoardsBtn').addEventListener('click', () => { boards.forEach(board => enabledBoards.set(board.id, true)); render(); });
@@ -215,12 +212,15 @@ $('overdueBtn').addEventListener('click', () => { overdueOnly = !overdueOnly; da
 $('searchInput').addEventListener('input', () => { query = $('searchInput').value.trim().toLocaleLowerCase(); overdueOnly = false; dayOnly = false; if (query) view = 'schedule'; render(); });
 $('refreshBtn').addEventListener('click', refresh);
 let financialRefreshTimer;
-addEventListener('app-storage-change', () => { try { const raw = appStorage.getItem(KEY); if (raw !== lastStorageRaw) { lastStorageRaw = raw; readBoards(raw); render(); } clearTimeout(financialRefreshTimer);financialRefreshTimer=setTimeout(refresh,250); } catch { $('calendarStatus').textContent = t('Unable to read board tasks. Try refreshing.'); } });
+let preference = "";
+const datePreference = () => dates.timezone() + "/" + dates.calendar();
+addEventListener('app-storage-change', () => { try { const nextPreference = datePreference(); if (nextPreference !== preference) { preference = nextPreference; today = clock().date; selectedDay = today; month = monthStart(parseDate(today)); render(); } const raw = appStorage.getItem(KEY); if (raw !== lastStorageRaw) { lastStorageRaw = raw; readBoards(raw); render(); } clearTimeout(financialRefreshTimer);financialRefreshTimer=setTimeout(refresh,250); } catch { $('calendarStatus').textContent = t('Unable to read board tasks. Try refreshing.'); } });
 addEventListener('message', e => { if (e.origin === location.origin && e.source === window.parent && e.data?.type === 'calendar-refresh') refresh(); });
 addEventListener('focus', refresh);
 setInterval(() => { if (document.visibilityState === 'visible') render(); }, 60000);
 try {
   await window.appStorageReady;
+  preference = datePreference(); today = clock().date; selectedDay = today; month = monthStart(parseDate(today));
   document.documentElement.dataset.theme = appStorage.getItem('edi_os_theme') || 'dark';
   lastStorageRaw = appStorage.getItem(KEY); readBoards(lastStorageRaw); render(); await refresh();
 } catch { $('calendarStatus').textContent = t('Unable to load board tasks. Check your connection and refresh.'); }

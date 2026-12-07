@@ -1,4 +1,4 @@
-import './goal-progress.js?v=goal-measures-2';
+import './goal-progress.js?v=workspace-dates-1';
 // Connections live separately; source workspaces remain the owners of their records.
 export const KEY = 'edi_growth_v1';
 // name and hint translate when read: this module loads before the dictionary.
@@ -37,7 +37,7 @@ export function documentState() {
   if (!doc || typeof doc !== 'object' || doc.version!==1 || !Array.isArray(doc.plans) || !Array.isArray(doc.reviews) || doc.plans.some(p=>!p || typeof p.id!=='string' || !dimensions.some(d=>d.id===p.dimensionId)) || doc.reviews.some(r=>!r || !/^\d{4}-\d{2}-\d{2}$/.test(r.date))) throw Error('Growth data could not be read. Reload before editing.');
   return doc;
 }
-export const today = () => new Intl.DateTimeFormat('en-CA', {timeZone:'Asia/Tehran', year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+export const today = window.lifeOsDates.day;
 export function addDays(day, count) { const date = new Date(day+'T12:00:00Z'); date.setUTCDate(date.getUTCDate()+count); return date.toISOString().slice(0,10); }
 export function sources() {
   const goals = array(read('edi_goals_v1').goals);
@@ -66,7 +66,7 @@ export function summary(plans, source, habit) {
   for (const h of habits) for (let i=0;i<7;i++) {
     const day=addDays(today(),-i);
     const date=h.created_at ? new Date(/Z$|[+-]\d\d:\d\d$/.test(h.created_at)?h.created_at:h.created_at.replace(' ','T')+'Z') : null;
-    const created=date && !Number.isNaN(date.getTime()) ? new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Tehran',year:'numeric',month:'2-digit',day:'2-digit'}).format(date) : null;
+    const created=date && !Number.isNaN(date.getTime()) ? window.lifeOsDates.day(date) : null;
     if (created && day<created) continue;
     eligible++; if (array(habit.logs[day]).map(String).includes(String(h.id))) completed++;
   }

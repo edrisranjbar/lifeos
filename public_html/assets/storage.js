@@ -3,7 +3,7 @@
 (() => {
   const keys = [
     'edi_focus_v1', 'daramd_periods_v1', 'daramd_active_period_v1', 'daramd_v1',
-    'kanban_boards_v1', 'edi_goals_v1', 'edi_goals_drafts_v1', 'edi_notes_v1', 'edi_notepad_v1', 'edi_todos_v1', 'edi_growth_v1', 'edi_obligations_v1', 'edi_currency_v1', 'edi_language_v1', 'edi_calendar_v1',
+    'kanban_boards_v1', 'edi_goals_v1', 'edi_goals_drafts_v1', 'edi_notes_v1', 'edi_notepad_v1', 'edi_todos_v1', 'edi_growth_v1', 'edi_obligations_v1', 'edi_currency_v1', 'edi_language_v1', 'edi_calendar_v1', 'edi_timezone_v1',
     'edi_os_theme', 'edifinance_theme', 'habittify_theme',
     'edi_kanban_theme', 'edi_goals_theme', 'edi_notes_theme'
   ];
@@ -18,6 +18,7 @@
   const track = (key, delta) => { const n = (pending.get(key) || 0) + delta; if (n > 0) pending.set(key, n); else pending.delete(key); };
   let syncing = null;
   let csrf = '';
+  let defaultTimezone = 'Asia/Tehran';
   let writes = Promise.resolve();
   let errorShown = false;
   let userId = null;
@@ -70,6 +71,7 @@
       await writes;
       if (failedWrites.size || conflicts.size) throw new Error('Your changes could not be saved. Reload before editing again.');
     },
+    defaultTimezone: () => defaultTimezone,
     getItem(key) { return cache.has(key) ? cache.get(key) : null; },
     // Shared session CSRF API used by Habittify and other endpoint writers.
     async csrfToken() { await window.appStorageReady; return csrf; },
@@ -134,7 +136,8 @@
         if (!response.ok) return;
         const payload = await response.json();
         if (payload.user_id !== userId) { channel?.close(); cache.clear(); window.top.location.reload(); throw new Error('Account changed. Reload before editing.'); }
-        let changed = false;
+        let changed = typeof payload.default_timezone === 'string' && payload.default_timezone !== defaultTimezone;
+        if (changed) defaultTimezone = payload.default_timezone;
         for (const [key, value] of Object.entries(payload.data || {})) {
           const revision = payload.revisions?.[key];
           if (!keys.includes(key) || typeof value !== 'string' || revision === revisions.get(key)) continue;
@@ -158,6 +161,7 @@
     channel = 'BroadcastChannel' in window ? new BroadcastChannel(`edi-life-os-state-${userId}`) : null;
     if (channel) channel.onmessage = receiveBroadcast;
     csrf = payload.csrf;
+    if (typeof payload.default_timezone === 'string') defaultTimezone = payload.default_timezone;
     for (const [key, revision] of Object.entries(payload.revisions || {})) revisions.set(key, revision);
     for (const [key, value] of Object.entries(payload.data || {})) {
       if (keys.includes(key) && typeof value === 'string') cache.set(key, value);

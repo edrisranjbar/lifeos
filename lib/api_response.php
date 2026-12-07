@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/runtime_config.php';
+require_once __DIR__ . '/date_preferences.php';
 
 final class ApiException extends RuntimeException
 {
@@ -73,7 +73,10 @@ function api_uuid(): string
 }
 
 function api_now(): int { return (int) floor(microtime(true) * 1000); }
-function api_today(): string { return (new DateTimeImmutable('now', new DateTimeZone(life_os_timezone())))->format('Y-m-d'); }
+function api_today(?DateTimeImmutable $now = null): string
+{
+    return ($now ?? new DateTimeImmutable())->setTimezone(new DateTimeZone(life_os_effective_dates()['timezone']))->format('Y-m-d');
+}
 
 function api_fields(array $body, array $allowed): void
 {

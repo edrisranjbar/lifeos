@@ -25,6 +25,7 @@ cleanup() {
     ' || true
     rm -f -- config.php
 }
+export LIFEOS_TIMEZONE=America/New_York
 export APP_ENV=testing APP_DEBUG=false APP_KEY="base64:$(php -r 'echo base64_encode(random_bytes(32));')" SESSION_DRIVER=file SESSION_SECURE_COOKIE=false SESSION_COOKIE=lifeos_contract_test
 (
     umask 077

@@ -33,7 +33,7 @@ function obligation_integer(mixed $value, string $field, int $min, int $max): in
 
 function obligation_due(array $plan, int $index): string
 {
-    $start = new DateTimeImmutable($plan['startDate'], new DateTimeZone('Asia/Tehran'));
+    $start = new DateTimeImmutable($plan['startDate'], new DateTimeZone('UTC'));
     $step = $index * $plan['interval'];
     if (in_array($plan['frequency'], ['weekly', 'daily'], true)) return $start->modify('+' . ($step * ($plan['frequency'] === 'weekly' ? 7 : 1)) . ' days')->format('Y-m-d');
     // Always anchor to the original day: Jan 31 -> Feb 28 -> Mar 31.

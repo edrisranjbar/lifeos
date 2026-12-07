@@ -1,6 +1,6 @@
 import { mountMailCard } from './mail-card.js?v=translation-2';
 import './html-escape.js?v=issue19-1';
-import './goal-progress.js?v=goal-measures-2';
+import './goal-progress.js?v=workspace-dates-1';
 import { refreshWeatherCard } from './weather.js?v=overview-compact-1';
 import { remainingSeconds } from './timer.mjs';
 import { mountGrowthOverview, refreshGrowthOverview } from './growth-overview.js?v=overview-2';
@@ -22,10 +22,10 @@ const clamp = (value, min = 0, max = 100) => Math.min(max, Math.max(min, Number(
 const ARROW_UP = '<svg class="darr" viewBox="0 0 12 12" aria-hidden="true"><path d="M6 2l4.5 7h-9z" fill="currentColor"/></svg>';
 const ARROW_DOWN = '<svg class="darr" viewBox="0 0 12 12" aria-hidden="true"><path d="M6 10L1.5 3h9z" fill="currentColor"/></svg>';
 
-const tehranKeyNow = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Tehran', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
-const tehranDayOfWeek = () => window.lifeOsI18n.date(new Date(), { timeZone: 'Asia/Tehran', weekday: 'long' });
-const tehranLongDate = () => window.lifeOsI18n.date(new Date(), { timeZone: 'Asia/Tehran', month: 'long', day: 'numeric', year: 'numeric', calendar: appStorage.getItem('edi_calendar_v1') === 'jalali' ? 'persian' : 'gregory' });
-const tehranHour = () => Number(new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Tehran', hour: 'numeric', hourCycle: 'h23' }).format(new Date()));
+const workspaceDay = window.lifeOsDates.day;
+const workspaceDayOfWeek = () => window.lifeOsI18n.date(new Date(), { timeZone: window.lifeOsDates.timezone(), weekday: 'long' });
+const workspaceLongDate = () => window.lifeOsI18n.date(new Date(), { timeZone: window.lifeOsDates.timezone(), month: 'long', day: 'numeric', year: 'numeric', calendar: window.lifeOsDates.calendar() });
+const workspaceHour = () => Number(window.lifeOsDates.clock().time.slice(0, 2));
 
 function addDaysISO(key, delta) {
   const [y, m, d] = key.split('-').map(Number);
@@ -191,12 +191,12 @@ let lastScore = 0;
 export async function refreshDashboard() {
   const sequence = ++refreshSequence;
   refreshWeatherCard();
-  const today = tehranKeyNow();
-  const hour = tehranHour();
+  const today = workspaceDay();
+  const hour = workspaceHour();
   const greeting = hour < 6 ? 'Working late' : hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : hour < 21 ? 'Good evening' : 'Winding down';
   $('dashboard-heading').textContent = t(greeting) + '.';
-  $('dashboard-date').textContent = tehranLongDate();
-  $('dashboard-weekday').textContent = tehranDayOfWeek();
+  $('dashboard-date').textContent = workspaceLongDate();
+  $('dashboard-weekday').textContent = workspaceDayOfWeek();
 
   const focus = readJson('edi_focus_v1');
   const history = safeArray(focus?.history);

@@ -6,7 +6,8 @@ const owner = 'migration-fixture';
 const secret = 'fixture-password-only';
 const bearer = 'Bearer fixture-only-token-at-least-thirty-two-bytes';
 let checks = 0;
-const accounts = { owner: new Map(), other: new Map() };
+const accounts = { owner: new Map(), other: new Map(), legacy: new Map() };
+const legacyBase = new URL('http://127.0.0.1:39182');
 
 async function request(path, { session, method = 'GET', body, csrf, token, want = 200, json = true } = {}) {
     const headers = {};
@@ -19,7 +20,7 @@ async function request(path, { session, method = 'GET', body, csrf, token, want 
         headers['Content-Type'] = 'application/json';
         body = JSON.stringify(body);
     }
-    const response = await fetch(new URL(path, base), { method, headers, body, redirect: 'manual' });
+    const response = await fetch(new URL(path, session === 'legacy' ? legacyBase : base), { method, headers, body, redirect: 'manual' });
     if (jar) for (const cookie of response.headers.getSetCookie()) {
         const [part] = cookie.split(';');
         const i = part.indexOf('=');
@@ -54,10 +55,40 @@ assert.equal((await request('/logout.php', {want:405})).response.headers.get('al
 
 const first = await login('owner', owner, secret, '//example.invalid');
 assert.equal(first.user_id, 1);
+assert.equal(first.default_timezone, 'America/New_York');
 const auth = { session: 'owner', csrf:first.csrf };
 await request('/', { ...auth, json:false });
 await request('/config.php', { ...auth, want:404 });
 await request('/assets/i18n/fa.json', auth);
+await request('/assets/dates.js', {...auth, json:false});
+const dashboard = async () => (await request('/api/v1/dashboard', {token:bearer})).data.data;
+const workspaceDay = timezone => new Intl.DateTimeFormat('en-CA', {timeZone:timezone, year:'numeric', month:'2-digit', day:'2-digit'}).format(new Date());
+assert.deepEqual((( { timezone, calendar, today }) => ({ timezone, calendar, today }))(await dashboard()), {
+    timezone:'America/New_York', calendar:'gregorian', today:workspaceDay('America/New_York')
+});
+const saveDate = (key, value, revision = null, want = 200) =>
+    request('/state.php', {...auth, method:'PUT', body:{key,value,revision}, want});
+await saveDate('edi_timezone_v1', '+03:30', null, 422);
+await saveDate('edi_calendar_v1', 'invalid', null, 422);
+await saveDate('edi_timezone_v1', 'Pacific/Kiritimati');
+await saveDate('edi_calendar_v1', 'jalali');
+const changedDates = await dashboard();
+assert.equal(changedDates.timezone, 'Pacific/Kiritimati');
+assert.equal(changedDates.calendar, 'jalali');
+assert.equal(changedDates.today, workspaceDay('Pacific/Kiritimati'));
+await request('/login.php', {session:'legacy', method:'POST', json:false, want:302, body:new URLSearchParams({username:owner,password:secret})});
+const legacyState = (await request('/state.php', {session:'legacy'})).data;
+assert.equal(legacyState.default_timezone, 'America/New_York');
+assert.equal(legacyState.data.edi_timezone_v1, 'Pacific/Kiritimati');
+const legacyDashboard = (await request('/api/v1/dashboard', {session:'legacy',token:bearer})).data.data;
+assert.equal(legacyDashboard.timezone, changedDates.timezone);
+assert.equal(legacyDashboard.today, changedDates.today);
+assert.equal(legacyDashboard.calendar, changedDates.calendar);
+await request('/state.php', {session:'legacy', csrf:legacyState.csrf, method:'PUT', want:422,
+    body:{key:'edi_timezone_v1', value:'invalid', revision:legacyState.revisions.edi_timezone_v1}});
+await request('/state.php', {session:'legacy', csrf:legacyState.csrf, method:'PUT',
+    body:{key:'edi_timezone_v1', value:'system', revision:legacyState.revisions.edi_timezone_v1}});
+assert.equal((await dashboard()).timezone, 'America/New_York');
 await request('/habittify/api.php?route=habits', auth);
 await request('/mail.php?view=settings', auth);
 await request('/notepad-history.php', auth);
@@ -87,6 +118,8 @@ const created = await request('/users.php', { ...auth, method:'POST', want:201,
 const second = await login('other', username, password);
 assert.notEqual(second.user_id, first.user_id);
 assert.equal(second.data.edi_notes_v1, undefined);
+assert.equal(second.data.edi_timezone_v1, undefined);
+assert.equal(second.data.edi_calendar_v1, undefined);
 await request('/api/v1/notes', {session:'other', want:401});
 
 const board = 'fixture-board', card = 'fixture-card';
