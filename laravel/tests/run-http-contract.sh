@@ -13,10 +13,12 @@ export LIFEOS_TEST_DB_PORT LIFEOS_TEST_DB_PASSWORD
 export LIFEOS_TEST_DB_NAME="lifeos_laravel_test_$(php -r 'echo bin2hex(random_bytes(6));')"
 server_pid=''
 legacy_pid=''
+proxy_pid=''
 cleanup() {
     if [[ -n "$server_pid" ]]; then kill "$server_pid" 2>/dev/null || true; fi
     if [[ -n "$legacy_pid" ]]; then kill "$legacy_pid" 2>/dev/null || true; fi
-    wait "$server_pid" "$legacy_pid" 2>/dev/null || true
+    if [[ -n "$proxy_pid" ]]; then kill "$proxy_pid" 2>/dev/null || true; fi
+    wait "$server_pid" "$legacy_pid" "$proxy_pid" 2>/dev/null || true
     php -r '
         $name = getenv("LIFEOS_TEST_DB_NAME");
         if (!preg_match("/^lifeos_laravel_test_[a-f0-9]{12}$/D", $name)) exit(1);
@@ -26,7 +28,7 @@ cleanup() {
     rm -f -- config.php
 }
 export LIFEOS_TIMEZONE=America/New_York
-export APP_ENV=testing APP_DEBUG=false APP_KEY="base64:$(php -r 'echo base64_encode(random_bytes(32));')" SESSION_DRIVER=file SESSION_SECURE_COOKIE=false SESSION_COOKIE=lifeos_contract_test
+export APP_ENV=testing APP_DEBUG=false APP_KEY="base64:$(php -r 'echo base64_encode(random_bytes(32));')" SESSION_DRIVER=file SESSION_COOKIE=lifeos_contract_test
 (
     umask 077
     set -o noclobber
@@ -48,11 +50,18 @@ for i in {1..50}; do
     if ! kill -0 "$server_pid"; then cat laravel/storage/logs/http-contract.log; exit 1; fi
     sleep .2
 done
-php -S 127.0.0.1:39182 -t public_html server.php >laravel/storage/logs/legacy-contract.log 2>&1 &
+php -d session.save_path="$repo/laravel/storage/framework/sessions" -S 127.0.0.1:39182 -t public_html server.php >laravel/storage/logs/legacy-contract.log 2>&1 &
 legacy_pid="$!"
 for i in {1..50}; do
     if curl --noproxy '*' -fsS http://127.0.0.1:39182/login.php >/dev/null 2>&1; then break; fi
     if ! kill -0 "$legacy_pid"; then cat laravel/storage/logs/legacy-contract.log; exit 1; fi
+    sleep .2
+done
+LIFEOS_TRUSTED_PROXIES=127.0.0.1 php -S 127.0.0.1:39183 -t laravel/public laravel/public/index.php >laravel/storage/logs/proxy-contract.log 2>&1 &
+proxy_pid="$!"
+for i in {1..50}; do
+    if curl --noproxy '*' -fsS http://127.0.0.1:39183/login.php >/dev/null 2>&1; then break; fi
+    if ! kill -0 "$proxy_pid"; then cat laravel/storage/logs/proxy-contract.log; exit 1; fi
     sleep .2
 done
 node laravel/tests/http-contract.mjs

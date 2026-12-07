@@ -2,9 +2,20 @@
 
 [← Project overview](../README.md)
 
+## Upgrade to LifeOS 2
+
+Laravel 13 is now the default HTTP runtime for the app, REST API and MCP. **PHP 8.3+** is required outside Docker. Existing passwords, MySQL tables, attachments, settings and mail encryption keys stay in place; there is no data import or change of API URLs. The new session cookie requires a fresh browser sign-in.
+
+1. Back up the database, private attachments (including hidden encryption-key files), and your configuration. Keep the same Compose project name, database credentials and named volumes.
+2. Docker users: refresh `docker-compose.image.yml` from the release source, **keep your existing `.env`**, optionally pin `LIFEOS_VERSION=2.0.0`, then pull and recreate the app. Do not run `docker compose down -v`.
+3. Native hosting: update code and dependencies together at the same install path. Keep `config.php` and your private attachment directory. Use the packaged zip or run Composer as below. Preserve your usual PHP worker user and enable PHP 8.3+.
+4. Sign in, open a saved item and download an existing attachment. If using MCP, verify the existing bearer token against `/api/v1/dashboard` and restart the MCP client to pick up any tool-description changes.
+
+For rollback, restore your previous code or pin the prior Docker image (`LIFEOS_VERSION=1.2.0`) and use your verified backup if a schema difference or data question prevents a clean downgrade. Never delete or reset volumes; take a fresh backup before restoring an older database so post-upgrade changes are not silently lost.
+
 ## Docker
 
-`docker-compose.yml` runs the app (PHP 8.3 + Apache) with MySQL 8.4:
+`docker-compose.yml` runs Laravel 13 on PHP 8.3 + Apache with MySQL 8.4:
 
 ```sh
 cp .env.example .env    # set LIFEOS_USERNAME, LIFEOS_PASSWORD and both database passwords
@@ -21,8 +32,8 @@ curl -fsSL https://raw.githubusercontent.com/edrisranjbar/lifeos/main/.env.examp
 docker compose -f docker-compose.image.yml up -d
 ```
 
-- **Tags:** `latest` is the newest release and is what you get by default. Each release also publishes fixed versions (`1.2.0`, `1.2`); pin one with `LIFEOS_VERSION=1.2.0` in `.env`. `edge` is the current `main` if you want changes before they are released.
-- **Upgrade:** `docker compose -f docker-compose.image.yml pull && docker compose -f docker-compose.image.yml up -d`. Data lives in the same named volumes, so nothing is lost.
+- **Tags:** `latest` is the newest release and is what you get by default. Each release also publishes fixed versions (`2.0.0`, `2.0`); pin one with `LIFEOS_VERSION=2.0.0` in `.env`. `edge` is the current `main` if you want changes before they are released.
+- **Upgrade:** `docker compose -f docker-compose.image.yml pull && docker compose -f docker-compose.image.yml up -d`. Keep the same project and volumes; take a backup first and follow the upgrade steps above.
 - **Backups** below work the same way. Add `-f docker-compose.image.yml` to the compose commands if you started the stack from that file.
 
 The app listens on `LIFEOS_PORT` (default 8080). Configuration comes from environment variables through `docker/config.php`, so no `config.php` is needed. Set `LIFEOS_API_TOKEN` to enable the HTTP API and MCP server; leave it empty to disable the API.
@@ -31,9 +42,9 @@ Data lives in two named volumes: `mysql` (the database) and `attachments` (Kanba
 
 The `app` service has a healthcheck that requests `/login.php`, so `docker compose ps` reports `healthy`/`unhealthy` once Apache and PHP are actually serving pages, and `docker compose up --wait` (used in CI) waits for that instead of just the container starting.
 
-Put a TLS-terminating reverse proxy (Caddy, Traefik, nginx) in front of the container before exposing it to the internet, and set `LIFEOS_TRUST_PROXY=true`. The app then marks the session cookie `Secure` based on `X-Forwarded-Proto` and rate-limits sign-in per client using the last `X-Forwarded-For` address. Leave it `false` when the container is reachable directly, because those headers could otherwise be spoofed.
+Put a TLS-terminating reverse proxy (Caddy, Traefik or Nginx) in front of the container before exposing it to the internet. Prefer `LIFEOS_TRUSTED_PROXIES` with the proxy addresses/CIDRs **as seen by the app**. When this list is nonempty it takes precedence over `LIFEOS_TRUST_PROXY`. The app uses only `X-Forwarded-Proto` and `X-Forwarded-For` from trusted proxies: HTTPS gets a Secure session cookie and sign-in limits are applied to the client address. Never include a public client subnet. For an existing isolated single-proxy deployment, `LIFEOS_TRUST_PROXY=true` retains compatibility. Keep it false when clients can connect to the app directly.
 
-The app uses the **last** `X-Forwarded-For` IP entry as the client address. When your reverse proxy is the only proxy directly in front of the app container, it appends the actual remote client IP to the end of the chain, preventing untrusted clients from spoofing client addresses via preset upstream headers.
+The Laravel cookie key is stored in the private attachment volume if `LIFEOS_APP_KEY` is unset. You may set a stable `LIFEOS_APP_KEY` (non-Docker: `APP_KEY`) instead. Generate a separate value with `php -r 'echo "base64:".base64_encode(random_bytes(32)), PHP_EOL;'`. Do not reuse the API token or `LIFEOS_SECRET_KEY`; changing the cookie key signs out existing sessions. A container replacement can also clear local session files.
 
 ### Reverse proxy examples
 
@@ -89,40 +100,30 @@ Schema version 3 adds multiple administrator accounts and assigns all existing p
 
 The configured sign-in `username` and `password` (Docker: `LIFEOS_USERNAME` and `LIFEOS_PASSWORD`) are required only when creating the initial `app_credentials` row. After setup, you can remove these bootstrap values from `config.php` or `.env`; keep all database connection credentials. For Docker, recreate the app container to remove the old values from its environment. Login and session validation use the username and password hash stored in MySQL; changing bootstrap values does not reset an existing account. Manage sign-in credentials in Settings.
 
-An empty credentials table still requires non-empty bootstrap values and fails with an explicit setup error if either is missing. Restore the credentials row with your database backup when recovering an installation. Sessions from the old plaintext configuration fingerprint are no longer upgraded and must sign in again; sessions already using the stored credential hash continue to work.
+An empty credentials table still requires non-empty bootstrap values and fails with an explicit setup error if either is missing. Restore the credentials row with your database backup when recovering an installation. LifeOS 2 does not reuse legacy session cookies. Existing accounts sign in again with their current passwords.
 
 ## Shared hosting release zip
 
-Each tagged release publishes `lifeos-<version>.zip` on GitHub Releases, built with `git archive` (development files are excluded via `.gitattributes`). Its layout matches typical cPanel hosting:
+Each tagged release publishes a `lifeos-<version>.zip` with Composer dependencies included.
 
-1. Extract the zip into your hosting **home directory**. `public_html/` becomes the web root; `config.php`, `lib/` and the PHP backend stay above it, out of public reach.
-2. Copy `config.example.php` to `config.php` and enter your MySQL details and initial sign-in.
-3. Open your site and sign in. Tables are created on first use.
+1. Extract the zip into the dedicated install directory, above the web root. Use `laravel/public` as the document root when you control it. If Apache/cPanel fixes the web root to `public_html`, the included rewrite rules and `router.php` forward requests to Laravel. Keep `laravel/`, `config.php` and private storage out of the web root.
+2. For a fresh install, copy `config.example.php` to `config.php` and enter MySQL details and initial sign-in. During an upgrade, keep the existing file and attachment path.
+3. Ensure the PHP worker can write to `laravel/storage/`, `laravel/bootstrap/cache/`, and the existing private attachment/key directory. If the private directory is missing and cannot be created by PHP, create it for the worker outside the document root.
+4. Open your site and sign in. The first database connection initializes or updates the existing schema.
 
-If your host already has a `public_html` with other content, back it up first. To build the zip yourself: `git archive --format=zip -o lifeos.zip HEAD`.
+For a source checkout, run `composer install --working-dir=laravel --no-dev --optimize-autoloader` and create the writable directories if needed:
 
-To publish a release, push a version tag: `git tag v1.0.0 && git push origin v1.0.0`.
+```sh
+mkdir -p laravel/bootstrap/cache laravel/storage/framework/{cache,sessions,views} laravel/storage/logs
+```
 
-## Standard Apache hosting
+To build the same zip locally, run `bash tools/build-release.sh /absolute/path/lifeos.zip` from a committed checkout. A raw GitHub source archive does not bundle Composer dependencies.
 
-1. Install the [required PHP extensions](../README.md#requirements) and configure MySQL.
-2. Set the site's document root to `public_html`.
-3. Enable Apache rewrite support and allow the supplied `.htaccess` rules.
-4. Create the ignored `config.php` with deployment-specific database and initial sign-in settings.
-5. Ensure the database account has the privileges needed to initialize the database and tables.
-6. Enable HTTPS before using the site externally.
+### Apache and Nginx
 
-The Apache entry point routes through `router.php` and the root `server.php`. API requests are routed before browser session authentication and use their own bearer token.
+For Apache, enable rewrites and the supplied `.htaccess` configuration. For Nginx/PHP-FPM set the root to `laravel/public` and use the standard single-front-controller rule (`try_files $uri /index.php?$query_string;`). Pass the authorization header to PHP for bearer requests and do not route arbitrary PHP files. Run regular PHP workers rather than persistent Laravel Octane workers.
 
-Apache must preserve the Authorization header. The supplied rewrite rules forward it; the backend also supports the redirected header form.
-
-## Flattened shared hosting
-
-Some hosts require the entire deployed bundle inside a single `public_html` directory. This differs from the repository's standard document-root layout.
-
-Adapt the backend's public root, the `router.php` entry point, and Habittify helper imports to match the flattened layout. Place API entry points and `lib/` alongside the deployed backend. Do not upload the local router unchanged when its paths differ from the deployed structure.
-
-Prevent direct downloads of configuration, tests, MCP files, and private storage.
+A flattened installation with the private backend under the web root is not supported. Use an install directory above the document root, or Docker.
 
 ### Coordinated updates
 

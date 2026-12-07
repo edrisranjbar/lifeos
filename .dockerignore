@@ -8,3 +8,16 @@
 config.php
 config.test.php
 public_html/habittify/storage/*.db*
+!laravel/
+laravel/*
+!laravel/app/
+!laravel/artisan
+!laravel/bootstrap/
+!laravel/composer.json
+!laravel/composer.lock
+!laravel/config/
+!laravel/public/
+!laravel/resources/
+!laravel/routes/
+laravel/bootstrap/cache/
+laravel/**/.env*

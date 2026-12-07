@@ -4,7 +4,7 @@
 
 **Tus hábitos, objetivos, concentración, finanzas y proyectos en un panel autoalojado que tu asistente de IA también puede utilizar.**
 
-[![Última versión](https://img.shields.io/github/v/release/edrisranjbar/lifeos?color=39e6ad)](https://github.com/edrisranjbar/lifeos/releases) [![Estrellas en GitHub](https://img.shields.io/github/stars/edrisranjbar/lifeos?style=flat&color=f3c969)](https://github.com/edrisranjbar/lifeos/stargazers) [![Licencia MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE) [![Docker](https://img.shields.io/badge/docker-compose_up-2496ed?logo=docker&logoColor=white)](#con-docker-recomendado) [![Servidor MCP](https://img.shields.io/badge/MCP-15_tools-39e6ad)](#conversa-con-tu-life-os-con-ia) [![PHP 8.1+](https://img.shields.io/badge/PHP-8.1%2B-777bb4?logo=php&logoColor=white)](#requisitos)
+[![Última versión](https://img.shields.io/github/v/release/edrisranjbar/lifeos?color=39e6ad)](https://github.com/edrisranjbar/lifeos/releases) [![Estrellas en GitHub](https://img.shields.io/github/stars/edrisranjbar/lifeos?style=flat&color=f3c969)](https://github.com/edrisranjbar/lifeos/stargazers) [![Licencia MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE) [![Docker](https://img.shields.io/badge/docker-compose_up-2496ed?logo=docker&logoColor=white)](#con-docker-recomendado) [![Servidor MCP](https://img.shields.io/badge/MCP-15_tools-39e6ad)](#conversa-con-tu-life-os-con-ia) [![PHP 8.3+](https://img.shields.io/badge/PHP-8.3%2B-777bb4?logo=php&logoColor=white)](#requisitos)
 
 **[Sitio web](https://edrisranjbar.github.io/lifeos/)** · [Inicio rápido](#inicio-rápido) · [Recorrido](#un-recorrido-rápido) · [IA / MCP](#conversa-con-tu-life-os-con-ia) · [Despliegue](docs/deployment.md) · [API](docs/api.md) · **[English](README.md)** · **[فارسی](README.fa.md)**
 
@@ -131,7 +131,7 @@ Descarga `lifeos-<version>.zip` desde la [última versión publicada](https://gi
 
 ### Con PHP en local
 
-Requiere **PHP 8.1+** (con `pdo_mysql` y `mbstring`) y **MySQL 8+** (o MariaDB 10.4+).
+Requiere **PHP 8.3+** (con `pdo_mysql` y `mbstring`) y **MySQL 8+** (o MariaDB 10.4+).
 
 ```sh
 git clone https://github.com/edrisranjbar/lifeos.git
@@ -142,7 +142,8 @@ cp config.example.php config.php   # PowerShell: Copy-Item config.example.php co
 Edita `config.php` con los datos de tu base de datos y las credenciales deseadas, luego inicia el servidor:
 
 ```sh
-php -S localhost:8000 -t public_html server.php
+composer install --working-dir=laravel
+php -S localhost:8000 -t laravel/public laravel/public/index.php
 ```
 
 Abre [localhost:8000](http://localhost:8000) e inicia sesión. Las tablas se generan automáticamente en el primer uso.
@@ -151,7 +152,7 @@ Abre [localhost:8000](http://localhost:8000) e inicia sesión. Las tablas se gen
 
 | Componente | Requisito |
 | --- | --- |
-| PHP | **8.1+** con `pdo_mysql` y `mbstring` |
+| PHP | **8.3+** con `pdo_mysql` y `mbstring` |
 | Base de datos | **MySQL 8+**; también probado con MariaDB 10.4 |
 | Servidor web | Servidor integrado de PHP en local; Apache con reescrituras en producción |
 | Clima | PHP `curl` y conexión saliente HTTPS |

@@ -1,25 +1,28 @@
-# Edi Life OS: PHP + Apache image. Pair with MySQL via docker-compose.yml.
+# LifeOS on Laravel + Apache. Existing named MySQL and attachment volumes are unchanged.
+FROM composer:2 AS composer-bin
 FROM php:8.3-apache
 
-RUN docker-php-ext-install pdo_mysql \
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends unzip \
+    && rm -rf /var/lib/apt/lists/* \
+    && docker-php-ext-install pdo_mysql \
     && a2enmod rewrite headers
 
-ENV APP_DIR=/var/www/lifeos
+ENV APP_DIR=/var/www/lifeos APP_ENV=production APP_DEBUG=false
 WORKDIR ${APP_DIR}
 
-# Serve public_html as the web root and allow its .htaccess rules.
-RUN sed -ri "s#/var/www/html#${APP_DIR}/public_html#g" /etc/apache2/sites-available/000-default.conf \
-    && printf '<Directory %s/public_html>\n    AllowOverride All\n    Require all granted\n</Directory>\nServerName localhost\n' "${APP_DIR}" > /etc/apache2/conf-available/lifeos.conf \
-    && a2enconf lifeos
-
-COPY --chown=www-data:www-data . ${APP_DIR}
-# Configuration comes from environment variables; see docker/config.php.
-COPY --chown=www-data:www-data docker/config.php ${APP_DIR}/config.php
-
-# Attachments are stored next to the app in a path derived from its location;
-# link that path to a volume so uploads survive container rebuilds.
-RUN mkdir -p /data/attachments \
-    && chown www-data:www-data /data/attachments \
+COPY --from=composer-bin /usr/bin/composer /usr/local/bin/composer
+COPY laravel/composer.json laravel/composer.lock ./laravel/
+RUN COMPOSER_ALLOW_SUPERUSER=1 composer install --working-dir=laravel --no-dev --no-interaction --prefer-dist --no-scripts --no-autoloader --no-progress
+COPY . .
+COPY docker/config.php ./config.php
+RUN COMPOSER_ALLOW_SUPERUSER=1 composer dump-autoload --working-dir=laravel --no-dev --optimize --no-interaction \
+    && composer check-platform-reqs --working-dir=laravel --no-dev \
+    && sed -ri "s#/var/www/html#${APP_DIR}/laravel/public#g" /etc/apache2/sites-available/000-default.conf \
+    && printf '<Directory %s/laravel/public>\n    AllowOverride All\n    Require all granted\n</Directory>\nServerName localhost\n' "${APP_DIR}" > /etc/apache2/conf-available/lifeos.conf \
+    && a2enconf lifeos \
+    && mkdir -p /data/attachments laravel/bootstrap/cache laravel/storage/framework/cache laravel/storage/framework/sessions laravel/storage/framework/views laravel/storage/logs \
+    && chown -R www-data:www-data /data/attachments laravel/bootstrap/cache laravel/storage \
     && ln -s /data/attachments "/var/www/.lifeos-files-$(php -r 'echo substr(hash("sha256", getenv("APP_DIR")), 0, 12);')"
 
 VOLUME ["/data/attachments"]

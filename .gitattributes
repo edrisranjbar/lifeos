@@ -18,4 +18,5 @@
 /composer.lock export-ignore
 /phpunit.xml export-ignore
 
-/laravel export-ignore
+/laravel/tests export-ignore
+/laravel/.gitignore export-ignore

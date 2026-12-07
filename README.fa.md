@@ -4,7 +4,7 @@
 
 **عادت‌ها، هدف‌ها، تمرکز، پول و پروژه‌هایتان در یک داشبورد شخصی روی سرور خودتان؛ داشبوردی که دستیار هوش مصنوعی‌تان هم می‌تواند از آن استفاده کند.**
 
-[![آخرین نسخه](https://img.shields.io/github/v/release/edrisranjbar/lifeos?color=39e6ad)](https://github.com/edrisranjbar/lifeos/releases) [![ستاره‌های گیت‌هاب](https://img.shields.io/github/stars/edrisranjbar/lifeos?style=flat&color=f3c969)](https://github.com/edrisranjbar/lifeos/stargazers) [![مجوز MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE) [![Docker](https://img.shields.io/badge/docker-compose_up-2496ed?logo=docker&logoColor=white)](#نصب-با-داکر-پیشنهادی) [![سرور MCP](https://img.shields.io/badge/MCP-15_tools-39e6ad)](#هوش-مصنوعی-و-mcp) [![PHP 8.1+](https://img.shields.io/badge/PHP-8.1%2B-777bb4?logo=php&logoColor=white)](#موارد-لازم)
+[![آخرین نسخه](https://img.shields.io/github/v/release/edrisranjbar/lifeos?color=39e6ad)](https://github.com/edrisranjbar/lifeos/releases) [![ستاره‌های گیت‌هاب](https://img.shields.io/github/stars/edrisranjbar/lifeos?style=flat&color=f3c969)](https://github.com/edrisranjbar/lifeos/stargazers) [![مجوز MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE) [![Docker](https://img.shields.io/badge/docker-compose_up-2496ed?logo=docker&logoColor=white)](#نصب-با-داکر-پیشنهادی) [![سرور MCP](https://img.shields.io/badge/MCP-15_tools-39e6ad)](#هوش-مصنوعی-و-mcp) [![PHP 8.3+](https://img.shields.io/badge/PHP-8.3%2B-777bb4?logo=php&logoColor=white)](#موارد-لازم)
 
 **[وب‌سایت](https://edrisranjbar.github.io/lifeos/fa/)** · [شروع سریع](#شروع-سریع) · [گشتی کوتاه](#گشتی-کوتاه) · [هوش مصنوعی](#هوش-مصنوعی-و-mcp) · [حمایت مالی](#حمایت-مالی) · [تماس](#تماس) · **[English](README.md)** · **[Español](README.es.md)**
 
@@ -140,7 +140,7 @@ docker compose -f docker-compose.image.yml up -d
 
 ### اجرای محلی با PHP
 
-به **PHP 8.1 یا بالاتر** (با `pdo_mysql` و `mbstring`) و **MySQL 8 یا بالاتر** (یا MariaDB 10.4 به بالا) نیاز دارید.
+به **PHP 8.3 یا بالاتر** (با `pdo_mysql` و `mbstring`) و **MySQL 8 یا بالاتر** (یا MariaDB 10.4 به بالا) نیاز دارید.
 
 ```sh
 git clone https://github.com/edrisranjbar/lifeos.git
@@ -151,7 +151,8 @@ cp config.example.php config.php   # PowerShell: Copy-Item config.example.php co
 فایل `config.php` را با اطلاعات پایگاه داده و نام کاربری و رمز دلخواهتان پر کنید و سرور را اجرا کنید:
 
 ```sh
-php -S localhost:8000 -t public_html server.php
+composer install --working-dir=laravel
+php -S localhost:8000 -t laravel/public laravel/public/index.php
 ```
 
 نشانی [localhost:8000](http://localhost:8000) را باز کنید و وارد شوید. پایگاه داده و جدول‌ها در اولین اجرا ساخته می‌شوند. از **تنظیمات ← حساب من** نام کاربری و رمز را عوض کنید و از **تنظیمات ← حساب‌ها** مدیرهای دیگری با فضای کاری خصوصی خودشان اضافه کنید.
@@ -163,7 +164,7 @@ php -S localhost:8000 -t public_html server.php
 
 | بخش | نیازمندی |
 | --- | --- |
-| PHP | **8.1+** با `pdo_mysql` و `mbstring` |
+| PHP | **8.3+** با `pdo_mysql` و `mbstring` |
 | پایگاه داده | **MySQL 8+**؛ با MariaDB 10.4 هم آزمایش شده است |
 | وب‌سرور | سرور داخلی PHP برای اجرای محلی؛ Apache با rewrite برای هاست |
 | آب‌وهوا | افزونهٔ `curl` در PHP و دسترسی HTTPS به بیرون |

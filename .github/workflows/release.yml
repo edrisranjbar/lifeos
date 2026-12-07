@@ -1,25 +1,82 @@
 name: Release
 
-# Push a tag like v1.0.0 to publish a shared-hosting zip on GitHub Releases.
 on:
   push:
     tags: ['v*']
+  pull_request:
+    paths:
+      - '.github/workflows/release.yml'
+      - '.github/workflows/publish-image.yml'
+      - '.gitattributes'
+      - 'tools/build-release.sh'
+      - 'laravel/**'
+      - 'public_html/router.php'
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   zip:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: curl, pdo_mysql, mbstring, fileinfo
+          coverage: none
+      - name: Build and verify shared-hosting zip
+        run: |
+          zip="$RUNNER_TEMP/lifeos-${GITHUB_REF_NAME//\//-}.zip"
+          bash tools/build-release.sh "$zip"
+          testdir="$(mktemp -d)"
+          unzip -q "$zip" -d "$testdir"
+          test -f "$testdir/laravel/vendor/autoload.php"
+          test ! -f "$testdir/laravel/.env"
+          test ! -f "$testdir/config.php"
+          php -S 127.0.0.1:39193 -t "$testdir/public_html" "$testdir/public_html/router.php" > "$RUNNER_TEMP/zip-server.log" 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          curl -fsS --retry 10 --retry-connrefused --retry-delay 1 http://127.0.0.1:39193/login.php > "$RUNNER_TEMP/zip-login.html" || { cat "$RUNNER_TEMP/zip-server.log"; exit 1; }
+          grep -q 'name="_token"' "$RUNNER_TEMP/zip-login.html"
+      - name: Save versioned ZIP and checksum
+        if: startsWith(github.ref, 'refs/tags/')
+        run: |
+          cd "$RUNNER_TEMP"
+          sha256sum "lifeos-$GITHUB_REF_NAME.zip" > "lifeos-$GITHUB_REF_NAME.zip.sha256"
+      - uses: actions/upload-artifact@v4
+        if: startsWith(github.ref, 'refs/tags/')
+        with:
+          name: shared-hosting-release
+          path: |
+            ${{ runner.temp }}/lifeos-*.zip
+            ${{ runner.temp }}/lifeos-*.zip.sha256
+          if-no-files-found: error
 
-      - name: Build shared-hosting zip
-        run: git archive --format=zip -o "lifeos-${GITHUB_REF_NAME}.zip" HEAD
+  image:
+    if: startsWith(github.ref, 'refs/tags/')
+    needs: zip
+    uses: ./.github/workflows/publish-image.yml
+    permissions:
+      contents: read
+      packages: write
 
-      - name: Publish release
+  publish:
+    if: startsWith(github.ref, 'refs/tags/')
+    needs: [zip, image]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: shared-hosting-release
+          path: release
+      - name: Publish the tested release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" "lifeos-${GITHUB_REF_NAME}.zip" \
-            --title "Edi Life OS $GITHUB_REF_NAME" --generate-notes
+          gh release create "$GITHUB_REF_NAME" \
+            "release/lifeos-$GITHUB_REF_NAME.zip" "release/lifeos-$GITHUB_REF_NAME.zip.sha256" \
+            --verify-tag --title "LifeOS $GITHUB_REF_NAME" --generate-notes

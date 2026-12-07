@@ -1,5 +1,7 @@
 # LifeOS backend migration review
 
+Status: Laravel is now the default HTTP runtime. This document records the earlier design review; the current rollout and rollback instructions are in the [deployment guide](deployment.md). The legacy scripts remain as migration fixtures and are not the shipped front controller.
+
 Baseline: `cae6873`. This is a separate, test-only Laravel runtime, not a production cutover. One pull request contains the migration; commits within it isolate reviewable changes. Existing browser paths, MCP tool definitions and MySQL tables stay stable. The frontend commits address pre-existing language and number-format failures without changing app data.
 
 ## Contract inventory

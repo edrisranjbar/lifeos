@@ -16,5 +16,6 @@ return [
     'weather_latitude' => $env('LIFEOS_WEATHER_LATITUDE', '26.9492'),
     'weather_longitude' => $env('LIFEOS_WEATHER_LONGITUDE', '56.2691'),
     'weather_location' => $env('LIFEOS_WEATHER_LOCATION', 'Qeshm'),
+    'api_user_id' => $env('LIFEOS_API_USER_ID', '1'),
     'api_allow_secret_notes' => $env('LIFEOS_API_ALLOW_SECRET_NOTES') === 'true',
 ];
