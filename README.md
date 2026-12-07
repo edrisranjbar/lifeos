@@ -4,7 +4,7 @@
 
 **Your habits, goals, focus, money and projects in one self-hosted dashboard that your AI assistant can use too.**
 
-[![Latest release](https://img.shields.io/github/v/release/edrisranjbar/lifeos?color=39e6ad)](https://github.com/edrisranjbar/lifeos/releases) [![GitHub stars](https://img.shields.io/github/stars/edrisranjbar/lifeos?style=flat&color=f3c969)](https://github.com/edrisranjbar/lifeos/stargazers) [![MIT license](https://img.shields.io/badge/license-MIT-blue)](LICENSE) [![Docker](https://img.shields.io/badge/docker-compose_up-2496ed?logo=docker&logoColor=white)](#with-docker-recommended) [![MCP server](https://img.shields.io/badge/MCP-15_tools-39e6ad)](#talk-to-your-life-os-with-ai) [![PHP 8.1+](https://img.shields.io/badge/PHP-8.1%2B-777bb4?logo=php&logoColor=white)](#requirements)
+[![Latest release](https://img.shields.io/github/v/release/edrisranjbar/lifeos?color=39e6ad)](https://github.com/edrisranjbar/lifeos/releases) [![GitHub stars](https://img.shields.io/github/stars/edrisranjbar/lifeos?style=flat&color=f3c969)](https://github.com/edrisranjbar/lifeos/stargazers) [![MIT license](https://img.shields.io/badge/license-MIT-blue)](LICENSE) [![Docker](https://img.shields.io/badge/docker-compose_up-2496ed?logo=docker&logoColor=white)](#with-docker-recommended) [![MCP server](https://img.shields.io/badge/MCP-15_tools-39e6ad)](#talk-to-your-life-os-with-ai) [![PHP 8.3+](https://img.shields.io/badge/PHP-8.3%2B-777bb4?logo=php&logoColor=white)](#requirements)
 
 **[Website](https://edrisranjbar.github.io/lifeos/)** · [Quick start](#quick-start) · [Tour](#a-quick-tour) · [AI / MCP](#talk-to-your-life-os-with-ai) · [Deploy](docs/deployment.md) · [API](docs/api.md) · [Donate](#donations) · [Contact](#contact) · **[Español](README.es.md)** · **[فارسی](README.fa.md)**
 
@@ -22,7 +22,7 @@ Most of us run our lives across a to-do app, a habit tracker, a budgeting spread
 
 - **Everything in one place.** Ten workspaces share one design, one sign-in and one database.
 - **Connected, not just collected.** Habits drive goal progress, Kanban cards show up in the calendar, and the Overview turns it all into one daily score.
-- **Yours.** Runs on any PHP + MySQL host, even cheap shared hosting. No subscription, no tracking, no vendor lock-in.
+- **Yours.** Runs on any PHP + MySQL host, including shared hosting with PHP 8.3+. No subscription, no tracking, no vendor lock-in.
 - **AI-ready.** A built-in MCP server lets Claude and other assistants read your dashboard, plan goals, log habits and track expenses for you.
 
 > [!TIP]
@@ -124,7 +124,7 @@ cp .env.example .env    # set your sign-in and passwords
 docker compose up -d
 ```
 
-Open [localhost:8080](http://localhost:8080) and sign in. MySQL, the app and your attachments each live in their own volume, so `docker compose up -d --build` after a `git pull` upgrades without losing data.
+Open [localhost:8080](http://localhost:8080) and sign in. The app uses Laravel 13. When upgrading an existing deployment, back up your volumes and expect a fresh sign-in. MySQL, the app and your attachments each live in their own volume, so `docker compose up -d --build` after a `git pull` upgrades without losing data.
 
 **No git, no build:** run the published image (amd64 and arm64, so it works on a Raspberry Pi too).
 
@@ -142,7 +142,7 @@ Download `lifeos-<version>.zip` from the [latest release](https://github.com/edr
 
 ### With PHP locally
 
-You need **PHP 8.1+** (with `pdo_mysql` and `mbstring`) and **MySQL 8+** (or MariaDB 10.4+).
+You need **PHP 8.3+** (with `pdo_mysql`, `mbstring`, `curl` and `fileinfo`) and **MySQL 8+** (or MariaDB 10.4+).
 
 ```sh
 git clone https://github.com/edrisranjbar/lifeos.git
@@ -153,10 +153,12 @@ cp config.example.php config.php   # PowerShell: Copy-Item config.example.php co
 Edit `config.php` with your database connection and the username and password you want to sign in with, then start the server:
 
 ```sh
-php -S localhost:8000 -t public_html server.php
+composer install --working-dir=laravel
+mkdir -p laravel/bootstrap/cache laravel/storage/framework/{cache,sessions,views} laravel/storage/logs
+php -S localhost:8000 -t laravel/public laravel/public/index.php
 ```
 
-Open [localhost:8000](http://localhost:8000) and sign in. The database and tables are created on first use. Use **Settings → My account** to change your sign-in, or **Settings → Accounts** to add administrators with their own passwords and private workspaces. [Account guide](docs/accounts.md)
+Open [localhost:8000](http://localhost:8000) and sign in. Ensure `laravel/storage/` and `laravel/bootstrap/cache/` are writable or create them per the deployment guide. The database and tables are created on first use. Use **Settings → My account** to change your sign-in, or **Settings → Accounts** to add administrators with their own passwords and private workspaces. [Account guide](docs/accounts.md)
 
 > [!IMPORTANT]
 > `config.php` and `.env` hold real credentials and are gitignored. Never commit them.
@@ -165,7 +167,7 @@ Open [localhost:8000](http://localhost:8000) and sign in. The database and table
 
 | Component | Requirement |
 | --- | --- |
-| PHP | **8.1+** with `pdo_mysql` and `mbstring` |
+| PHP | **8.3+** with `pdo_mysql`, `mbstring`, `curl` and `fileinfo` |
 | Database | **MySQL 8+**; also tested with MariaDB 10.4 |
 | Web server | PHP's built-in server locally; Apache with rewrites for hosting |
 | Weather | PHP `curl` and outbound HTTPS |

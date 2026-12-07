@@ -31,7 +31,7 @@ final class AuthController
 
                 $username = $request->input('username');
                 $password = $request->input('password');
-                if (is_string($username) && strlen($username) <= 190 && is_string($password) && strlen($password) <= 4096 && $this->accounts->login($session, (string) $request->server('REMOTE_ADDR'), $username, $password)) {
+                if (is_string($username) && strlen($username) <= 190 && is_string($password) && strlen($password) <= 4096 && $this->accounts->login($session, (string) $request->ip(), $username, $password)) {
                     return redirect($to, 302, $headers);
                 }
                 $error = 'Incorrect username or password.';

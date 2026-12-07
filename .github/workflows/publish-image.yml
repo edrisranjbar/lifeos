@@ -5,8 +5,7 @@ name: Publish image
 #   - a tag like v1.2.0 publishes 1.2.0, 1.2 and latest
 #   - run it by hand from the Actions tab to publish the current main as "edge"
 on:
-  push:
-    tags: ['v*']
+  workflow_call:
   workflow_dispatch:
 
 permissions:

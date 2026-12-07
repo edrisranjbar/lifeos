@@ -164,3 +164,20 @@ assert.equal(legacy.status,200);
 assert.deepEqual((await legacy.json()).data.map(x=>x.id), ['public-demo']);
 checks++;
 console.log('PASS: '+checks+' Laravel HTTP contract checks');
+
+
+// Forwarded HTTPS is ignored from direct callers, and honoured only on a trusted proxy.
+const forwarded = {'X-Forwarded-Proto':'https', 'X-Forwarded-For':'192.0.2.10', 'X-Forwarded-Host':'untrusted.invalid'};
+const noProxy = await fetch(new URL('/login.php', base), {headers:forwarded, redirect:'manual'});
+assert.equal(noProxy.status, 200);
+assert.doesNotMatch(noProxy.headers.getSetCookie().join(';'), /; secure(?:;|$)/i);
+const proxyBase = 'http://127.0.0.1:39183';
+const trusted = await fetch(proxyBase+'/login.php', {headers:forwarded, redirect:'manual'});
+assert.equal(trusted.status, 200);
+assert.match(trusted.headers.getSetCookie().join(';'), /; secure(?:;|$)/i);
+const locationCheck = await fetch(proxyBase+'/private-fixture', {headers:forwarded, redirect:'manual'});
+assert.equal(locationCheck.status, 302);
+const location = new URL(locationCheck.headers.get('location'), proxyBase);
+assert.equal(location.hostname, '127.0.0.1');
+assert.equal(location.protocol, 'https:');
+console.log('PASS: trusted-proxy and secure-session cookie contract');

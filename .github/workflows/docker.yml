@@ -10,58 +10,49 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-
-      - name: Start the stack
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Create disposable credentials
         run: |
-          # Throwaway credentials, generated per run.
           CI_PASS=$(openssl rand -hex 16)
+          CI_API_TOKEN=$(openssl rand -hex 32)
           echo "CI_PASS=$CI_PASS" >> "$GITHUB_ENV"
+          echo "CI_API_TOKEN=$CI_API_TOKEN" >> "$GITHUB_ENV"
+          echo "UPGRADE_FIXTURE_PATH=$RUNNER_TEMP/upgrade-fixture.json" >> "$GITHUB_ENV"
           cp .env.example .env
-          sed -i "s/^LIFEOS_USERNAME=.*/LIFEOS_USERNAME=ci-user/; s/^LIFEOS_PASSWORD=.*/LIFEOS_PASSWORD=$CI_PASS/" .env
-          docker compose up -d --build --wait --wait-timeout 180
+          sed -i "s/^LIFEOS_USERNAME=.*/LIFEOS_USERNAME=ci-user/; s/^LIFEOS_PASSWORD=.*/LIFEOS_PASSWORD=$CI_PASS/; s/^LIFEOS_API_TOKEN=.*/LIFEOS_API_TOKEN=$CI_API_TOKEN/" .env
 
-      - name: Sign in and load state
+      - name: Seed the legacy image with MySQL state and an attachment
         run: |
-          base=http://localhost:8080
-          curl -fsS -o /dev/null "$base/login.php"
-          status=$(curl -s -o /dev/null -w '%{http_code}' -c jar -b jar \
-            --data-urlencode username=ci-user --data-urlencode "password=$CI_PASS" "$base/login.php")
-          echo "login status: $status"
-          [ "$status" = 302 ] || [ "$status" = 303 ]
-          curl -fsS -b jar "$base/state.php" | grep -q '"csrf"'
-          curl -fsS -b jar "$base/" | grep -q 'Edi Life OS'
-          echo "Signed in and loaded state through Apache + MySQL"
+          LIFEOS_VERSION=1.2.0 docker compose -f docker-compose.image.yml up -d --wait --wait-timeout 240
+          node tests/docker-laravel-upgrade.mjs legacy
+
+      - name: Upgrade to Laravel without replacing the existing volumes
+        run: |
+          sed -i "s/^LIFEOS_USERNAME=.*/LIFEOS_USERNAME=/; s/^LIFEOS_PASSWORD=.*/LIFEOS_PASSWORD=/" .env
+          docker compose up -d --build --wait --wait-timeout 240
+          node tests/docker-laravel-upgrade.mjs laravel
+          docker compose exec -T --user www-data app test -s /data/attachments/.laravel-app-key
 
       - name: Show logs on failure
         if: failure()
         run: docker compose logs
 
-  # Follows the README's "no git, no build" instructions against the published image,
-  # so a broken image, tag or compose file is caught before a new user hits it.
   published-image:
     runs-on: ubuntu-latest
     steps:
-      - name: Download the compose file and .env like the README says
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Start and verify the current published image
         run: |
-          curl -fsSLO https://raw.githubusercontent.com/edrisranjbar/lifeos/main/docker-compose.image.yml
-          curl -fsSL https://raw.githubusercontent.com/edrisranjbar/lifeos/main/.env.example -o .env
-      - name: Start the published image
-        run: |
-          # Throwaway credentials, generated per run.
           CI_PASS=$(openssl rand -hex 16)
-          echo "CI_PASS=$CI_PASS" >> "$GITHUB_ENV"
+          cp .env.example .env
           sed -i "s/^LIFEOS_USERNAME=.*/LIFEOS_USERNAME=ci-user/; s/^LIFEOS_PASSWORD=.*/LIFEOS_PASSWORD=$CI_PASS/" .env
           docker compose -f docker-compose.image.yml up -d --wait --wait-timeout 240
-      - name: Sign in and load state
-        run: |
-          base=http://localhost:8080
-          curl -fsS -o /dev/null "$base/login.php"
-          status=$(curl -s -o /dev/null -w '%{http_code}' -c jar -b jar             --data-urlencode username=ci-user --data-urlencode "password=$CI_PASS" "$base/login.php")
-          echo "login status: $status"
-          [ "$status" = 302 ] || [ "$status" = 303 ]
-          curl -fsS -b jar "$base/state.php" | grep -q '"csrf"'
-          curl -fsS -b jar "$base/" | grep -q 'Edi Life OS'
-          echo "Published image started, signed in and loaded state"
+          CI_PASS="$CI_PASS" node tests/docker-laravel-upgrade.mjs published
       - name: Show logs on failure
         if: failure()
         run: docker compose -f docker-compose.image.yml logs

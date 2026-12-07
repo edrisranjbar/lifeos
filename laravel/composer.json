@@ -1,6 +1,6 @@
 {
   "name": "edicodes/lifeos-laravel",
-  "description": "LifeOS experimental Laravel transport",
+  "description": "LifeOS Laravel backend",
   "type": "project",
   "require": {
     "php": "^8.3",

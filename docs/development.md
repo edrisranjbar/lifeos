@@ -7,7 +7,8 @@
 Configure the application following [Quick start](../README.md#quick-start), then run:
 
 ```sh
-php -S localhost:8000 -t public_html server.php
+composer install --working-dir=laravel
+php -S localhost:8000 -t laravel/public laravel/public/index.php
 ```
 
 The browser application uses vanilla JavaScript without a frontend build step. Install the optional MCP server dependencies before running its checks:
@@ -52,7 +53,8 @@ For actual MySQL verification, start a disposable localhost MySQL/MariaDB instan
 php tests/mysql_fixture.php 3308
 php tests/api_mysql_test.php
 # In the temporary app directory printed by the fixture command:
-php -S localhost:8000 -t public_html server.php
+composer install --working-dir=laravel
+php -S localhost:8000 -t laravel/public laravel/public/index.php
 # From the repository, with LIFEOS_TEST_BASE_URL=http://localhost:8000:
 cd mcp && npm test
 ```
