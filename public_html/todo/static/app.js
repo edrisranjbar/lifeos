@@ -478,11 +478,10 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   // Search and keyboard shortcuts
   $('searchInput').addEventListener('input', () => { query = $('searchInput').value.trim().toLocaleLowerCase(); renderTasks(); });
+  // "/" and "n" (search, new task) are shortcuts configured in Settings and run by the shell.
   document.addEventListener('keydown', event => {
     const typing = event.target.closest('input, textarea, select, [contenteditable]');
-    if (event.key === '/' && !typing) { event.preventDefault(); $('searchInput').focus(); }
-    else if (event.key.toLowerCase() === 'n' && !typing && !event.metaKey && !event.ctrlKey) { event.preventDefault(); $('quickTitle').focus(); }
-    else if (event.key === 'Escape' && selectedId && !typing) select(null);
+    if (event.key === 'Escape' && selectedId && !typing) select(null);
     else if (event.key === 'Escape' && event.target === $('searchInput')) { $('searchInput').value = ''; query = ''; renderTasks(); $('searchInput').blur(); }
   });
 

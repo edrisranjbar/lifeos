@@ -3,6 +3,7 @@ import { remainingSeconds, nextMode } from './timer.mjs';
 import { mountDashboard, refreshDashboard } from './dashboard.js?v=overview-2';
 import { mountMobileNavigation } from './mobile-nav.js?v=sidebar-1';
 import { mountDueAlerts } from './due-alerts.js?v=shipped-locales-1';
+import { mountShortcuts } from './shortcut-runtime.js?v=shortcuts-1';
 await window.appStorageReady;
 const {t,number,digits}=window.lifeOsI18n;
 mountDashboard();
@@ -70,9 +71,12 @@ function applyTheme(theme){document.documentElement.dataset.theme=theme;try{for(
 let theme='dark';try{theme=appStorage.getItem('edi_os_theme')||appStorage.getItem('edifinance_theme')||theme}catch{}applyTheme(theme);
 $('theme').onclick=()=>applyTheme(document.documentElement.dataset.theme==='dark'?'light':'dark');
 for(const id of ['growth','finance','habittify','todo','kanban','calendar','goals','notes','notepad','settings'])$(id).addEventListener('load',()=>{const root=$(id).contentDocument.documentElement;root.dataset.theme=document.documentElement.dataset.theme;new MutationObserver(()=>{if(root.dataset.theme!==document.documentElement.dataset.theme)applyTheme(root.dataset.theme)}).observe(root,{attributes:true,attributeFilter:['data-theme']})});
-function route(){const id=['dashboard','growth','focus','finance','habittify','todo','kanban','calendar','goals','notes','notepad','settings'].includes(location.hash.slice(1))?location.hash.slice(1):'dashboard';for(const key of ['dashboard','growth','focus','finance','habittify','todo','kanban','calendar','goals','notes','notepad','settings']){$(key).hidden=key!==id;if(key===id&&$(key).dataset.src&&!$(key).getAttribute('src'))$(key).src=$(key).dataset.src}document.querySelectorAll('nav a').forEach(a=>a.setAttribute('aria-current',a.hash==='#'+id?'page':'false'));document.title=t('Edi Life OS')+' · '+t(id==='dashboard'?'Overview':id[0].toUpperCase()+id.slice(1));if(id==='dashboard'){appStorage.sync();refreshDashboard()}if(id==='goals')$('goals').contentWindow?.postMessage({type:'goals-refresh'},location.origin);if(id==='finance')$('finance').contentWindow?.postMessage({type:'finance-refresh'},location.origin);if(id==='growth')$('growth').contentWindow?.postMessage({type:'growth-refresh'},location.origin);if(id==='calendar')$('calendar').contentWindow?.postMessage({type:'calendar-refresh'},location.origin)}
+let currentTab='dashboard';
+function route(){const id=['dashboard','growth','focus','finance','habittify','todo','kanban','calendar','goals','notes','notepad','settings'].includes(location.hash.slice(1))?location.hash.slice(1):'dashboard';for(const key of ['dashboard','growth','focus','finance','habittify','todo','kanban','calendar','goals','notes','notepad','settings']){$(key).hidden=key!==id;if(key===id&&$(key).dataset.src&&!$(key).getAttribute('src'))$(key).src=$(key).dataset.src}currentTab=id;document.querySelectorAll('nav a').forEach(a=>a.setAttribute('aria-current',a.hash==='#'+id?'page':'false'));document.title=t('Edi Life OS')+' · '+t(id==='dashboard'?'Overview':id[0].toUpperCase()+id.slice(1));if(id==='dashboard'){appStorage.sync();refreshDashboard()}if(id==='goals')$('goals').contentWindow?.postMessage({type:'goals-refresh'},location.origin);if(id==='finance')$('finance').contentWindow?.postMessage({type:'finance-refresh'},location.origin);if(id==='growth')$('growth').contentWindow?.postMessage({type:'growth-refresh'},location.origin);if(id==='calendar')$('calendar').contentWindow?.postMessage({type:'calendar-refresh'},location.origin)}
 addEventListener('hashchange',route);route();
-function render(){const seconds=remainingSeconds(data,Date.now());const label=String(Math.floor(seconds/60)).padStart(2,'0')+':'+String(seconds%60).padStart(2,'0');$('clock').textContent=digits(label);$('navTimer').textContent=data.deadline?digits(label):'';$('start').textContent=t(data.deadline?'Pause':data.mode==='focus'?'Start focus':'Start break');$('cycle').textContent=t('Session {current} of {total}',{current:number(data.round%4+1),total:number(4)});document.querySelectorAll('[data-mode]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.mode===data.mode)));const today=data.history.filter(h=>h.day===day());$('completed').textContent=number(today.length);$('minutes').textContent=number(today.reduce((n,h)=>n+h.minutes,0));}
+// Digits typed on the Focus tab ("45") preview here until Enter or a short pause applies them.
+let typed='',typedTimer=0;
+function render(){const seconds=remainingSeconds(data,Date.now());const label=typed?typed.padStart(2,'0')+':00':String(Math.floor(seconds/60)).padStart(2,'0')+':'+String(seconds%60).padStart(2,'0');$('clock').textContent=digits(label);$('navTimer').textContent=data.deadline?digits(label):'';$('start').textContent=t(data.deadline?'Pause':data.mode==='focus'?'Start focus':'Start break');$('cycle').textContent=t('Session {current} of {total}',{current:number(data.round%4+1),total:number(4)});document.querySelectorAll('[data-mode]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.mode===data.mode)));const today=data.history.filter(h=>h.day===day());$('completed').textContent=number(today.length);$('minutes').textContent=number(today.reduce((n,h)=>n+h.minutes,0));}
 function setMode(mode){data.mode=mode;data.deadline=null;data.remaining=data.lengths[mode]*60;save();render()}
 document.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>{if(data.deadline||data.remaining!==data.lengths[data.mode]*60){if(!confirm(t('Switch intervals and discard progress on this interval?')))return}setMode(b.dataset.mode)});
 $('start').onclick=()=>{if(data.deadline){data.remaining=remainingSeconds(data,Date.now());data.deadline=null}else{data.deadline=Date.now()+data.remaining*1000}save();render()};
@@ -83,6 +87,59 @@ setInterval(tick,500);document.addEventListener('visibilitychange',tick);tick();
 for(const mode of ['focus','short','long'])$(mode+'Length').value=data.lengths[mode];
 $('saveSettings').onclick=()=>{const next={};for(const mode of ['focus','short','long']){const input=$(mode+'Length');if(!input.reportValidity())return;next[mode]=Number(input.value)}if((data.deadline||data.remaining!==data.lengths[data.mode]*60)&&!confirm(t('Save durations and reset this interval?')))return;data.lengths=next;setMode(data.mode);$('status').textContent=t('Timer settings saved.')};
 focusAudio=mountFocusAudio(data.soundtrack,settings=>{data.soundtrack=settings;save();});
+// Keyboard control of the timer. Digits pick a length (45 = 45 minutes) and Enter starts it.
+const maxMinutes=()=>({focus:180,short:60,long:90})[data.mode];
+const inProgress=()=>data.deadline||data.remaining!==data.lengths[data.mode]*60;
+function clearTyped(message){typed='';clearTimeout(typedTimer);if(message)$('status').textContent=message;render()}
+// Returns false when the length was not applied (so Enter should not start the timer).
+function applyTyped(){
+  if(!typed)return true;
+  const minutes=Number(typed),max=maxMinutes();
+  if(minutes<1||minutes>max){clearTyped(t('Choose 1 to {max} minutes.',{max:number(max)}));return false}
+  if(inProgress()&&!confirm(t('Set this interval to {minutes} min and discard progress?',{minutes:number(minutes)}))){clearTyped();return false}
+  data.lengths[data.mode]=minutes;$(data.mode+'Length').value=minutes;typed='';clearTimeout(typedTimer);setMode(data.mode);
+  $('status').textContent=t('Timer set to {minutes} min.',{minutes:number(minutes)});return true;
+}
+function showTyped(){
+  const minutes=Number(typed),max=maxMinutes();
+  $('status').textContent=minutes>=1&&minutes<=max?t('Press Enter to start {minutes} min, or Esc to cancel.',{minutes:number(minutes)}):t('Choose 1 to {max} minutes.',{max:number(max)});
+  render();clearTimeout(typedTimer);typedTimer=setTimeout(()=>{if(typed)applyTyped()},1800);
+}
+function typeDigit(digit){
+  if(data.deadline){$('status').textContent=t('Pause the timer to change its length.');return}
+  if(typed.length>=3)return;
+  typed=String(Number(typed+digit));showTyped();
+}
+function undoDigit(all){if(all||typed.length<2)clearTyped(t('Timer length unchanged.'));else{typed=typed.slice(0,-1);showTyped()}}
+function toggleTimer(){if(!applyTyped())return;$('start').click()}
+function breakNow(){
+  if(!applyTyped())return;
+  if(data.mode==='focus'){if(inProgress()&&!confirm(t('Switch intervals and discard progress on this interval?')))return;setMode('short')}
+  if(!data.deadline)$('start').click();
+}
+function selectMode(mode){if(data.mode===mode)return;clearTyped();document.querySelector('[data-mode="'+mode+'"]').click()}
+// Settings keeps the keyboard shortcut list; open it at that section.
+function openShortcuts(){
+  const frame=$('settings');
+  if(frame.getAttribute('src')){try{frame.contentWindow.location.hash='#shortcuts'}catch{}}
+  else{const url=new URL(frame.dataset.src,location.href);url.hash='shortcuts';frame.src=url.href}
+  location.hash='#settings';
+}
+const shortcutHint=document.createElement('div');
+shortcutHint.className='shortcut-hint';shortcutHint.setAttribute('role','status');shortcutHint.hidden=true;document.body.append(shortcutHint);
+mountShortcuts({
+  currentTab:()=>currentTab,
+  frames:['growth','finance','habittify','todo','kanban','calendar','goals','notes','notepad','settings'],
+  frameOf:$,go:id=>{location.hash='#'+id},
+  handlers:{
+    'timer.toggle':toggleTimer,'timer.toggleAlt':toggleTimer,'timer.break':breakNow,'timer.reset':()=>{clearTyped();$('reset').click()},
+    'timer.focus':()=>selectMode('focus'),'timer.short':()=>selectMode('short'),'timer.long':()=>selectMode('long'),
+    'sound.toggle':()=>$('play').click(),'sound.next':()=>$('soundNext').click(),
+    'app.theme':()=>$('theme').click(),'app.shortcuts':openShortcuts,
+  },
+  timer:{digit:typeDigit,hasDigits:()=>typed!=='',undoDigit},
+  hint:text=>{shortcutHint.textContent=text;shortcutHint.hidden=!text},
+});
 const sceneEl=document.querySelector('.focus-scene');
 function updateScene(){
   if(!sceneEl)return;

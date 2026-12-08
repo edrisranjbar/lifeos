@@ -242,6 +242,7 @@ Built with PHP, MySQL and vanilla JavaScript — no frontend build step, no fram
 - [Deployment guide](docs/deployment.md) — Apache, shared hosting, backups and migration
 - [Troubleshooting](docs/troubleshooting.md) — common first-run issues, causes and solutions
 - [Development guide](docs/development.md) — local checks and disposable integration fixtures
+- [Keyboard shortcuts](docs/keyboard-shortcuts.md) — every default key, how to change them, and how they work
 - [Growth workspace](docs/growth.md) · [Debts and credits](docs/financial-commitments.md) · [Email and daily summary](docs/email.md)
 
 ## Donations

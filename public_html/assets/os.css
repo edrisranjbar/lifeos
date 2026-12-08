@@ -202,3 +202,8 @@ iframe{height:calc(100dvh - 64px)}
   iframe{height:calc(100dvh - 64px)}
 }
 
+
+/* First key of a shortcut sequence ("G …") while waiting for the second. */
+.shortcut-hint{position:fixed;inset-inline-start:50%;bottom:24px;z-index:60;transform:translateX(-50%);padding:8px 14px;border:1px solid var(--border-strong);border-radius:var(--radius-md);background:var(--surface);color:var(--text);font:600 13px var(--font-mono);box-shadow:0 8px 24px rgba(0,0,0,.28);pointer-events:none}
+html[dir=rtl] .shortcut-hint{transform:translateX(50%)}
+.shortcut-hint[hidden]{display:none}
