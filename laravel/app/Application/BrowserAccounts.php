@@ -6,11 +6,11 @@ namespace LifeOS\Application;
 
 use Illuminate\Contracts\Session\Session;
 use LifeOS\Infrastructure\Database;
-use LifeOsLoginThrottled;
+use LifeOS\Infrastructure\LoginThrottle;
 
 final class BrowserAccounts
 {
-    public function __construct(private Database $database) {}
+    public function __construct(private Database $database, private LoginThrottle $throttle) {}
 
     public function current(Session $session): ?array
     {
@@ -33,11 +33,10 @@ final class BrowserAccounts
 
     public function login(Session $session, string $address, string $username, string $password): bool
     {
-        require_once dirname(__DIR__, 3).'/auth.php';
         $db = $this->database->connection();
         $throttleKey = hash('sha256', $address);
-        if (($retry = life_os_login_retry_after($db, $throttleKey)) > 0) {
-            throw new LifeOsLoginThrottled($retry);
+        if (($retry = $this->throttle->retryAfter($db, $throttleKey)) > 0) {
+            throw new LoginThrottled($retry);
         }
 
         $query = $db->prepare('SELECT id, username, password_hash, role, active FROM app_users WHERE username = ?');
@@ -45,12 +44,12 @@ final class BrowserAccounts
         $row = $query->fetch();
         $verified = password_verify($password, (string) ($row['password_hash'] ?? '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2uheWG/igi'));
         if (! $row || ! (bool) $row['active'] || ! hash_equals((string) $row['username'], $username) || ! $verified) {
-            life_os_record_login_failure($db, $throttleKey);
+            $this->throttle->recordFailure($db, $throttleKey);
 
             return false;
         }
 
-        $db->prepare('DELETE FROM login_throttle WHERE throttle_key = ?')->execute([$throttleKey]);
+        $this->throttle->clear($db, $throttleKey);
         $session->regenerate(true);
         $this->refreshCredential($session, $row);
 

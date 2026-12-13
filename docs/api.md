@@ -48,9 +48,9 @@ Secret notes are excluded from default reads and dashboard. Hidden IDs return 40
 
 API mutations lock app_state rows in key order within a transaction (`SELECT ... FOR UPDATE`), including absent-row initialization. Habit writes use the existing unique habit/date key and transactions. No schema migration is required.
 
-Browser saves send a SHA-256 revision from their last load/successful write. Stale saves return 409, stop queued saves for that document and ask the user to copy unsaved edits and reload. This prevents a stale whole-document save from overwriting API changes; it does not merge edits. Reload after external updates. Deploy state.php, lib/ and assets/storage.js together; reload already-open clients. Old clients without revisions are rejected rather than overwriting newer data.
+Browser saves send a SHA-256 revision from their last load/successful write. Stale saves return 409, stop queued saves for that document and ask the user to copy unsaved edits and reload. This prevents a stale whole-document save from overwriting API changes; it does not merge edits. Reload after external updates. Deploy the Laravel backend and browser assets together; reload already-open clients. Old clients without revisions are rejected rather than overwriting newer data.
 
-The PHP development router and Apache router.php/.htaccess route API requests before session authentication. Apache must preserve Authorization; the supplied rewrite does this. Keep public_html as document root for standard Apache hosting. For flattened shared hosting, put API PHP files/lib alongside the backend and adapt server.php's public root, router.php and Habittify's helper paths to that layout. Never expose config.php, mcp/, tests or private storage as downloadable assets.
+Laravel routes bearer API requests separately from browser sessions. Preserve the Authorization header through your web server or proxy. Use laravel/public as the document root when possible; the supplied Apache bridge supports a fixed public_html document root without enabling a second backend. Keep config.php, tests, and private storage outside web access.
 
 
 ## Notepad documents

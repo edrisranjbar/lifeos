@@ -12,10 +12,10 @@ mkdir($directory);
 $copy = function (string $source, string $destination) use (&$copy): void {
     if (is_dir($source)) {
         if (!is_dir($destination)) mkdir($destination);
-        foreach (scandir($source) as $name) if ($name !== '.' && $name !== '..' && $name !== 'storage') $copy($source . '/' . $name, $destination . '/' . $name);
+        foreach (scandir($source) as $name) if ($name !== '.' && $name !== '..' && !in_array($name, ['storage', 'vendor', '.env'], true)) $copy($source . '/' . $name, $destination . '/' . $name);
     } else copy($source, $destination);
 };
-foreach (['public_html', 'lib', 'api.php', 'api_auth.php', 'db.php', 'auth.php', 'state.php', 'server.php', 'login.php', 'logout.php', 'credentials.php', 'attachments.php', 'weather.php', 'finance-obligations.php', 'kanban.php'] as $file) $copy($root . '/' . $file, $directory . '/' . $file);
+foreach (['public_html', 'laravel', 'lib', 'db.php'] as $file) $copy($root . '/' . $file, $directory . '/' . $file);
 $token = bin2hex(random_bytes(32));
 $config = ['db_host' => '127.0.0.1', 'db_port' => $port, 'db_name' => $database, 'db_user' => 'root', 'db_password' => '', 'username' => 'api-fixture', 'password' => 'fixture-only-password', 'api_token' => $token, 'api_allow_secret_notes' => false];
 file_put_contents($directory . '/config.php', "<?php\nreturn " . var_export($config, true) . ";\n");

@@ -4,7 +4,7 @@
 
 ## Upgrade to LifeOS 2
 
-Laravel 13 is now the default HTTP runtime for the app, REST API and MCP. **PHP 8.3+** is required outside Docker. Existing passwords, MySQL tables, attachments, settings and mail encryption keys stay in place; there is no data import or change of API URLs. The new session cookie requires a fresh browser sign-in.
+Laravel 13 is the only HTTP runtime for the app, REST API and MCP. **PHP 8.3+** is required outside Docker. Existing passwords, MySQL tables, attachments, settings and mail encryption keys stay in place; there is no data import or change of API URLs. The new session cookie requires a fresh browser sign-in.
 
 1. Back up the database, private attachments (including hidden encryption-key files), and your configuration. Keep the same Compose project name, database credentials and named volumes.
 2. Docker users: refresh `docker-compose.image.yml` from the release source, **keep your existing `.env`**, optionally pin `LIFEOS_VERSION=2.0.0`, then pull and recreate the app. Do not run `docker compose down -v`.
@@ -129,7 +129,7 @@ A flattened installation with the private backend under the web root is not supp
 
 Deploy `state.php`, `lib/`, and `assets/storage.js` together. Browser saves carry revisions; clients without revisions are rejected to protect newer data. Reload already-open clients after deployment.
 
-Cross-project card moves also require the Kanban browser changes, `kanban.php`, and its router entry together. The mutation transfers the complete card and updates attachment board associations transactionally.
+Deploy the matching Laravel controller and Kanban browser assets together. The mutation transfers the complete card and updates attachment board associations transactionally.
 
 ## Configuration
 
@@ -227,7 +227,7 @@ The migration requires PHP `pdo_sqlite` and empty target categories, habits, and
 
 Schema version 5 adds the private `notepad_revisions` table and seeds a baseline
 for existing notes on upgrade. Deploy `notepad-history.php`, `lib/schema.php`,
-`lib/state_store.php`, `lib/notepad_history.php`, `server.php` and the Notepad
+`lib/state_store.php`, `lib/notepad_history.php`, the Laravel controllers and the Notepad
 assets together. The flattened-host deployment allowlist must include
 `notepad-history.php`. Database backups must include this table to preserve history.
 

@@ -19,7 +19,7 @@ final class BearerAccount
 
     public function handle(Request $request, Closure $next): Response
     {
-        require_once dirname(__DIR__, 4).'/api_auth.php';
+        require_once dirname(__DIR__, 4).'/lib/api_token.php';
 
         try {
             $config = $this->database->config();

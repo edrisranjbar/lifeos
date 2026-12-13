@@ -17,10 +17,11 @@ cp .env.example .env    # set a sign-in and passwords
 docker compose up -d --build
 ```
 
-Then open [localhost:8080](http://localhost:8080). If you prefer plain PHP 8.1+ and MySQL, follow [Quick start](README.md#quick-start) and run:
+Then open [localhost:8080](http://localhost:8080). If you prefer PHP 8.3+ and MySQL, follow [Quick start](README.md#quick-start) and run:
 
 ```sh
-php -S localhost:8000 -t public_html server.php
+composer install --working-dir=laravel
+php -S localhost:8000 -t laravel/public laravel/public/index.php
 ```
 
 ## Run the checks
@@ -29,13 +30,9 @@ php -S localhost:8000 -t public_html server.php
 node --test tests/*.test.mjs
 composer install
 vendor/bin/phpunit
-php tests/proxy_test.php
-php tests/habittify_rollback_test.php
 php tests/api_test.php
 php tests/obligations_test.php
-php tests/logout_test.php
 php tests/credentials_test.php
-php tests/habittify_logs_test.php
 npm ci --prefix mcp && npm test --prefix mcp
 ```
 
@@ -49,14 +46,14 @@ The PHP tests use an in-memory SQLite database (PHP `pdo_sqlite` and `mbstring` 
 | --- | --- |
 | `public_html/` | One folder per workspace (Goals, Kanban, Finance…) plus shared `assets/`. Plain HTML, CSS and JavaScript modules. |
 | `lib/` | PHP: API domains, the state store and finance commitments. |
-| `server.php`, `*.php` | Routing, auth and session endpoints. |
+| laravel/ | HTTP routing, authentication, sessions and feature endpoints. |
 | `mcp/` | The optional Node.js MCP server. |
 | `tests/` | PHP and Node test suites. |
 | `docs/` | Guides for the API, deployment, Growth and finance. |
 
 ## Conventions
 
-- **No build step and no framework.** Keep it vanilla JavaScript and plain PHP, and avoid adding dependencies to the browser app.
+- **Keep the frontend build-free.** Use vanilla JavaScript in the browser. Serve backend routes through Laravel.
 - **Match the surrounding code**: its naming, comment style and density. Prefer small, focused changes over large refactors.
 - **Bump the cache version when you change a browser file.** Assets are loaded with `?v=` query strings (for example `app.js?v=compact-cards-1`). Change the version where the file is referenced, or users will keep the old copy.
 - **Saves are revision-checked.** Browser saves and API writes send the revision they last saw, and the server answers `409 Conflict` if the data changed. Keep that behaviour when you touch saving code.

@@ -1,6 +1,6 @@
 # LifeOS on Laravel
 
-Laravel 13 serves all browser and REST routes, including the HTTP endpoints used by MCP. Existing MySQL tables, account/password records, the frontend, attachment files and mail encryption keys are reused. The legacy transport is retained for migration validation; it is not the shipped entry point.
+Laravel 13 serves all browser and REST routes, including the HTTP endpoints used by MCP. Existing MySQL tables, account/password records, the frontend, attachment files and mail encryption keys are reused. Laravel is the only HTTP runtime; existing endpoint URLs still work.
 
 ## Run locally
 

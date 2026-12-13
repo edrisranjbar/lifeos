@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 
 const base = new URL(process.env.LIFEOS_TEST_URL || 'http://127.0.0.1:39181');
 assert(base.host.startsWith('127.0.0.1:'), 'Use a loopback-only disposable test server.');
@@ -6,8 +8,7 @@ const owner = 'migration-fixture';
 const secret = 'fixture-password-only';
 const bearer = 'Bearer fixture-only-token-at-least-thirty-two-bytes';
 let checks = 0;
-const accounts = { owner: new Map(), other: new Map(), legacy: new Map() };
-const legacyBase = new URL('http://127.0.0.1:39182');
+const accounts = { owner: new Map(), other: new Map(), parallel: new Map() };
 
 async function request(path, { session, method = 'GET', body, csrf, token, want = 200, json = true } = {}) {
     const headers = {};
@@ -20,7 +21,7 @@ async function request(path, { session, method = 'GET', body, csrf, token, want 
         headers['Content-Type'] = 'application/json';
         body = JSON.stringify(body);
     }
-    const response = await fetch(new URL(path, session === 'legacy' ? legacyBase : base), { method, headers, body, redirect: 'manual' });
+    const response = await fetch(new URL(path, base), { method, headers, body, redirect: 'manual' });
     if (jar) for (const cookie of response.headers.getSetCookie()) {
         const [part] = cookie.split(';');
         const i = part.indexOf('=');
@@ -58,7 +59,9 @@ assert.equal(first.user_id, 1);
 assert.equal(first.default_timezone, 'America/New_York');
 const auth = { session: 'owner', csrf:first.csrf };
 await request('/', { ...auth, json:false });
-await request('/config.php', { ...auth, want:404 });
+for (const removed of ['config.php', 'server.php', 'auth.php', 'api_auth.php', 'api.php']) {
+    await request('/' + removed, { ...auth, want:404 });
+}
 await request('/assets/i18n/fa.json', auth);
 await request('/assets/dates.js', {...auth, json:false});
 const dashboard = async () => (await request('/api/v1/dashboard', {token:bearer})).data.data;
@@ -76,18 +79,14 @@ const changedDates = await dashboard();
 assert.equal(changedDates.timezone, 'Pacific/Kiritimati');
 assert.equal(changedDates.calendar, 'jalali');
 assert.equal(changedDates.today, workspaceDay('Pacific/Kiritimati'));
-await request('/login.php', {session:'legacy', method:'POST', json:false, want:302, body:new URLSearchParams({username:owner,password:secret})});
-const legacyState = (await request('/state.php', {session:'legacy'})).data;
-assert.equal(legacyState.default_timezone, 'America/New_York');
-assert.equal(legacyState.data.edi_timezone_v1, 'Pacific/Kiritimati');
-const legacyDashboard = (await request('/api/v1/dashboard', {session:'legacy',token:bearer})).data.data;
-assert.equal(legacyDashboard.timezone, changedDates.timezone);
-assert.equal(legacyDashboard.today, changedDates.today);
-assert.equal(legacyDashboard.calendar, changedDates.calendar);
-await request('/state.php', {session:'legacy', csrf:legacyState.csrf, method:'PUT', want:422,
-    body:{key:'edi_timezone_v1', value:'invalid', revision:legacyState.revisions.edi_timezone_v1}});
-await request('/state.php', {session:'legacy', csrf:legacyState.csrf, method:'PUT',
-    body:{key:'edi_timezone_v1', value:'system', revision:legacyState.revisions.edi_timezone_v1}});
+const anotherSession = await login('parallel', owner, secret);
+assert.equal(anotherSession.default_timezone, 'America/New_York');
+assert.equal(anotherSession.data.edi_timezone_v1, 'Pacific/Kiritimati');
+assert.equal(anotherSession.data.edi_calendar_v1, 'jalali');
+await request('/state.php', {session:'parallel', csrf:anotherSession.csrf, method:'PUT', want:422,
+    body:{key:'edi_timezone_v1', value:'invalid', revision:anotherSession.revisions.edi_timezone_v1}});
+await request('/state.php', {session:'parallel', csrf:anotherSession.csrf, method:'PUT',
+    body:{key:'edi_timezone_v1', value:'system', revision:anotherSession.revisions.edi_timezone_v1}});
 assert.equal((await dashboard()).timezone, 'America/New_York');
 await request('/habittify/api.php?route=habits', auth);
 await request('/mail.php?view=settings', auth);
@@ -122,6 +121,49 @@ assert.equal(second.data.edi_timezone_v1, undefined);
 assert.equal(second.data.edi_calendar_v1, undefined);
 await request('/api/v1/notes', {session:'other', want:401});
 
+// Exercise date validation, account isolation and transaction rollback through Laravel, not a second PHP router.
+const habits = '/habittify/api.php?route=';
+const logsPath = (start, end) => habits + 'logs' + (start === undefined ? '' : '&start=' + encodeURIComponent(start))
+    + (end === undefined ? '' : '&end=' + encodeURIComponent(end));
+for (const value of ['', '2028-2-01', '2028-02-30', '2027-02-29', '2028-13-01', '2028-00-01', '2028-02-00',
+    '2028-02-29T00:00:00Z', ' 2028-02-29', '123', undefined]) {
+    assert.ok((await request(logsPath(value, '2028-03-01'), {...auth, want:400})).data.error);
+    assert.ok((await request(logsPath('2028-02-28', value), {...auth, want:400})).data.error);
+}
+await request(habits + 'logs&start[]=2028-02-29&end=2028-03-01', {...auth, want:400});
+await request(logsPath('2028-03-01','2028-02-29'), {...auth, want:400});
+const category = (await request(habits + 'categories', {...auth, method:'POST', want:201,
+    body:{name:'Laravel cutover fixture'}})).data.category;
+const ownerHabit = (await request(habits + 'habits', {...auth, method:'POST', want:201,
+    body:{name:'Owner fixture habit',category:category.name}})).data.habit;
+assert.equal(ownerHabit.category, category.name);
+const otherAuth = {session:'other', csrf:second.csrf};
+const otherHabit = (await request(habits + 'habits', {...otherAuth, method:'POST', want:201,
+    body:{name:'Other fixture habit'}})).data.habit;
+for (const date of ['2028-02-28','2028-02-29','2028-03-01','2028-03-02']) {
+    await request(habits + 'logs/toggle', {...auth, method:'POST',
+        body:{habit_id:ownerHabit.id, date, done:date !== '2028-03-02'}});
+}
+await request(habits + 'logs/toggle', {...otherAuth, method:'POST',
+    body:{habit_id:otherHabit.id, date:'2028-02-29',done:true}});
+assert.deepEqual((await request(logsPath('2028-02-29','2028-02-29'),auth)).data.logs,
+    {'2028-02-29':[Number(ownerHabit.id)]});
+assert.deepEqual(Object.keys((await request(logsPath('2028-02-28','2028-03-02'),auth)).data.logs),
+    ['2028-02-28','2028-02-29','2028-03-01']);
+const rollbackFixture = fileURLToPath(new URL('./habit-rollback-fixture.php', import.meta.url));
+execFileSync('php', [rollbackFixture, 'arm']);
+try {
+    const failed = await request(habits+'categories/'+category.id, {...auth, method:'DELETE', want:503});
+    assert.ok(failed.data.error);
+    assert.doesNotMatch(failed.text, /intentional test rollback/i);
+    assert.ok((await request(habits+'categories',auth)).data.categories.some(x=>x.id === category.id));
+    assert.equal((await request(habits+'habits',auth)).data.habits.find(x=>x.id === ownerHabit.id).category, category.name);
+} finally {
+    execFileSync('php', [rollbackFixture, 'disarm']);
+}
+await request(habits+'categories/'+category.id, {...auth, method:'DELETE'});
+assert.equal((await request(habits+'habits',auth)).data.habits.find(x=>x.id === ownerHabit.id).category, '');
+
 const board = 'fixture-board', card = 'fixture-card';
 const boardValue = JSON.stringify({boards:[{ id:board, columns:[{id:'one',cards:[{id:card}]}]}]});
 await request('/state.php', { ...auth, method:'PUT', body:{key:'kanban_boards_v1',value:boardValue,revision:first.revisions.kanban_boards_v1 ?? null} });
@@ -139,6 +181,12 @@ await request('/attachments.php?id='+id, {session:'other', csrf: second.csrf, me
 await request('/attachments.php?id='+id, {...auth, method:'DELETE'});
 await request('/attachments.php?id='+id, {...auth, want:404});
 
+await request('/users.php', {...auth, method:'POST',
+    body:{action:'update',id:created.data.id,username,active:false,current_password:secret}});
+await request('/state.php', {session:'other', want:401});
+await request('/users.php', {...auth, method:'POST',
+    body:{action:'update',id:created.data.id,username,active:true,current_password:secret}});
+await login('other', username, password);
 const replacement = 'replacement-test-password';
 await request('/users.php', {...auth, method:'POST',
     body:{action:'update',id:created.data.id,username,password:replacement,confirm_password:replacement,current_password:secret}});
@@ -151,6 +199,12 @@ assert.notEqual(updated.data.csrf, auth.csrf);
 await request('/logout.php', {...auth, method:'POST', want:403});
 await request('/logout.php', {...auth, csrf:updated.data.csrf, method:'POST'});
 await request('/state.php', {session:'owner', want:401});
+await request('/state.php', {session:'parallel', want:401});
+const renamedSession = await login('parallel', owner+'-renamed', replacement);
+const htmlLogout = await request('/logout.php', {session:'parallel', csrf:renamedSession.csrf, method:'POST', json:false, want:303});
+assert.equal(new URL(htmlLogout.response.headers.get('location'),base).pathname, '/login.php');
+assert.match(htmlLogout.response.headers.get('cache-control'), /no-store/);
+await request('/state.php', {session:'parallel', want:401});
 const unauthorized = await request('/login.php', {session:'owner',json:false});
 const loginToken = unauthorized.text.match(/name="_token" value="([^"]+)"/)?.[1];
 for (let tries=0; tries<5; tries++) {
@@ -159,10 +213,6 @@ for (let tries=0; tries<5; tries++) {
 const locked = await request('/login.php', {session:'owner',method:'POST',json:false,want:429,
     body:new URLSearchParams({_token:loginToken,username:owner,password:'wrong'})});
 assert(Number(locked.response.headers.get('retry-after')) > 0);
-const legacy = await fetch('http://127.0.0.1:39182/api/v1/notes', {headers:{Authorization:bearer,Accept:'application/json'},redirect:'manual'});
-assert.equal(legacy.status,200);
-assert.deepEqual((await legacy.json()).data.map(x=>x.id), ['public-demo']);
-checks++;
 console.log('PASS: '+checks+' Laravel HTTP contract checks');
 
 

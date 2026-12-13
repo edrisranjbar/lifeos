@@ -34,6 +34,9 @@ jobs:
           test -f "$testdir/laravel/vendor/autoload.php"
           test ! -f "$testdir/laravel/.env"
           test ! -f "$testdir/config.php"
+          test ! -f "$testdir/server.php"
+          test ! -f "$testdir/auth.php"
+          test ! -f "$testdir/public_html/habittify/api.php"
           php -S 127.0.0.1:39193 -t "$testdir/public_html" "$testdir/public_html/router.php" > "$RUNNER_TEMP/zip-server.log" 2>&1 &
           server=$!
           trap 'kill "$server" 2>/dev/null || true' EXIT

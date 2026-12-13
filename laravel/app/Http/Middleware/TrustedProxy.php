@@ -6,13 +6,16 @@ namespace LifeOS\Http\Middleware;
 
 use Closure;
 use Illuminate\Http\Request;
+use LifeOS\Infrastructure\Database;
 use Symfony\Component\HttpFoundation\Response;
+use Throwable;
 
 final class TrustedProxy
 {
+    public function __construct(private Database $database) {}
+
     public function handle(Request $request, Closure $next): Response
     {
-        require_once dirname(__DIR__, 4).'/auth.php';
         $configured = trim((string) getenv('LIFEOS_TRUSTED_PROXIES'));
         if ($configured !== '') {
             // Only explicit addresses/CIDRs. Never accept a wildcard from this list.
@@ -26,10 +29,22 @@ final class TrustedProxy
             }));
         } else {
             // Compatibility with operators who enabled the existing single-proxy mode.
-            $proxies = life_os_trust_proxy() ? [(string) $request->server('REMOTE_ADDR')] : [];
+            $proxies = $this->trustSingleProxy() ? [(string) $request->server('REMOTE_ADDR')] : [];
         }
         Request::setTrustedProxies($proxies, Request::HEADER_X_FORWARDED_FOR | Request::HEADER_X_FORWARDED_PROTO);
 
         return $next($request);
+    }
+    private function trustSingleProxy(): bool
+    {
+        $environment = getenv('LIFEOS_TRUST_PROXY');
+        if ($environment !== false) {
+            return $environment === 'true';
+        }
+        try {
+            return ($this->database->config()['trust_proxy'] ?? false) === true;
+        } catch (Throwable) {
+            return false;
+        }
     }
 }

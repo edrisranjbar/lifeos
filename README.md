@@ -229,7 +229,7 @@ mcp/                  Optional Node.js stdio MCP server
 tests/                Timer, API, MySQL and integration checks
 docs/                 Guides, plus README screenshots in docs/media
 config.example.php    Configuration template (no real credentials)
-server.php            Development router and application routing
+laravel/              The only HTTP runtime: routes, controllers, middleware and sessions
 api.php               HTTP API entry point
 ```
 

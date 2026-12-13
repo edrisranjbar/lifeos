@@ -49,9 +49,6 @@ jobs:
       - name: Run PHPUnit library tests
         run: vendor/bin/phpunit
 
-      - name: Run proxy tests
-        run: php tests/proxy_test.php
-
       - name: Run MySQL migration regressions
         env:
           LIFEOS_TEST_DB_PASSWORD: fixture-only-password
@@ -67,17 +64,8 @@ jobs:
       - name: Run email and summary tests
         run: php tests/mail_test.php
 
-      - name: Run logout HTTP tests
-        run: php tests/logout_test.php
-
       - name: Run credential bootstrap tests
         run: php tests/credentials_test.php
-
-      - name: Run Habittify log range tests
-        run: php tests/habittify_logs_test.php
-
-      - name: Run Habittify rollback test
-        run: php tests/habittify_rollback_test.php
 
       - name: Install MCP dependencies
         run: npm ci --prefix mcp
