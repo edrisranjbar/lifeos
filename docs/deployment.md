@@ -107,7 +107,7 @@ An empty credentials table still requires non-empty bootstrap values and fails w
 Each tagged release publishes a `lifeos-<version>.zip` with Composer dependencies included.
 
 1. Extract the zip into the dedicated install directory, above the web root. Use `laravel/public` as the document root when you control it. If Apache/cPanel fixes the web root to `public_html`, the included rewrite rules and `router.php` forward requests to Laravel. Keep `laravel/`, `config.php` and private storage out of the web root.
-2. For a fresh install, copy `config.example.php` to `config.php` and enter MySQL details and initial sign-in. During an upgrade, keep the existing file and attachment path.
+2. For a fresh install, copy `config.example.php` to `config.php` and enter MySQL details and initial sign-in. For an upgrade, use a clean release tree instead of extracting on top of old code, so deleted standalone PHP files are not left behind. Preserve the existing config.php, private attachment/key directory, and Laravel storage. Keep the same final installation path when using the default path-derived private storage directory.
 3. Ensure the PHP worker can write to `laravel/storage/`, `laravel/bootstrap/cache/`, and the existing private attachment/key directory. If the private directory is missing and cannot be created by PHP, create it for the worker outside the document root.
 4. Open your site and sign in. The first database connection initializes or updates the existing schema.
 

@@ -223,14 +223,13 @@ Edi Life OS supports **multiple administrators with separate private data**. Eve
 ## Project structure
 
 ```text
-public_html/          Browser workspaces, shared assets and Apache entry points
+public_html/          Browser workspaces, shared assets and a thin Apache bridge
 lib/                  API domains, response helpers and state transactions
 mcp/                  Optional Node.js stdio MCP server
 tests/                Timer, API, MySQL and integration checks
 docs/                 Guides, plus README screenshots in docs/media
 config.example.php    Configuration template (no real credentials)
 laravel/              The only HTTP runtime: routes, controllers, middleware and sessions
-api.php               HTTP API entry point
 ```
 
 Built with PHP, MySQL and vanilla JavaScript — no frontend build step, no framework.
