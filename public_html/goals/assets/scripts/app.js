@@ -68,7 +68,7 @@ function save() {
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 function uid() {
-  return crypto.randomUUID();
+  return globalThis.lifeOsRecordUuid();
 }
 
 function goalMeasures(goal) {
