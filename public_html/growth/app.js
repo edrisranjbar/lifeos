@@ -1,3 +1,4 @@
+import '../assets/record-uuid.js?v=goal-uuid-1';
 import '../assets/html-escape.js?v=issue19-1';
 import {KEY, dimensions, dimensionIcon, array, documentState, sources, habitData, summary, goalProgress, today, nextReview} from '../assets/growth-model.js?v=workspace-dates-1';
 import {createReviewStepper} from './review-stepper.js?v=persian-1';
@@ -121,7 +122,7 @@ $('planForm').onsubmit=async event=>{
   try {
     const current=documentState(),form=new FormData(event.target),now=new Date().toISOString();
     const {taskKeys:_droppedTasks,...kept}=editing||{};
-    const plan={...kept,id:editing?.id||crypto.randomUUID(),dimensionId:$('planDimension').value,title:$('planTitle').value.trim(),why:$('planWhy').value.trim(),targetDate:$('planDate').value||null,status:$('planState').value,goalIds:form.getAll('goalIds'),habitIds:habit?form.getAll('habitIds'):array(editing?.habitIds),createdAt:editing?.createdAt||now,updatedAt:now};
+    const plan={...kept,id:editing?.id||globalThis.lifeOsRecordUuid(),dimensionId:$('planDimension').value,title:$('planTitle').value.trim(),why:$('planWhy').value.trim(),targetDate:$('planDate').value||null,status:$('planState').value,goalIds:form.getAll('goalIds'),habitIds:habit?form.getAll('habitIds'):array(editing?.habitIds),createdAt:editing?.createdAt||now,updatedAt:now};
     const next={...current,plans:editing?current.plans.map(p=>p.id===editing.id?plan:p):[...current.plans,plan]};
     await persist(next);selected=plan.dimensionId;location.hash=selected;render();$('planDialog').close();
   }catch(error){$('planError').textContent=error.message;}finally{$('savePlan').disabled=false;}
@@ -138,7 +139,7 @@ $('reviewForm').onsubmit=async event=>{
     const current=documentState(),form=new FormData(event.target),notes={},values={};
     for(const d of dimensions){notes[d.id]={reflection:String(form.get('reflection-'+d.id)||'').trim(),next:String(form.get('next-'+d.id)||'').trim()};values[d.id]=snapshot(summary(current.plans.filter(p=>p.dimensionId===d.id&&p.status!=='archived'),sources(),habit));}
     if(!Object.values(notes).some(n=>n.reflection||n.next))throw Error(t('Add a reflection or next step before completing your review.'));
-    await persist({...current,reviews:[...current.reviews,{id:crypto.randomUUID(),cadence:$('cadence').value,date:today(),createdAt:new Date().toISOString(),notes,snapshot:values}]});reviewStepper.clearDraft();$('reviewDialog').close();
+    await persist({...current,reviews:[...current.reviews,{id:globalThis.lifeOsRecordUuid(),cadence:$('cadence').value,date:today(),createdAt:new Date().toISOString(),notes,snapshot:values}]});reviewStepper.clearDraft();$('reviewDialog').close();
     const saved=documentState().reviews.at(-1);
     if(saved)$('status').innerHTML=`${esc(t('Review saved.'))} <button class="text-link status-share" data-share="${esc(saved.id)}">${esc(t('Share it as an image →'))}</button>`;
   }catch(error){$('reviewError').textContent=error.message;}finally{reviewSaving=false;$('saveReview').disabled=false;reviewStepper.setBusy(false);}
