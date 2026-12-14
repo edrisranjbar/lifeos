@@ -40,7 +40,7 @@ The existing operator API/MCP bearer token is bound to `config.php`'s `api_user_
 
 The browser account-management endpoint is `/users.php`: GET lists account metadata, POST accepts `create` or `update`, a username, optional target `id`, password/confirmation, optional boolean `active`, and the administrator's `current_password`. POST requires the session CSRF header. New accounts are always active administrators. The self-service `/credentials.php` endpoint updates only the signed-in account and returns its username, user ID, role and CSRF token on GET.
 
-For the flattened shared host, include `users.php`, `lib/user_context.php`, the changed backend helpers, `assets/storage.js`, Settings assets and updated browser entry pages in the release. The local router serves `users.php` through `server.php`; keep the hosting layout adaptation used by the deployment script. Settings uses the existing theme tokens and a layout that stacks on mobile.
+Deploy the complete Laravel release and its matching browser assets together. The existing account-management URLs are served by Laravel.
 
 ## Implementation validation
 

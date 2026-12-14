@@ -4,7 +4,7 @@
 
 ## Upgrade to LifeOS 2
 
-Laravel 13 is now the default HTTP runtime for the app, REST API and MCP. **PHP 8.3+** is required outside Docker. Existing passwords, MySQL tables, attachments, settings and mail encryption keys stay in place; there is no data import or change of API URLs. The new session cookie requires a fresh browser sign-in.
+Laravel 13 is the only HTTP runtime for the app, REST API and MCP. **PHP 8.3+** is required outside Docker. Existing passwords, MySQL tables, attachments, settings and mail encryption keys stay in place; there is no data import or change of API URLs. The new session cookie requires a fresh browser sign-in.
 
 1. Back up the database, private attachments (including hidden encryption-key files), and your configuration. Keep the same Compose project name, database credentials and named volumes.
 2. Docker users: refresh `docker-compose.image.yml` from the release source, **keep your existing `.env`**, optionally pin `LIFEOS_VERSION=2.0.0`, then pull and recreate the app. Do not run `docker compose down -v`.
@@ -107,7 +107,7 @@ An empty credentials table still requires non-empty bootstrap values and fails w
 Each tagged release publishes a `lifeos-<version>.zip` with Composer dependencies included.
 
 1. Extract the zip into the dedicated install directory, above the web root. Use `laravel/public` as the document root when you control it. If Apache/cPanel fixes the web root to `public_html`, the included rewrite rules and `router.php` forward requests to Laravel. Keep `laravel/`, `config.php` and private storage out of the web root.
-2. For a fresh install, copy `config.example.php` to `config.php` and enter MySQL details and initial sign-in. During an upgrade, keep the existing file and attachment path.
+2. For a fresh install, copy `config.example.php` to `config.php` and enter MySQL details and initial sign-in. For an upgrade, use a clean release tree instead of extracting on top of old code, so deleted standalone PHP files are not left behind. Preserve the existing config.php, private attachment/key directory, and Laravel storage. Keep the same final installation path when using the default path-derived private storage directory.
 3. Ensure the PHP worker can write to `laravel/storage/`, `laravel/bootstrap/cache/`, and the existing private attachment/key directory. If the private directory is missing and cannot be created by PHP, create it for the worker outside the document root.
 4. Open your site and sign in. The first database connection initializes or updates the existing schema.
 
@@ -129,7 +129,7 @@ A flattened installation with the private backend under the web root is not supp
 
 Deploy `state.php`, `lib/`, and `assets/storage.js` together. Browser saves carry revisions; clients without revisions are rejected to protect newer data. Reload already-open clients after deployment.
 
-Cross-project card moves also require the Kanban browser changes, `kanban.php`, and its router entry together. The mutation transfers the complete card and updates attachment board associations transactionally.
+Deploy the matching Laravel controller and Kanban browser assets together. The mutation transfers the complete card and updates attachment board associations transactionally.
 
 ## Configuration
 
@@ -227,7 +227,7 @@ The migration requires PHP `pdo_sqlite` and empty target categories, habits, and
 
 Schema version 5 adds the private `notepad_revisions` table and seeds a baseline
 for existing notes on upgrade. Deploy `notepad-history.php`, `lib/schema.php`,
-`lib/state_store.php`, `lib/notepad_history.php`, `server.php` and the Notepad
+`lib/state_store.php`, `lib/notepad_history.php`, the Laravel controllers and the Notepad
 assets together. The flattened-host deployment allowlist must include
 `notepad-history.php`. Database backups must include this table to preserve history.
 

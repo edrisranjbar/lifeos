@@ -6,7 +6,7 @@ namespace LifeOS\Http\Controllers;
 
 use Illuminate\Http\Request;
 use LifeOS\Application\BrowserAccounts;
-use LifeOsLoginThrottled;
+use LifeOS\Application\LoginThrottled;
 use Symfony\Component\HttpFoundation\Response;
 use Throwable;
 
@@ -38,7 +38,7 @@ final class AuthController
             } elseif ($this->accounts->current($session)) {
                 return redirect($to, 302, $headers);
             }
-        } catch (LifeOsLoginThrottled $e) {
+        } catch (LoginThrottled $e) {
             $status = 429;
             $headers['Retry-After'] = (string) $e->retryAfter;
             $error = 'Too many sign-in attempts. Try again in '.max(1, (int) ceil($e->retryAfter / 60)).' minute(s).';

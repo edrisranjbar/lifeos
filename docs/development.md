@@ -21,13 +21,13 @@ npm ci --prefix mcp
 
 Account ownership and schema version 3 are described in the [accounts guide](accounts.md). Personal data helpers require the authenticated request identity; operator CLI commands default to the original account. Existing pre-version-3 SQLite fixtures do not include ownership columns and must be updated before they can exercise the current schema.
 
-Session write endpoints share `life_os_require_csrf()` in `auth.php`. Its optional failure callback preserves an endpoint's existing error response or API exception; returning from that callback still rejects the request with HTTP `403`. It validates the session token with `hash_equals` and does not create a missing token.
+Laravel controllers compare the session token with the browser X-CSRF-Token header before performing writes. Existing HTTP error shapes and status codes are preserved.
 
 The browser Habittify endpoint (`GET /habittify/api.php?route=logs&start=YYYY-MM-DD&end=YYYY-MM-DD`) requires both dates to be real, zero-padded ISO calendar dates and `start <= end`. Missing, malformed, impossible or reversed dates return HTTP `400` with the existing `{ "error": "..." }` shape before querying logs. Valid ranges remain inclusive; a single-day range is allowed. This session-authenticated endpoint is separate from the bearer-token API.
 
-Authentication backend failures return an unauthenticated result and write a `LifeOS authentication failed:` diagnostic to PHP's error log with the exception type, code and source location. Exception messages and traces are omitted because they can contain credentials. Ordinary expired or invalid sessions do not produce this diagnostic.
+An invalid or expired Laravel session is unauthenticated. Backend errors are logged with the exception class rather than a message that might contain credentials.
 
-Settings includes a **Sign out** button that sends `POST /logout.php` with the session's `X-CSRF-Token`. Other methods return `405` with `Allow: POST`; a missing or invalid token returns `403` without ending the session. A valid request destroys the session and expires its cookie, returning `{ "ok": true }` when `Accept: application/json` is sent, or a `303` redirect to `/login.php` otherwise. The logout HTTP tests use a temporary PHP server and disposable sessions without loading application configuration or connecting to MySQL.
+Settings includes a **Sign out** button that sends `POST /logout.php` with the session's `X-CSRF-Token`. Other methods return `405` with `Allow: POST`; a missing or invalid token returns `403` without ending the session. A valid request destroys the session and expires its cookie, returning `{ "ok": true }` when `Accept: application/json` is sent, or a `303` redirect to `/login.php` otherwise. The Laravel HTTP fixture exercises both logout response modes with a disposable MySQL database.
 
 Tests never load the repository config.php or production credentials:
 
@@ -35,19 +35,15 @@ Tests never load the repository config.php or production credentials:
 node --test tests/*.test.mjs
 composer install
 vendor/bin/phpunit
-php tests/proxy_test.php
 php tests/api_test.php
 php tests/obligations_test.php
-php tests/logout_test.php
 php tests/credentials_test.php
-php tests/habittify_logs_test.php
-php tests/habittify_rollback_test.php
 cd mcp && npm test
 ```
 
 PHP tests require PDO SQLite and mbstring. They exercise auth, JSON validation, rollback/revisions, goals CRUD, both task sources, habits, finance totals and secret notes. Node tests cover schemas, mocked errors, malformed responses, timeout, credential redaction and a real SDK stdio handshake. Optional API integration is skipped unless LIFEOS_TEST_BASE_URL is set.
 
-For actual MySQL verification, start a disposable localhost MySQL/MariaDB instance on port 3308 with a test-only root account and empty password:
+For Laravel HTTP verification, run composer install --working-dir=laravel, then run bash laravel/tests/run-http-contract.sh against a dedicated localhost MySQL service (port 3308 by default; set LIFEOS_TEST_DB_PASSWORD). For the additional API fixture below, use a test-only root account with an empty password:
 
 ```sh
 php tests/mysql_fixture.php 3308
@@ -64,8 +60,8 @@ The fixture creates a random lifeos_api_test_* database and an app copy in syste
 PHP syntax checks (POSIX shell):
 
 ```sh
-php -l api.php
-php -l api_auth.php
+php -l laravel/public/index.php
+php -l laravel/routes/web.php
 for file in lib/*.php; do php -l "$file"; done
 ```
 
@@ -73,8 +69,8 @@ for file in lib/*.php; do php -l "$file"; done
 ### PowerShell syntax checks
 
 ```powershell
-php -l api.php
-php -l api_auth.php
+php -l laravel/public/index.php
+php -l laravel/routes/web.php
 Get-ChildItem lib/*.php | ForEach-Object { php -l $_.FullName }
 ```
 

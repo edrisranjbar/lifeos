@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-require_once dirname(__DIR__) . '/api_auth.php';
+require_once dirname(__DIR__) . '/lib/api_token.php';
 require_once dirname(__DIR__) . '/lib/api_router.php';
 
 // No config.php is loaded. By default this suite uses an in-memory SQLite fixture.

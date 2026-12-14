@@ -1,4 +1,4 @@
-name: Laravel preview contract
+name: Laravel HTTP contract
 
 on:
   pull_request:
@@ -6,9 +6,6 @@ on:
       - 'laravel/**'
       - 'lib/**'
       - 'db.php'
-      - 'server.php'
-      - 'api*.php'
-      - 'auth.php'
       - 'public_html/**'
       - 'config.example.php'
       - '.github/workflows/laravel-preview.yml'
