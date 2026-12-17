@@ -12,6 +12,7 @@ use LifeOS\Http\Controllers\MailController;
 use LifeOS\Http\Controllers\NotepadHistoryController;
 use LifeOS\Http\Controllers\ObligationsController;
 use LifeOS\Http\Controllers\StateController;
+use LifeOS\Http\Controllers\TimeLogsController;
 use LifeOS\Http\Controllers\UsersController;
 use LifeOS\Http\Controllers\WeatherController;
 use LifeOS\Http\Middleware\BearerAccount;
@@ -22,6 +23,9 @@ Route::match(['get', 'post'], '/login.php', [AuthController::class, 'login']);
 Route::any('/logout.php', [AuthController::class, 'logout']);
 Route::middleware(BrowserAccount::class)->group(function (): void {
     Route::any('/state.php', StateController::class);
+    Route::get('/time-logs.php', TimeLogsController::class);
+    Route::post('/time-logs.php/{action}', TimeLogsController::class)->whereIn('action', ['start', 'switch', 'stop']);
+    Route::patch('/time-logs.php/{entry}', TimeLogsController::class)->whereUuid('entry');
     Route::any('/attachments.php', AttachmentsController::class);
     Route::any('/credentials.php', CredentialsController::class);
     Route::any('/finance-obligations.php', ObligationsController::class);
