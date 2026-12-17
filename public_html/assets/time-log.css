@@ -1,0 +1,27 @@
+.log-panel{padding:1rem 1.15rem;min-width:0}
+.log-focus{position:relative;z-index:1;margin-block-end:1rem}
+.log-overview{margin-block:1rem}
+.log-panel h2,.log-dialog h2,.log-dialog h3{margin:0;font-size:1rem}
+.log-panel p,.log-dialog p,.log-dialog small{color:var(--text-secondary)}
+.log-panel p{margin:.35rem 0}
+.log-actions{display:flex;align-items:center;flex-wrap:wrap;gap:.45rem}
+.log-panel .log-actions{margin-block-start:.6rem}
+.log-actions button,.log-nav,.log-rows button{padding:.35rem .65rem;min-height:36px;border:1px solid var(--border);border-radius:.5rem;background:var(--surface-2);color:var(--text);font:inherit;cursor:pointer}
+.log-actions .log-primary{background:var(--accent);color:var(--bg);font-weight:700}
+.log-nav{white-space:nowrap;font-size:.75rem;font-variant-numeric:tabular-nums}
+.log-nav.is-running{color:var(--accent)}
+.log-dialog{box-sizing:border-box;width:min(34rem,calc(100% - 1.5rem));max-height:calc(100dvh - 2rem);padding:1rem 1.15rem;border:1px solid var(--border);border-radius:.85rem;background:var(--surface);color:var(--text);overflow:auto}
+.log-dialog::backdrop{background:#0008}
+.log-dialog header,.log-running,.log-totals li,.log-rows li{display:flex;align-items:center;justify-content:space-between;gap:.7rem}
+.log-dialog h3,.log-dialog details{margin-block-start:.75rem}
+.log-dialog summary{cursor:pointer;font-weight:650}
+.log-day{padding:.5rem .65rem;border:1px solid var(--border);border-radius:.5rem}
+.log-panel .log-totals,.log-totals,.log-rows{list-style:none;padding:0;margin:.45rem 0 0}
+.log-panel .log-totals{display:flex;flex-wrap:wrap;gap:.35rem 1.25rem}
+.log-totals li,.log-rows li{padding:.25rem 0}
+.log-rows small{display:block}
+.log-rows li div,.log-running span{min-width:0;overflow-wrap:anywhere}
+.log-form{display:grid;gap:.6rem;margin-block-start:.6rem}
+.log-form label{display:grid;gap:.25rem}
+.log-form input,.log-form select{min-width:0;padding:.45rem .55rem;border:1px solid var(--border);border-radius:.5rem;background:var(--surface-2);color:var(--text);font:inherit}
+.log-notice:empty{display:none}
