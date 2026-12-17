@@ -5,9 +5,10 @@
 .ac-launch{width:53px;height:53px;border-radius:50%;box-shadow:0 6px 24px #0005}
 .ac-launch:hover,.ac-send:hover:not(:disabled),.ac-confirm:hover:not(:disabled){filter:brightness(1.09)}
 .ac-dialog{position:fixed;inset:auto max(22px,env(safe-area-inset-right)) max(22px,env(safe-area-inset-bottom)) auto;margin:0;
-  width:min(392px,calc(100% - 44px));height:min(550px,calc(100dvh - 44px));max-width:none;max-height:none;padding:0;
+  width:min(392px,calc(100% - 44px));height:min(430px,calc(100dvh - 44px));max-width:none;max-height:none;padding:0;
   border:1px solid var(--border-strong);border-radius:22px;background:var(--surface);color:var(--text);box-shadow:0 16px 70px #0006;overflow:hidden}
 .ac-dialog[open]{display:flex;flex-direction:column}
+.ac-dialog.ac-engaged{height:min(550px,calc(100dvh - 44px))}
 .ac-dialog::backdrop{background:#0005}
 .ac-header{display:flex;align-items:center;gap:12px;padding:14px 15px;border-bottom:1px solid var(--border);flex:none}
 .ac-badge{display:grid;place-items:center;width:39px;height:39px;border-radius:13px;background:var(--accent-soft);color:var(--accent);flex:none}
@@ -32,9 +33,10 @@
 .ac-proposal p{margin-block-start:3px;white-space:pre-wrap;overflow-wrap:anywhere}
 .ac-footer{padding:11px 14px;border-top:1px solid var(--border);flex:none;text-align:start}
 .ac-form{display:flex;align-items:end;gap:8px}
-.ac-input{flex:1;min-width:0;min-height:43px;max-height:100px;resize:vertical;font:inherit;font-size:16px;padding:10px;border:1px solid var(--border);
+.ac-input{flex:1;min-width:0;box-sizing:border-box;height:43px;resize:none;font:inherit;font-size:16px;line-height:21px;padding:10px;border:1px solid var(--border);
   border-radius:12px;background:var(--surface-2);color:var(--text)}
 .ac-input::placeholder{color:var(--text-secondary)}
+[dir="rtl"] .ac-input:placeholder-shown{text-align:right}
 .ac-send{width:43px;height:43px;border-radius:12px}
 .ac-dialog button:disabled{opacity:.5;cursor:default}
 .ac-status-row{margin-block-start:5px;align-items:center;justify-content:space-between}
@@ -44,7 +46,8 @@
 @media(max-width:600px){
  .ac-dock{right:max(14px,env(safe-area-inset-right));bottom:calc(14px + env(safe-area-inset-bottom))}
  .ac-dock.ac-notes{bottom:calc(76px + env(safe-area-inset-bottom))}
- .ac-dialog{inset:auto 10px calc(10px + env(safe-area-inset-bottom)) 10px;width:auto;height:min(540px,calc(100dvh - 20px - env(safe-area-inset-bottom)));border-radius:17px}
+ .ac-dialog{inset:auto 10px calc(10px + env(safe-area-inset-bottom)) 10px;width:auto;height:min(410px,calc(100dvh - 20px - env(safe-area-inset-bottom)));border-radius:17px}
+ .ac-dialog.ac-engaged{height:min(540px,calc(100dvh - 20px - env(safe-area-inset-bottom)))}
  .ac-launch{width:47px;height:47px}
  .ac-chip{min-height:40px}
 }

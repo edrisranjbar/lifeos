@@ -108,6 +108,7 @@ export function mountAssistantChat() {
     transcript.append(row);
     while(transcript.children.length > MAX_MESSAGES) transcript.firstElementChild.remove();
     intro.hidden = true;
+    dialog.classList.add('ac-engaged');
     bottom();
   }
   function showStatus(text = '', action = null) {
