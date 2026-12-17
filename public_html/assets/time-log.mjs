@@ -30,6 +30,7 @@ export function mountTimeLog() {
     return b;
   };
   let state = null, busy = false, generation = 0, mode = null, errorText = '', dayStamp = '';
+  let cachedDays = [], cachedZone;
   const categoryName = id => t(state?.categories.find(item => item.id === id)?.label || 'Uncategorized');
   const label = entry => entry.title || t('Untitled activity');
   const human = duration => {
@@ -39,11 +40,16 @@ export function mountTimeLog() {
   };
   const zone = () => state?.timezone || dates.timezone();
   const dayKeys = now => {
-    const key = new Intl.DateTimeFormat('sv-SE', {timeZone: zone(), year:'numeric', month:'2-digit', day:'2-digit'}).format(now);
-    return Array.from({length:7}, (_, i) => {
+    const timezone = zone();
+    const today = cachedDays[0];
+    if (cachedZone === timezone && today && today.start <= now && now < today.end) return cachedDays;
+    const key = new Intl.DateTimeFormat('sv-SE', {timeZone:timezone, year:'numeric', month:'2-digit', day:'2-digit'}).format(now);
+    cachedZone = timezone;
+    cachedDays = Array.from({length:7}, (_, i) => {
       const keyAt = delta => dates.iso(dates.addDays(dates.utcDate(key), delta));
-      return {key:keyAt(-i), start:dates.wallTime(keyAt(-i), '00:00', zone()), end:dates.wallTime(keyAt(1-i), '00:00', zone())};
+      return {key:keyAt(-i), start:dates.wallTime(keyAt(-i), '00:00', timezone), end:dates.wallTime(keyAt(1-i), '00:00', timezone)};
     });
+    return cachedDays;
   };
   const report = now => dailyTime([...state.entries.filter(entry => entry.id !== state.active?.id), ...(state.active ? [state.active] : [])], dayKeys(now), now);
   async function api(path, method = 'GET', body) {
