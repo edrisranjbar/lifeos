@@ -1,7 +1,7 @@
 # LifeOS workspace chat
 
-Open the round chat button at the bottom right of the workspace. It works
-without an account at an AI provider and stays in the current LifeOS page.
+Open the round chat button at the bottom right of the workspace. It stays in your current LifeOS view. It understands a small set of requests
+in English and Persian, without an AI provider or API key.
 
 Try questions or requests like:
 
@@ -10,7 +10,7 @@ Try questions or requests like:
 - **Add a task: Call the supplier**
 - **Set the progress of "Read ten books" to 40%**
 
-For a change, LifeOS first previews what it will do. Select **Apply** to commit
+For a change, LifeOS first previews what it will do. Select **Confirm change** to commit
 it or **Cancel** to leave your workspace unchanged. Use the goal's exact name if
 multiple goals have similar names. Numeric progress applies only to goals that
 support editing a progress value; checklist and habit-based goals take their
