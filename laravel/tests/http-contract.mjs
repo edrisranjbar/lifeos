@@ -44,7 +44,7 @@ async function login(session, username, password, redirect = '/') {
     return (await request('/state.php', { session })).data;
 }
 
-for (const path of ['state.php','users.php','credentials.php','habittify/api.php','kanban.php','finance-obligations.php','notepad-history.php','mail.php','weather.php','attachments.php']) {
+for (const path of ['state.php','users.php','credentials.php','habittify/api.php','kanban.php','finance-obligations.php','notepad-history.php','mail.php','weather.php','attachments.php','time-logs.php']) {
     await request('/' + path, { want: 401 });
 }
 await request('/api/v1/health', { want: 401 });
@@ -173,6 +173,45 @@ form.set('card', card);
 form.set('file', new Blob(['attachment fixture']), 'example.txt');
 const upload = await request('/attachments.php', {...auth, method:'POST', body:form, want:201});
 const id = upload.data.attachment.id;
+// Timer history uses its own authenticated endpoint and survives a new session.
+const logPath = '/time-logs.php';
+assert.equal((await request(logPath, auth)).data.active, null);
+await request(logPath+'/start', {session:'owner', method:'POST', body:{}, want:403});
+const parallelAuth = {session:'parallel', csrf:anotherSession.csrf};
+const attemptStart = ({session, csrf}) => fetch(new URL(logPath+'/start', base), {
+    method:'POST', headers:{Accept:'application/json','Content-Type':'application/json','X-CSRF-Token':csrf,
+        Cookie:[...accounts[session]].map(([key,val])=>key+'='+val).join('; ')}, body:'{}'
+});
+const races = await Promise.all([attemptStart(auth),attemptStart(parallelAuth)]);
+assert.deepEqual(races.map(response=>response.status).sort(),[200,409]);
+const started = await races.find(response=>response.ok).json();
+assert.equal(started.active.title, '');
+assert.equal(started.active.category, null);
+assert.match(started.active.started_at, /^\d{4}-\d{2}-\d{2}T/);
+const initialTimer = started.active.id;
+assert.equal((await request(logPath, parallelAuth)).data.active.id, initialTimer);
+assert.equal((await request(logPath, {session:'other'})).data.active, null);
+await request(logPath+'/'+initialTimer, {session:'other', csrf:second.csrf, method:'PATCH', body:{title:'not yours'}, want:404});
+assert(!Object.hasOwn((await request('/state.php', auth)).data.data,'edi_time_logs_v1'));
+const named = await request(logPath+'/'+initialTimer, {...auth, method:'PATCH', body:{title:'Planning',category:'work'}});
+assert.equal(named.data.active.title,'Planning');
+await request(logPath+'/'+initialTimer, {...auth, method:'PATCH', body:{category:'invalid'}, want:422});
+const switched = await request(logPath+'/switch', {...auth, method:'POST',
+    body:{id:initialTimer,title:'Family',category:'relationships'}});
+assert.notEqual(switched.data.active.id, initialTimer);
+assert.equal(switched.data.entries.find(row=>row.id===initialTimer).ended_at, switched.data.active.started_at);
+await request(logPath+'/stop', {...auth, method:'POST', body:{id:initialTimer}, want:409});
+const stopped = await request(logPath+'/stop', {...auth, method:'POST', body:{id:switched.data.active.id}});
+assert.equal(stopped.data.active,null);
+assert.equal(stopped.data.entries.length,2);
+await request(logPath+'/'+initialTimer, {...auth, method:'PATCH', body:{ended_at:null}, want:422});
+const old = new Date(Date.now() - 10*86400000);
+const oldEnd = new Date(old.getTime()+3600000);
+const corrected = await request(logPath+'/'+initialTimer, {...auth, method:'PATCH',
+    body:{started_at:old.toISOString(),ended_at:oldEnd.toISOString()}});
+assert(!corrected.data.entries.some(row=>row.id===initialTimer));
+assert.equal(corrected.data.timezone,'America/New_York');
+
 const attachment = await request('/attachments.php?id='+id, {...auth, json:false});
 assert.equal(attachment.text,'attachment fixture');
 assert(attachment.response.headers.get('content-disposition')?.startsWith('attachment;'));

@@ -14,7 +14,7 @@ final class WorkspaceState
     public function snapshot(int $accountId): array
     {
         $statement = $this->database->connection()->prepare(
-            'SELECT state_key, state_value FROM app_state WHERE user_id = ?'
+            "SELECT state_key, state_value FROM app_state WHERE user_id = ? AND state_key <> 'edi_time_logs_v1'"
         );
         $statement->execute([$accountId]);
         $data = $revisions = [];
