@@ -115,6 +115,37 @@ const password = 'another-fixture-only-password';
 const created = await request('/users.php', { ...auth, method:'POST', want:201,
     body:{action:'create',username,password,confirm_password:password,current_password:secret} });
 const second = await login('other', username, password);
+
+const chatPath = '/assistant-chat.php/';
+const chat = (action, body, options = {}) => request(chatPath + action, {...auth, method:'POST', body, ...options});
+await request(chatPath+'message', {method:'POST',body:{message:'Show my tasks'},want:401});
+await chat('message',{message:'Show my tasks'},{csrf:null,want:403});
+const originalTodos = (await request('/state.php',auth)).data;
+const todoProposal = (await chat('message',{message:'ثبت تسک: تماس با علی'})).data.proposal;
+assert.equal(todoProposal.key,'edi_todos_v1');
+assert.match(todoProposal.label,/تماس با علی/);
+assert.equal((await request('/state.php',auth)).data.data.edi_todos_v1,originalTodos.data.edi_todos_v1);
+await chat('apply',{id:todoProposal.id,revision:null},{session:'other',csrf:second.csrf,want:409});
+const todo = (await chat('apply',{id:todoProposal.id,revision:originalTodos.revisions.edi_todos_v1 ?? null})).data.changed;
+assert.equal(JSON.parse(todo.value).tasks.at(-1).title,'تماس با علی');
+await chat('apply',{id:todoProposal.id,revision:todo.revision},{want:409});
+assert.match((await chat('message',{message:'Show my tasks'})).data.reply,/تماس با علی/);
+const cancelled = (await chat('message',{message:'Add task: Never create me'})).data.proposal;
+await chat('cancel',{id:cancelled.id});
+await chat('apply',{id:cancelled.id,revision:todo.revision},{want:409});
+const stale = (await chat('message',{message:'Add task: Stale'})).data.proposal;
+await request('/state.php',{...auth,method:'PUT',body:{key:todo.key,revision:todo.revision,
+    value:JSON.stringify({...JSON.parse(todo.value),sort:'created'})}});
+await chat('apply',{id:stale.id,revision:todo.revision},{want:409});
+const chatGoal = (await request('/api/v1/goals',{token:bearer,method:'POST',want:201,
+    body:{title:'مطالعهٔ آزمایشی',progressSource:'measure',measures:[{metric:'صفحات',target:50,current:0}]}})).data.data;
+const goalsBefore = (await request('/state.php',auth)).data;
+const goalProposal = (await chat('message',{message:'پیشرفت هدف مطالعهٔ آزمایشی رو به ۳۰ درصد برسون'})).data.proposal;
+assert.equal(goalProposal.key,'edi_goals_v1');
+const goalResult = (await chat('apply',{id:goalProposal.id,revision:goalsBefore.revisions.edi_goals_v1})).data.changed;
+assert.equal(JSON.parse(goalResult.value).goals.find(goal=>goal.id===chatGoal.id).measures[0].current,15);
+assert.match((await chat('message',{message:'Show my goals'})).data.reply,/مطالعهٔ آزمایشی — 30%/);
+assert.equal((await chat('message',{message:'Delete every goal'})).data.proposal,undefined);
 assert.notEqual(second.user_id, first.user_id);
 assert.equal(second.data.edi_notes_v1, undefined);
 assert.equal(second.data.edi_timezone_v1, undefined);

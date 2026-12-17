@@ -2,6 +2,7 @@
 
 use Illuminate\Support\Facades\Route;
 use LifeOS\Http\Controllers\ApiController;
+use LifeOS\Http\Controllers\AssistantChatController;
 use LifeOS\Http\Controllers\AssetController;
 use LifeOS\Http\Controllers\AttachmentsController;
 use LifeOS\Http\Controllers\AuthController;
@@ -23,6 +24,7 @@ Route::match(['get', 'post'], '/login.php', [AuthController::class, 'login']);
 Route::any('/logout.php', [AuthController::class, 'logout']);
 Route::middleware(BrowserAccount::class)->group(function (): void {
     Route::any('/state.php', StateController::class);
+    Route::post('/assistant-chat.php/{action}', AssistantChatController::class)->whereIn('action', ['message', 'apply', 'cancel']);
     Route::get('/time-logs.php', TimeLogsController::class);
     Route::post('/time-logs.php/{action}', TimeLogsController::class)->whereIn('action', ['start', 'switch', 'stop']);
     Route::patch('/time-logs.php/{entry}', TimeLogsController::class)->whereUuid('entry');
