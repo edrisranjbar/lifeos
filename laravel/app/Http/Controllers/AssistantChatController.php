@@ -49,12 +49,15 @@ final class AssistantChatController extends BrowserEndpoint
         $session->forget(self::PENDING);
         $plain = $this->normalize($text);
         $plain = rtrim($plain, '?!؟.');
-        if (preg_match('/^(?:(?:please )?(?:show|list)(?: me)?(?: my)? (?:open |pending )?(?:tasks|todos)|(?:what are |what\x27s )(?:my )?(?:tasks|todos)(?: today)?|(?:لیست |فهرست )?(?:کارهای من|کارهای امروز|کارهام|تسک هام|تسک ها|وظایفم)(?: (?:رو |را )?(?:نشون بده|نشان بده))?)$/iu', $plain)) {
+        if (preg_match('/^(?:(?:please )?(?:show|list)(?: me)?(?: my)? (?:open |pending )?(?:tasks|todos)(?: today)?|(?:what are |what\x27s )(?:my )?(?:tasks|todos)(?: today)?|(?:لیست |فهرست )?(?:کارهای من|کارهای امروز|کارهام|تسک هام|تسک ها|وظایفم)(?: (?:رو |را )?(?:نشون بده|نشان بده))?)$/iu', $plain)) {
             $tasks = $store->get(self::TODOS, ['tasks' => []])['tasks'] ?? [];
             $today = preg_match('/(?:\btoday\b|امروز)/u', $plain) ? api_today() : null;
             $titles = array_column(array_filter($tasks, static fn (array $task): bool =>
                 empty($task['done']) && ($today === null || (!empty($task['due']) && $task['due'] <= $today))), 'title');
-            return ['reply' => $this->listReply($titles, $fa, 'Open tasks:', 'کارهای باز:', 'No open tasks.', 'کار بازی نداری.')];
+            return ['reply' => $today === null
+                ? $this->listReply($titles, $fa, 'Open tasks:', 'کارهای باز:', 'No open tasks.', 'کار بازی نداری.')
+                : $this->listReply($titles, $fa, 'Open tasks due today or earlier:', 'کارهای باز با موعد امروز یا قبل‌تر:',
+                    'No open tasks due today or earlier.', 'کار بازی با موعد امروز یا قبل‌تر نداری.')];
         }
         if (preg_match('/^(?:(?:please )?(?:show|list)(?: me)?(?: my)? goals|what are my goals|(?:لیست |فهرست )?(?:اهدافم|هدف هام|هدف ها|اهداف من)(?: (?:رو |را )?(?:نشون بده|نشان بده))?)$/iu', $plain)) {
             $goals = goals_api($store, 'GET', null, [], $db);
@@ -66,12 +69,13 @@ final class AssistantChatController extends BrowserEndpoint
         if (preg_match('/^(?:please\s+)?(?:add|create)\s+(?:a\s+)?(?:new\s+)?(?:task|todo)(?:\s*[:：]\s*|\s+(?:(?:called|named|to)\s+)?)(.+)$/iu', $text, $match)
             || preg_match('/^(?:ثبت|اضافه\s+کردن|ایجاد)\s+(?:یک\s+)?(?:تسک|کار|وظیفه)(?:\s*[:：]\s*|\s+)(.+)$/u', $text, $match)
             || preg_match('/^(?:لطفا\s+)?(?:(?:یه|یک)\s+)?(?:تسک|کار|وظیفه)(?:\s+جدید)?\s+(?:اضافه کن|ثبت کن|بساز)\s*[:：]\s*(.+)$/u', $text, $match)
-            || preg_match('/^(.+?)\s+(?:رو|را)\s+(?:به\s+(?:تسک[‌\s]*ها|کارها|وظایف)\s+)?(?:اضافه کن|ثبت کن)$/u', $text, $match)) {
+            || preg_match('/^(.+?)\s+(?:رو|را)\s+به\s+(?:تسک[‌\s]*ها|کارها|وظایف)\s+(?:اضافه کن|ثبت کن)$/u', $text, $match)) {
             $title = api_text($match[1], 'title', 200, true);
             return $this->propose($request, $store, self::TODOS, 'add_task', ['title' => $title], $fa,
                 $fa ? "افزودن به ورودی کارها: «$title»" : "Add to Todo inbox: “$title”");
         }
-        if (preg_match('/^(?:please )?(?:set|update) (?:my )?(?:goal )?(.+?) (?:progress )?to (-?\d+(?:\.\d+)?)\s*(?:%|percent)$/iu', $plain, $match)
+        if (preg_match('/^(?:please )?(?:set|update) (?:the )?(?:goal )?progress (?:of|for) (.+?) to (-?\d+(?:\.\d+)?)\s*(?:%|percent)$/iu', $plain, $match)
+            || preg_match('/^(?:please )?(?:set|update) (?:my )?(?:goal )?(.+?) (?:progress )?to (-?\d+(?:\.\d+)?)\s*(?:%|percent)$/iu', $plain, $match)
             || preg_match('/^(?:پیشرفت )?(?:هدف )?(.+?) (?:(?:رو|را) )?به (-?\d+(?:\.\d+)?)\s*(?:درصد|%) (?:برسون|برسان|تنظیم کن|تغییر بده|ثبت کن)$/u', $plain, $match)) {
             $percent = (float) $match[2];
             if ($percent < 0 || $percent > 100) {
@@ -79,7 +83,7 @@ final class AssistantChatController extends BrowserEndpoint
             }
             $raw = $store->raw(GOALS_KEY);
             $goals = $this->decode($raw, ['goals' => []])['goals'] ?? [];
-            $name = $this->normalize(trim($match[1], " \"'«»“”"));
+            $name = $this->normalize(preg_replace('/^[\s"\'«»“”]+|[\s"\'«»“”]+$/u', '', $match[1]));
             $matches = array_values(array_filter($goals, fn (array $goal): bool =>
                 ($goal['status'] ?? '') !== 'archived' && $this->normalize((string) $goal['title']) === $name));
             if (count($matches) !== 1) {
