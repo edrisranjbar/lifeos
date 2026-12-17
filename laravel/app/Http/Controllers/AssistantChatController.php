@@ -72,7 +72,7 @@ final class AssistantChatController extends BrowserEndpoint
             || preg_match('/^(.+?)\s+(?:رو|را)\s+به\s+(?:تسک[‌\s]*ها|کارها|وظایف)\s+(?:اضافه کن|ثبت کن)$/u', $text, $match)) {
             $title = api_text($match[1], 'title', 200, true);
             return $this->propose($request, $store, self::TODOS, 'add_task', ['title' => $title], $fa,
-                $fa ? "افزودن به ورودی کارها: «$title»" : "Add to Todo inbox: “$title”");
+                $fa ? "افزودن به ورودی کارها: «{$title}»" : "Add to Todo inbox: “{$title}”");
         }
         if (preg_match('/^(?:please )?(?:set|update) (?:the )?(?:goal )?progress (?:of|for) (.+?) to (-?\d+(?:\.\d+)?)\s*(?:%|percent)$/iu', $plain, $match)
             || preg_match('/^(?:please )?(?:set|update) (?:my )?(?:goal )?(.+?) (?:progress )?to (-?\d+(?:\.\d+)?)\s*(?:%|percent)$/iu', $plain, $match)
@@ -102,7 +102,7 @@ final class AssistantChatController extends BrowserEndpoint
             $title = $goal['title'];
             return $this->propose($request, $store, GOALS_KEY, 'set_goal_percent',
                 ['goal_id' => (string) $goal['id'], 'percent' => $percent], $fa,
-                $fa ? "تنظیم پیشرفت «$title» روی $percent درصد" : "Set “$title” to $percent%", $raw);
+                $fa ? "تنظیم پیشرفت «{$title}» روی $percent درصد" : "Set “{$title}” to $percent%", $raw);
         }
 
         return ['reply' => $fa
