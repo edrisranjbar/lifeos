@@ -153,7 +153,11 @@ final class TimeLogsController extends BrowserEndpoint
         if (!is_string($value) || !preg_match('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|[+-]\d{2}:\d{2})$/D', $value)) {
             throw new ApiException(422, 'validation_error', "$field must include date, time and timezone.");
         }
-        $stamp = new DateTimeImmutable($value);
+        try {
+            $stamp = new DateTimeImmutable($value);
+        } catch (\DateMalformedStringException) {
+            throw new ApiException(422, 'validation_error', "$field must be a valid timestamp.");
+        }
         $errors = DateTimeImmutable::getLastErrors();
         if ($errors !== false || $stamp->getTimestamp() > $now->getTimestamp()) {
             throw new ApiException(422, 'validation_error', "$field is invalid or in the future.");
