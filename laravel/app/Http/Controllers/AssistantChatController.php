@@ -51,7 +51,9 @@ final class AssistantChatController extends BrowserEndpoint
         $plain = rtrim($plain, '?!؟.');
         if (preg_match('/^(?:(?:please )?(?:show|list)(?: me)?(?: my)? (?:open |pending )?(?:tasks|todos)|(?:what are |what\x27s )(?:my )?(?:tasks|todos)(?: today)?|(?:لیست |فهرست )?(?:کارهای من|کارهای امروز|کارهام|تسک هام|تسک ها|وظایفم)(?: (?:رو |را )?(?:نشون بده|نشان بده))?)$/iu', $plain)) {
             $tasks = $store->get(self::TODOS, ['tasks' => []])['tasks'] ?? [];
-            $titles = array_column(array_filter($tasks, static fn (array $task): bool => empty($task['done'])), 'title');
+            $today = preg_match('/(?:\btoday\b|امروز)/u', $plain) ? api_today() : null;
+            $titles = array_column(array_filter($tasks, static fn (array $task): bool =>
+                empty($task['done']) && ($today === null || (!empty($task['due']) && $task['due'] <= $today))), 'title');
             return ['reply' => $this->listReply($titles, $fa, 'Open tasks:', 'کارهای باز:', 'No open tasks.', 'کار بازی نداری.')];
         }
         if (preg_match('/^(?:(?:please )?(?:show|list)(?: me)?(?: my)? goals|what are my goals|(?:لیست |فهرست )?(?:اهدافم|هدف هام|هدف ها|اهداف من)(?: (?:رو |را )?(?:نشون بده|نشان بده))?)$/iu', $plain)) {
@@ -63,6 +65,7 @@ final class AssistantChatController extends BrowserEndpoint
 
         if (preg_match('/^(?:please\s+)?(?:add|create)\s+(?:a\s+)?(?:new\s+)?(?:task|todo)(?:\s*[:：]\s*|\s+(?:(?:called|named|to)\s+)?)(.+)$/iu', $text, $match)
             || preg_match('/^(?:ثبت|اضافه\s+کردن|ایجاد)\s+(?:یک\s+)?(?:تسک|کار|وظیفه)(?:\s*[:：]\s*|\s+)(.+)$/u', $text, $match)
+            || preg_match('/^(?:لطفا\s+)?(?:(?:یه|یک)\s+)?(?:تسک|کار|وظیفه)(?:\s+جدید)?\s+(?:اضافه کن|ثبت کن|بساز)\s*[:：]\s*(.+)$/u', $text, $match)
             || preg_match('/^(.+?)\s+(?:رو|را)\s+(?:به\s+(?:تسک[‌\s]*ها|کارها|وظایف)\s+)?(?:اضافه کن|ثبت کن)$/u', $text, $match)) {
             $title = api_text($match[1], 'title', 200, true);
             return $this->propose($request, $store, self::TODOS, 'add_task', ['title' => $title], $fa,
@@ -88,6 +91,9 @@ final class AssistantChatController extends BrowserEndpoint
             if (goals_progress_source($goal) !== 'measure' || count($measures) !== 1 || ($measures[0]['target'] ?? 0) <= 0) {
                 return ['reply' => $fa ? 'درصد مستقیم فقط برای هدفی با یک معیار عددی قابل تنظیمه.'
                     : 'You can set a percentage directly only for a goal with one numeric measure.'];
+            }
+            if (($measures[0]['current'] ?? 0) == $measures[0]['target'] * ($percent / 100)) {
+                return ['reply' => $fa ? 'پیشرفت از قبل روی همین مقدار بود.' : 'The goal was already at that progress.'];
             }
             $title = $goal['title'];
             return $this->propose($request, $store, GOALS_KEY, 'set_goal_percent',
@@ -152,7 +158,10 @@ final class AssistantChatController extends BrowserEndpoint
                 $measure = goals_measures($goal)[0];
                 $current = $measure['target'] * ($input['percent'] / 100);
                 if (($measure['current'] ?? 0) == $current) {
-                    return ['reply' => $fa ? 'پیشرفت از قبل روی همین مقدار بود.' : 'The goal was already at that progress.'];
+                    return [
+                        'reply' => $fa ? 'پیشرفت از قبل روی همین مقدار بود.' : 'The goal was already at that progress.',
+                        'changed' => ['key' => $key, 'value' => $raw, 'revision' => $previous],
+                    ];
                 }
                 // Validate canonical numeric data without dropping opaque measure metadata.
                 $fields = array_intersect_key($measure, array_flip(['id', 'metric', 'target', 'unit', 'current']));
