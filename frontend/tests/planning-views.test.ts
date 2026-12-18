@@ -3,11 +3,11 @@ import { Fragment, h, render } from 'vue'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 
-const readPublic = (path: string) => readFileSync(resolve('../public_html', path), 'utf8')
+const readPublic = (path: string) => readFileSync(resolve('tests/fixtures/standalone/public_html', path), 'utf8')
 const calendar = readPublic('calendar/index.html')
 const growth = readPublic('growth/index.html')
 const habittify = readPublic('habittify/index.html')
-const datesCode = readPublic('assets/dates.js')
+const datesCode = readPublic('../../../../../public_html/assets/dates.js')
 
 const appData = (data: unknown) => ({ ok: true, json: async () => data })
 const listeners: [EventTarget, string, EventListenerOrEventListenerObject | null, AddEventListenerOptions | boolean | undefined][] = []
@@ -54,7 +54,7 @@ test('calendar grids and task list render as Vue nodes and filters retain focus'
     const data = JSON.stringify({ boards: [{ id:'board-a',name:'Board A',columns:[{name:'Todo',cards:[{id:'one',title,dueDate:day}]}] }] })
     setup(calendar, { kanban_boards_v1: data })
     vi.stubGlobal('fetch', vi.fn(async (url: string) => appData(url.startsWith('/finance') ? { data:{ plans:[], occurrences:[] } } : {data:{kanban_boards_v1:data}})))
-    await import('../../public_html/calendar/app.js')
+    await import('./fixtures/standalone/public_html/calendar/app.js')
     expect(document.querySelectorAll('#monthGrid .month-cell')).toHaveLength(42)
     expect(document.querySelectorAll('#miniDays button')).toHaveLength(42)
     expect(query('.calendar-event').textContent).toBe(title)
@@ -87,7 +87,7 @@ test.each([true,false])('Growth keeps review drafts and links, Vue bundle availa
     dialog.showModal = () => { dialog.open = true }
     dialog.close = () => { dialog.open = false; dialog.dispatchEvent(new Event('close')) }
   }
-  await import('../../public_html/growth/app.js')
+  await import('./fixtures/standalone/public_html/growth/app.js')
   expect(query('.plan h3').textContent).toBe(title)
   expect(query('.plan h3').querySelector('em')).toBeNull()
   expect(document.querySelectorAll('#dimensions .dimension')).toHaveLength(6)
@@ -118,7 +118,7 @@ test.each([true,false])('Habittify keeps repeated CSRF-protected Today toggles, 
   if (!useVue) {
     vi.stubGlobal('lifeOsVue', undefined)
     vi.stubGlobal('lifeOsPlanningDom', undefined)
-    Function(readPublic('assets/vue-dom-fallback.js'))()
+    Function(readPublic('../../../../../public_html/assets/vue-dom-fallback.js'))()
   }
   const sent: {url:string, headers: Record<string,string>, body:string}[] = []
   vi.stubGlobal('fetch', vi.fn(async (url: string, options: RequestInit) => {
@@ -127,7 +127,7 @@ test.each([true,false])('Habittify keeps repeated CSRF-protected Today toggles, 
     if (url.includes('route=categories')) return appData({categories:[{id:2,name:'Health'}]})
     return appData({logs:{}})
   }))
-  const { mountHabittify } = await import('../../public_html/habittify/static/habittify-controller.mjs')
+  const { mountHabittify } = await import('./fixtures/standalone/public_html/habittify/static/habittify-controller.mjs')
   const controller = await mountHabittify(useVue ? document.body : document, {native:useVue})
   await vi.waitFor(() => expect(query('.today-name').textContent).toBe(habit.name))
   expect(query('.today-name').querySelector('em')).toBeNull()
@@ -155,7 +155,7 @@ test('Calendar still renders and filters when the Vue bundle is missing', async 
   vi.stubGlobal('lifeOsVue', undefined)
   vi.stubGlobal('lifeOsPlanningDom', undefined)
   vi.stubGlobal('fetch', vi.fn(async (url: string) => appData(url.startsWith('/finance') ? {data:{plans:[],occurrences:[]}} : {data:{kanban_boards_v1:data}})))
-  await import('../../public_html/calendar/app.js')
+  await import('./fixtures/standalone/public_html/calendar/app.js')
   const board = query<HTMLInputElement>('[data-board-id="fallback"]')
   expect(board.checked).toBe(true)
   expect(document.querySelectorAll('#monthGrid .month-cell')).toHaveLength(42)

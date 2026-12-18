@@ -3,7 +3,7 @@ import { Fragment, h, render } from 'vue'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 
-const files = file => readFileSync(resolve(process.cwd(),'../public_html',file),'utf8')
+const files = file => readFileSync(resolve(process.cwd(),'tests/fixtures/standalone/public_html',file),'utf8')
 const identity = (text, args = {}) => text.replace(/\{([^}]+)\}/g, (_, key) => args[key] ?? '')
 const vue = { Fragment, h, render }
 const id = value => document.getElementById(value)

@@ -60,6 +60,14 @@ assert.equal(first.user_id, 1);
 assert.equal(first.default_timezone, 'America/New_York');
 const auth = { session: 'owner', csrf:first.csrf };
 await request('/', { ...auth, json:false });
+for (const module of 'calendar finance goals growth habittify kanban notepad notes settings todo'.split(' ')) {
+    for (const suffix of ['', '/', '/index.html']) {
+        const {response} = await request('/' + module + suffix, {...auth, json:false, want:302});
+        assert.equal(new URL(response.headers.get('location'), base).hash, '#/' + module);
+    }
+}
+const bookmark = await request('/kanban/index.html?boardId=12&cardId=34', {...auth, json:false, want:302});
+assert.equal(new URL(bookmark.response.headers.get('location'), base).hash, '#/kanban?boardId=12&cardId=34');
 for (const removed of ['config.php', 'server.php', 'auth.php', 'api_auth.php', 'api.php']) {
     await request('/' + removed, { ...auth, want:404 });
 }
@@ -78,7 +86,7 @@ if (process.env.LIFEOS_TEST_VUE_ASSETS === '1') {
         .filter(name => /\.(?:js|css)$/.test(name))
         .map(name => 'assets/vue-spa/chunks/' + name);
     assert.ok(chunks.length >= 2, 'missing split SPA assets');
-    for (const asset of ['assets/vue/workspace-views.js', 'assets/vue/assistant-chat-pilot.mjs',
+    for (const asset of ['assets/vue/assistant-chat-pilot.mjs',
         'assets/workspace-boot.mjs', 'assets/vue-spa/entry.js', ...chunks]) {
         const bundle = await request('/' + asset + '?v=1', {...auth, json:false});
         assert.match(bundle.response.headers.get('content-type'), asset.endsWith('.css') ? /^text\/css(?:;|$)/i : /^(?:application|text)\/javascript(?:;|$)/i);

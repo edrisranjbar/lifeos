@@ -3,7 +3,7 @@ import { resolve } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Fragment, h, render } from 'vue'
 
-const root = resolve(process.cwd(), '../public_html')
+const root = resolve(process.cwd(), 'tests/fixtures/standalone/public_html')
 const source = (path: string) => readFileSync(resolve(root, path), 'utf8')
 const esc = (x: string) => String(x).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;')
 const t = (message: string, values: Record<string, unknown> = {}) => message.replace(/\{([^}]+)\}/g, (original, key) => String(values[key] ?? original))

@@ -1,5 +1,5 @@
-import '../assets/vue-dom-fallback.js?v=1';
-import { dimensionIcon } from '../assets/growth-model.js?v=workspace-dates-1';
+import '../../../../../../public_html/assets/vue-dom-fallback.js?v=1';
+import { dimensionIcon } from '../../../../../../public_html/assets/growth-model.js?v=workspace-dates-1';
 
 export const { h, render: patch, Fragment } = globalThis.lifeOsVue || globalThis.lifeOsPlanningDom || {};
 const rendered = new WeakSet();

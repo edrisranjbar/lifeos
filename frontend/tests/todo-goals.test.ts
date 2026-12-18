@@ -3,7 +3,7 @@ import { resolve } from 'node:path'
 import { Fragment, h, render } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-const files = resolve(process.cwd(), '../public_html')
+const files = resolve(process.cwd(), 'tests/fixtures/standalone/public_html')
 const read = (file: string) => readFileSync(resolve(files, file), 'utf8')
 const element = <T extends HTMLElement = HTMLElement>(query: string) => {
   const match = document.querySelector<T>(query)
@@ -59,20 +59,20 @@ async function installView(route: 'todo' | 'goals') {
   const markup = body.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, '')
   document.body.innerHTML = markup
   if (route === 'todo') {
-    const { mountTodo } = await import('../../public_html/todo/static/todo-controller.mjs')
+    const { mountTodo } = await import('./fixtures/standalone/public_html/todo/static/todo-controller.mjs')
     const controller = await mountTodo(document)
     if (controller) listeners.push(controller.dispose)
     return
   }
   if (route === 'goals') {
-    new Function(read('assets/goal-progress.js'))()
+    new Function(read('../../../../../public_html/assets/goal-progress.js'))()
     vi.stubGlobal('LifeGoalProgress', (window as unknown as {LifeGoalProgress: unknown}).LifeGoalProgress)
     for (const dialog of document.querySelectorAll('dialog')) {
       dialog.showModal = () => { dialog.open = true }
       dialog.close = () => { dialog.open = false }
     }
   }
-  const { mountGoals } = await import('../../public_html/goals/assets/scripts/goals-controller.mjs')
+  const { mountGoals } = await import('./fixtures/standalone/public_html/goals/assets/scripts/goals-controller.mjs')
   const controller = await mountGoals(document)
   if (controller) listeners.push(controller.dispose)
 }
@@ -90,7 +90,7 @@ describe('Vue-owned LifeOS Todo view', () => {
     let active = true
     const writeChecked = vi.fn(async () => { throw Object.assign(new Error('conflict'), {stateConflict:true}) })
     vi.stubGlobal('appStorage', { getItem: (key:string) => saved.get(key), getRevision: () => revision, writeChecked })
-    const { mountTodo } = await import('../../public_html/todo/static/todo-controller.mjs')
+    const { mountTodo } = await import('./fixtures/standalone/public_html/todo/static/todo-controller.mjs')
     const mounted = await mountTodo(root, { native: true, active: () => active, taskId: 'one' })
     listeners.push(mounted!.dispose)
     const notes = element<HTMLTextAreaElement>('#detailNotes')
@@ -145,12 +145,12 @@ describe('Vue-owned LifeOS Goals view', () => {
     let active = true
     const writeChecked = vi.fn(async () => { throw Object.assign(new Error('stale'), {stateConflict:true}) })
     vi.stubGlobal('appStorage', { getItem:(id:string) => saved.get(id), getRevision:() => revision, writeChecked, sync:async () => {} })
-    const { mountGoals } = await import('../../public_html/goals/assets/scripts/goals-controller.mjs')
+    const { mountGoals } = await import('./fixtures/standalone/public_html/goals/assets/scripts/goals-controller.mjs')
     const source = read('goals/index.html')
     const root = document.createElement('div')
     root.innerHTML = source.match(/<body[^>]*>([\s\S]*)<\/body>/i)?.[1]?.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, '') || ''
     document.body.append(root)
-    new Function(read('assets/goal-progress.js'))()
+    new Function(read('../../../../../public_html/assets/goal-progress.js'))()
     vi.stubGlobal('LifeGoalProgress', (window as unknown as {LifeGoalProgress: unknown}).LifeGoalProgress)
     for (const dialog of root.querySelectorAll('dialog')) {
       dialog.showModal = () => { dialog.open = true }

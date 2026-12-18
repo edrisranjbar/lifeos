@@ -5,7 +5,7 @@ The signed-in workspace uses Vue 3 by default. The shell (Overview and Focus), c
 ## Boundaries
 
 - The existing Laravel session, CSRF, routes, MySQL data, MCP API, translations, and storage/revision protocol stay in place.
-- Workspace navigation uses Vue Router. Direct module URLs are separate from workspace navigation.
+- Workspace navigation uses Vue Router. Former module URLs redirect to Vue routes. Standalone fixtures live only under frontend/tests and are excluded from production builds.
 - Login is still a native Laravel form. Focus audio and third-party widgets, Markdown/isolated HTML previews, freehand canvas drawing, charting, spreadsheet import/export, attachment transfers, and some rich dialogs continue using their existing dedicated controllers.
 - Adding a task in Todo and then applying a chat mutation now syncs canonical revisions before enqueueing the confirmed operation. The server still rejects a proposal if the underlying data changed after it was prepared. There is no automatic replay.
 
@@ -25,8 +25,6 @@ php -S localhost:8000 -t laravel/public laravel/public/index.php
 To edit module structure, update the matching file under `frontend/src/views/`, then run:
 
 ```sh
-node frontend/scripts/sync-workspace-fallback.mjs
-node frontend/scripts/sync-workspace-fallback.mjs --check
 ```
 
 The generated fallback is checked in so rollback does not require the Vue bundle. Do not edit the duplicated body markup by hand. Page head scripts, stylesheets and post-view controller bootstraps remain in their corresponding HTML files. Node is build-only: container and release workflows package the generated assets for PHP.
@@ -55,7 +53,6 @@ Older hashes such as `#todo` remain valid. Failed imports display an error and n
 npm ci --prefix frontend --no-audit --no-fund
 npm run build --prefix frontend
 npm test --prefix frontend
-node frontend/scripts/sync-workspace-fallback.mjs --check
 node --test tests/*.test.mjs
 ```
 

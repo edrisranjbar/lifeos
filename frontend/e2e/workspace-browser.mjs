@@ -203,24 +203,8 @@ async function fixturePage(opts = {}) {
   return {context,page,errors}
 }
 const assertNoErrors = (list, label) => assert.deepEqual(list,[],label)
-const appReady = async frame => frame.evaluate(async () => { await window.appStorageReady })
 
 try {
-  const {context} = await fixturePage({viewport:{width:1366,height:900}})
-  const direct = await context.newPage()
-  const directErrors = []
-  direct.on('pageerror',error => directErrors.push(error.message))
-  for (const [id, selector] of Object.entries(routes)) {
-    await direct.goto(`${base}/${id}/index.html`)
-    await direct.locator(selector).waitFor({timeout:10000})
-    await appReady(direct)
-    await direct.locator('html[data-lifeos-renderer="vue"] [data-lifeos-vue-view]').waitFor({state:'attached'})
-  }
-  assertNoErrors(directErrors,'direct routes')
-  await direct.close()
-  report('All ten direct documents initialize without uncaught errors')
-
-  await context.close()
   {
     const periods = JSON.parse(state.get('daramd_periods_v1'))
     periods[historicalPeriod] = {
@@ -298,11 +282,21 @@ try {
     await p.reload()
     await p.locator('html[data-lifeos-shell="spa"]').waitFor({state:'attached'})
 
+    const sidebar = () => p.locator('.os-nav').evaluate(el => {
+      const rail = getComputedStyle(el)
+      const active = getComputedStyle(el.querySelector('a[aria-current="page"]'))
+      return [rail.width, rail.backgroundColor, active.fontSize, active.backgroundColor, active.color]
+    })
+    await nav('dashboard').click()
+    await selected('dashboard').waitFor({state:'attached'})
+    const overviewSidebar = await sidebar()
+    assert.equal(overviewSidebar[0], '218px')
     const frames = Object.keys(routes).map(id => 'iframe#' + id).join(',')
     const documentIdentity = await p.evaluate(() => performance.timeOrigin)
     for (const [id, selector] of Object.entries(routes)) {
       await nav(id).click()
       await native(id).locator(selector).waitFor()
+      assert.deepEqual(await sidebar(), overviewSidebar, id + ' sidebar differs from Overview')
       assert.equal(await p.locator(frames).count(),0, `workspace navigation frame on ${id}`)
     }
     assert.equal(await p.evaluate(() => performance.timeOrigin),documentIdentity)

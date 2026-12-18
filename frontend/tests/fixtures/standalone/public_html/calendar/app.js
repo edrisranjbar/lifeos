@@ -1,4 +1,4 @@
-import '../assets/vue-dom-fallback.js?v=1';
+import '../../../../../../public_html/assets/vue-dom-fallback.js?v=1';
 export function mountCalendar(root, { native = false, active = () => true, signal } = {}) {
 const $ = id => root.querySelector('#' + id);
 const runtime = globalThis.lifeOsVue || globalThis.lifeOsPlanningDom;

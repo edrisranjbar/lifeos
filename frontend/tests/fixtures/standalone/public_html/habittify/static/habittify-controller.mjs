@@ -1,4 +1,4 @@
-import { toISODate, jalaliFromDate, normalizeMonth, getMonthDays } from "./calendar-math.mjs";
+import { toISODate, jalaliFromDate, normalizeMonth, getMonthDays } from "../../../../../../../public_html/habittify/static/calendar-math.mjs";
 
 export async function mountHabittify(root, { active = () => true, signal, native = false, goalId } = {}) {
 const doc = root.ownerDocument ?? root;

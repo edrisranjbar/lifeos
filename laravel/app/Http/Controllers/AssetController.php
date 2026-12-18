@@ -9,6 +9,11 @@ use Symfony\Component\HttpFoundation\Response;
 
 final class AssetController
 {
+    private const MODULES = [
+        'calendar', 'finance', 'goals', 'growth', 'habittify',
+        'kanban', 'notepad', 'notes', 'settings', 'todo',
+    ];
+
     private const MIME = [
         'html' => 'text/html; charset=utf-8', 'css' => 'text/css; charset=utf-8',
         'js' => 'application/javascript; charset=utf-8', 'mjs' => 'application/javascript; charset=utf-8',
@@ -32,6 +37,15 @@ final class AssetController
         $relative = trim($path, '/');
         if (! $root || preg_match('~(?:^|/)(?:\.|storage(?:/|$))~i', $relative)) {
             abort(404);
+        }
+
+        // Resolve old bookmarks before checking for physical directories.
+        $module = preg_replace('~/index\.html$~D', '', $relative);
+        if (in_array($module, self::MODULES, true)) {
+            $query = $request->getQueryString();
+            $target = '/#/'.$module.($query === null ? '' : '?'.$query);
+
+            return redirect($target)->header('Cache-Control', 'private, no-store');
         }
 
         $file = $root.'/'.($relative ?: 'index.html');

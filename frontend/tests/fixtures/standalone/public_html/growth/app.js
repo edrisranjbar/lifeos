@@ -1,7 +1,7 @@
-import '../assets/record-uuid.js?v=goal-uuid-1';
-import {KEY, dimensions, array, documentState, sources, habitData, summary, goalProgress, today, nextReview} from '../assets/growth-model.js?v=workspace-dates-1';
+import '../../../../../../public_html/assets/record-uuid.js?v=goal-uuid-1';
+import {KEY, dimensions, array, documentState, sources, habitData, summary, goalProgress, today, nextReview} from '../../../../../../public_html/assets/growth-model.js?v=workspace-dates-1';
 import {createReviewStepper} from './review-stepper.js?v=vue-1';
-import {shareReviewImage} from './share-image.js?v=issue19-1';
+import {shareReviewImage} from '../../../../../../public_html/growth/share-image.js?v=issue19-1';
 import {h, patch, children, icon} from './view.js?v=vue-1';
 export function mountGrowth(root, { native = false, active = () => true, signal, dimension } = {}) {
 const $=id=>root.querySelector('#' + id);

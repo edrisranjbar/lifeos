@@ -5,7 +5,7 @@ import { Fragment, h, render } from 'vue'
 import { retainRouteDialogs } from '../src/spa/retained-dialogs'
 import { scopeRouteCss } from '../kanban-controller-plugin.mjs'
 
-const read = (file: string) => readFileSync(resolve('../public_html', file), 'utf8')
+const read = (file: string) => readFileSync(resolve('tests/fixtures/standalone/public_html', file), 'utf8')
 const date = new Intl.DateTimeFormat('sv-SE', { timeZone:'Asia/Tehran', year:'numeric', month:'2-digit', day:'2-digit' }).format(new Date())
 const replies = (body: unknown) => ({ ok:true, json:async () => body })
 
@@ -28,7 +28,7 @@ function setup(page: string, values: Record<string,string> = {}) {
     dir: () => 'ltr', apply: () => {},
   })
   vi.stubGlobal('matchMedia', () => ({ matches: false }))
-  Function(read('assets/dates.js'))()
+  Function(read('../../../../../public_html/assets/dates.js'))()
   for (const dialog of root.querySelectorAll('dialog')) {
     dialog.showModal = () => { dialog.open = true }
     dialog.close = () => { if (dialog.open) { dialog.open = false;dialog.dispatchEvent(new Event('close')) } }
@@ -50,7 +50,7 @@ test('native Calendar scopes duplicate IDs and opens cards through the shell, wi
   const finance = {plans:[{id:'p'}],occurrences:[{id:'finance-a',title:'Fixture obligation',direction:'debit',amount:1250,date,status:'scheduled',count:1,index:0}]}
   const request = vi.fn(async (url: string) => replies(url.startsWith('/finance') ? {data:finance} : {data:{kanban_boards_v1:data}}))
   vi.stubGlobal('fetch', request)
-  const {mountCalendar} = await import('../../public_html/calendar/app.js')
+  const {mountCalendar} = await import('./fixtures/standalone/public_html/calendar/app.js')
   let active = true
   const mounted = mountCalendar(root, { native:true, signal:life.signal, active:() => active })
   await mounted.ready
@@ -70,7 +70,7 @@ test('native Calendar scopes duplicate IDs and opens cards through the shell, wi
 test('native Growth changes only its router params and keeps a review draft when the route is hidden', async () => {
   const {root, life, navigate} = setup('growth')
   vi.stubGlobal('fetch', vi.fn(async () => replies({logs:{},habits:[]})))
-  const {mountGrowth} = await import('../../public_html/growth/app.js')
+  const {mountGrowth} = await import('./fixtures/standalone/public_html/growth/app.js')
   const dialogs = retainRouteDialogs(root)
   const rendered = mountGrowth(root, {native:true, dimension:'health', signal:life.signal})
   await rendered.ready

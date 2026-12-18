@@ -120,6 +120,7 @@ export async function mountSpa(): Promise<void> {
 
 declare global {
   interface Window {
+    lifeOsVue?: typeof runtime
     appStorageReady: Promise<unknown>
     lifeOsSpa?: {
       canReloadForLanguage(): Promise<boolean>

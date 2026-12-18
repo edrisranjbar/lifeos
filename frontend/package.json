@@ -6,7 +6,7 @@
     "node": "^22.12.0 || ^24.0.0"
   },
   "scripts": {
-    "build": "vue-tsc --noEmit && vite build && vite build --mode login && vite build --config workspace.vite.config.ts && vite build --config spa.vite.config.ts",
+    "build": "vue-tsc --noEmit && vite build && vite build --mode login && vite build --config spa.vite.config.ts",
     "typecheck": "vue-tsc --noEmit",
     "test": "vitest run"
   },

@@ -15,7 +15,7 @@ function calendar(saved) {
     appStorage: {getItem: key => values.get(key) ?? null},
   });
   vm.runInContext(fs.readFileSync(new URL('../public_html/assets/html-escape.js', import.meta.url), 'utf8'), ctx);
-  const source = fs.readFileSync(new URL('../public_html/habittify/static/habittify-controller.mjs', import.meta.url), 'utf8');
+  const source = fs.readFileSync(new URL('../frontend/tests/fixtures/standalone/public_html/habittify/static/habittify-controller.mjs', import.meta.url), 'utf8');
   vm.runInContext(source.slice(source.indexOf('const { h: habitEl'), source.indexOf('await window.appStorageReady;')), ctx);
   vm.runInContext('state.calendar = readCalendar()', ctx);
   return expression => JSON.parse(JSON.stringify(vm.runInContext(expression, ctx)));

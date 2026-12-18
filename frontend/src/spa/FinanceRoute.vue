@@ -311,6 +311,6 @@ onBeforeUnmount(()=>{monitor.disconnect();style?.remove();clearTimeout(timer)})
 <style>
 .lifeos-spa-finance .modal-overlay { inset-block-start:64px; }
 .lifeos-spa-finance[hidden]{display:none!important}
-@media (min-width:901px) { .lifeos-spa-finance .modal-overlay { inset-block-start:0; inset-inline-start:248px; } }
+@media (min-width:901px) { .lifeos-spa-finance .modal-overlay { inset-block-start:0; inset-inline-start:var(--overview-rail); } }
 @media print { html[data-workspace-page="finance"] .os-nav, html[data-workspace-page="finance"] .ac-launch { display:none!important } }
 </style>

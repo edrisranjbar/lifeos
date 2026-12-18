@@ -5,7 +5,7 @@ import vm from 'node:vm';
 const context = vm.createContext({ document: { addEventListener() {}, querySelector() { return null; } } });
 context.window = {lifeOsI18n: {t: text => text, number: value => String(value)}};
 vm.runInContext(readFileSync(new URL('../public_html/assets/html-escape.js', import.meta.url), 'utf8'), context);
-vm.runInContext(readFileSync(new URL('../public_html/notepad/static/app.js', import.meta.url), 'utf8'), context);
+vm.runInContext(readFileSync(new URL('../frontend/tests/fixtures/standalone/public_html/notepad/static/app.js', import.meta.url), 'utf8'), context);
 const direction = source => context.window.lifeOsNotepadText.noteDirection(source);
 assert.equal(direction('# TechUp\nسلام، مهم‌ترین خبرهای هوش مصنوعی را مرور می‌کنیم.'), 'rtl');
 assert.equal(direction('سلام\n[منبع](https://example.com/a-very-long-english-url)\n```js\nconst englishCode = true;\n```'), 'rtl');
