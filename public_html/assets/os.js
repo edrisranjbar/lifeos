@@ -4,7 +4,7 @@ import { mountDashboard, refreshDashboard } from './dashboard.js?v=workspace-dat
 import { mountMobileNavigation } from './mobile-nav.js?v=sidebar-1';
 import { mountDueAlerts } from './due-alerts.js?v=workspace-dates-1';
 import { mountTimeLog } from './time-log.mjs?v=4';
-import { mountAssistantChat } from './assistant-chat.mjs?v=1';
+import { mountWorkspaceChat } from './assistant-chat-pilot.mjs?v=1';
 await window.appStorageReady;
 const {t,number,digits}=window.lifeOsI18n;
 mountDashboard();
@@ -41,7 +41,7 @@ addEventListener('message',event=>{
 {const growthLink=document.querySelector('nav a[href="#growth"]'),goalsLink=document.querySelector('nav a[href="#goals"]'),habitsLink=document.querySelector('nav a[href="#habittify"]');if(growthLink&&goalsLink&&habitsLink){growthLink.after(goalsLink);goalsLink.after(habitsLink);}}
 mountMobileNavigation();
 mountTimeLog();
-mountAssistantChat();
+void mountWorkspaceChat();
 // Open a due item in its app, reusing the deep links the Calendar and Growth send.
 function openDueItem(open){
   const frame=$(open?.page);if(!frame||!['kanban','goals','finance'].includes(open.page))return;

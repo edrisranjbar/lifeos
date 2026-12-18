@@ -8,6 +8,10 @@ stage=$(mktemp -d)
 trap 'rm -rf -- "$stage"' EXIT
 cd "$(dirname "$0")/.."
 git archive --format=tar HEAD | tar -xf - -C "$stage"
+npm ci --prefix "$stage/frontend" --no-audit --no-fund
+npm run build --prefix "$stage/frontend"
+test -s "$stage/public_html/assets/vue/assistant-chat-pilot.mjs"
+rm -rf -- "$stage/frontend"
 composer install --working-dir="$stage/laravel" --no-dev --no-interaction --prefer-dist --optimize-autoloader --no-progress
 composer check-platform-reqs --working-dir="$stage/laravel" --no-dev
 mkdir -p "$stage"/laravel/bootstrap/cache "$stage"/laravel/storage/framework/{cache,sessions,views} "$stage"/laravel/storage/logs

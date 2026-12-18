@@ -1,4 +1,12 @@
 # LifeOS on Laravel + Apache. Existing named MySQL and attachment volumes are unchanged.
+FROM node:22-bookworm-slim AS frontend-build
+WORKDIR /build/frontend
+COPY frontend/package.json frontend/package-lock.json ./
+RUN npm ci --no-audit --no-fund
+COPY frontend/tsconfig.json frontend/vite.config.ts ./
+COPY frontend/src ./src
+RUN npm run build
+
 FROM composer:2 AS composer-bin
 FROM php:8.3-apache
 
@@ -14,7 +22,12 @@ WORKDIR ${APP_DIR}
 COPY --from=composer-bin /usr/bin/composer /usr/local/bin/composer
 COPY laravel/composer.json laravel/composer.lock ./laravel/
 RUN COMPOSER_ALLOW_SUPERUSER=1 composer install --working-dir=laravel --no-dev --no-interaction --prefer-dist --no-scripts --no-autoloader --no-progress
-COPY . .
+COPY *.php ./
+COPY public_html ./public_html
+COPY lib ./lib
+COPY docker ./docker
+COPY laravel ./laravel
+COPY --from=frontend-build /build/public_html/assets/vue/ ./public_html/assets/vue/
 COPY docker/config.php ./config.php
 RUN COMPOSER_ALLOW_SUPERUSER=1 composer dump-autoload --working-dir=laravel --no-dev --optimize --no-interaction \
     && composer check-platform-reqs --working-dir=laravel --no-dev \

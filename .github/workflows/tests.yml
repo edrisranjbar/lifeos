@@ -34,7 +34,16 @@ jobs:
         with:
           node-version: '22'
           cache: npm
-          cache-dependency-path: mcp/package-lock.json
+          cache-dependency-path: |
+            mcp/package-lock.json
+            frontend/package-lock.json
+
+      - name: Test and build the opt-in Vue chat
+        run: |
+          npm ci --prefix frontend
+          npm test --prefix frontend
+          npm run build --prefix frontend
+          test -s public_html/assets/vue/assistant-chat-pilot.mjs
 
       - name: Run all Node tests
         run: node --test tests/*.test.mjs
