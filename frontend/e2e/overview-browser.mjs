@@ -174,6 +174,19 @@ try {
   assert.equal(await column(page,0).locator('.plan-current-time').getAttribute('datetime'),'09:12')
   assert.equal(await column(page,1).locator('.plan-current-time').count(),0)
   assert.ok(Number(await column(page,0).locator('.plan-day-load').innerText()) >= 2)
+  const styles = await page.evaluate(() => {
+    const css = selector => getComputedStyle(document.querySelector(selector))
+    return {
+      heading: parseFloat(css('.plan-heading h2').fontSize),
+      range: parseFloat(css('#overview-range').fontSize),
+      task: parseFloat(css('.plan-item strong').fontSize),
+      meta: parseFloat(css('.plan-item small').fontSize),
+      hourNumbers: css('.plan-hour-rail').fontVariantNumeric,
+    }
+  })
+  assert.ok(styles.heading > styles.range && styles.range > styles.task && styles.task > styles.meta)
+  assert.ok(styles.task >= 13 && styles.meta >= 11)
+  assert.equal(styles.hourNumbers,'tabular-nums')
   await screenshots(page,'overview-dark-desktop-en')
   await theme.click()
   await page.locator('html[data-theme="light"]').waitFor()
@@ -243,8 +256,23 @@ try {
   await column(rtl.page,0).getByText('Review the storefront',{exact:true}).waitFor()
   assert.ok(await widthOverflow(rtl.page)<=1,'390px Persian viewport overflow')
   await inbox(rtl.page).getByText('Reply to Mina',{exact:true}).waitFor()
+  const persianType = await rtl.page.evaluate(async () => {
+    const title = document.querySelector('.plan-heading h2')
+    const css = getComputedStyle(title)
+    const faces = await document.fonts.load('650 16px "Overview Vazirmatn"', 'برنامه')
+    return {
+      font:css.fontFamily, spacing:css.letterSpacing, loaded:faces.some(face=>face.status==='loaded'),
+      sidebarFont:getComputedStyle(document.querySelector('.os-nav')).fontFamily,
+    }
+  })
+  assert.match(persianType.font,/^"Overview Vazirmatn"/)
+  assert.ok(persianType.loaded,'Bundled Vazirmatn must load even with external resources blocked')
+  assert.equal(persianType.spacing,'normal')
+  assert.doesNotMatch(persianType.sidebarFont,/Overview Vazirmatn/)
   await screenshots(rtl.page,'overview-mobile-fa')
   assert.deepEqual(rtl.errors,[],'Persian mobile uncaught browser errors')
+  await rtl.page.setViewportSize({width:320,height:740})
+  assert.ok(await widthOverflow(rtl.page)<=1,'320px Persian viewport overflow')
   await rtl.page.close()
   report('English and Persian RTL Overview stay within a 390px mobile viewport with real records')
 

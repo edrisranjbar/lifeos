@@ -126,9 +126,11 @@ export function mountOverviewPlanner({ openItem }) {
     const hours = [];
     for (let hour = Math.min(8, ...maxForHour.keys()); hour <= Math.max(17, ...maxForHour.keys()); hour++) hours.push(hour);
     const maxAllDay = Math.max(1, ...Array.from(groups.values(), group => group.allDay.length));
-    const allDaySize = Math.min(3, maxAllDay) * 47 + 13;
+    // Keep the sizing in step with the 44px card and 5px card gap.
+    const cardPitch = 50;
+    const allDaySize = Math.min(3, maxAllDay) * cardPitch + 13;
     daysOutlet.style.setProperty('--plan-allday-size', allDaySize + 'px');
-    const heightFor = hour => Math.max(35, (maxForHour.get(hour) || 0) * 47 + 8) + 'px';
+    const heightFor = hour => Math.max(35, (maxForHour.get(hour) || 0) * cardPitch + 8) + 'px';
     const hourText = hour => digits(String(hour).padStart(2, '0') + ':00');
     const rail = h('div', { key: 'rail', class: 'plan-time-rail', 'aria-hidden': 'true' }, [
       h('span', { class: 'plan-day-heading plan-rail-heading' }, t('Time')),

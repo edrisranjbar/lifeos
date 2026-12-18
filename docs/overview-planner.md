@@ -13,7 +13,9 @@ keeps the existing module navigation and does not change the database.
 - Press `/` or click the search field to filter the visible planner and Inbox.
   Open a row to inspect the existing record in Todo, Kanban, Goals, or Finance.
 - Try both English and Persian in Settings. On narrow screens the planner can
-  scroll horizontally inside its card without moving the whole page.
+  scroll horizontally inside its card without moving the whole page. Overview
+  uses a consistent title and detail scale, aligned numerals for times and
+  counts, and the bundled Vazirmatn for Persian without a font CDN.
 - Existing Overview metrics and time tracking are below the planner.
 
 Build and start the app as described in the [Vue workspace guide](vue-workspace.md).
