@@ -29,4 +29,5 @@ frontend/*
 !frontend/package-lock.json
 !frontend/tsconfig.json
 !frontend/vite.config.ts
+!frontend/workspace.vite.config.ts
 !frontend/src/
