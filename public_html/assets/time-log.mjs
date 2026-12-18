@@ -8,10 +8,21 @@ export function dailyTime(entries, days, now) {
       if (!(duration > 0) && !(first === last && first >= start && first < end)) continue;
       const category = entry.category || '';
       categories.set(category, (categories.get(category) || 0) + duration);
-      rows.push({...entry, duration});
+      rows.push({...entry, duration, sessionDuration: last - first});
     }
     return {key, categories, rows};
   });
+}
+
+// The dashboard includes full sessions touching today, even across midnight.
+// Historical day totals still count only the portion inside each day.
+export function dashboardTime(rows) {
+  const totals = new Map();
+  for (const {category, sessionDuration} of rows) {
+    const key = category || '';
+    totals.set(key, (totals.get(key) || 0) + sessionDuration);
+  }
+  return totals;
 }
 
 export function mountTimeLog() {
@@ -150,7 +161,8 @@ export function mountTimeLog() {
     if (!state) return;
     const day = report(Date.now())[0];
     dayStamp = day.key;
-    today.replaceChildren(day.categories.size ? categoryRows(day.categories) : node('p',t('No time logged today.')));
+    const totals = dashboardTime(day.rows);
+    today.replaceChildren(totals.size ? categoryRows(totals) : node('p',t('No time logged today.')));
   }
   function tick() {
     const entry = state?.active;
@@ -319,7 +331,7 @@ export function mountTimeLog() {
           const start = date(new Date(item.started_at),{timeZone:zone(),hour:'2-digit',minute:'2-digit'});
           const end = item.ended_at ? date(new Date(item.ended_at),{timeZone:zone(),hour:'2-digit',minute:'2-digit'}) : t('Running');
           const info = node('div');
-          info.append(node('strong',label(item)),node('small',`${categoryName(item.category)} · ${start} → ${end} · ${human(item.duration)}`));
+          info.append(node('strong',label(item)),node('small',`${categoryName(item.category)} · ${start} → ${end} · ${human(item.sessionDuration)}`));
           li.append(info,button('Edit',() => editForm(item)));
           list.append(li);
         }
