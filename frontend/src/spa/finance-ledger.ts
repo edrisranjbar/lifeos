@@ -39,23 +39,46 @@ const FINANCE_MONTHS = ['فروردین', 'اردیبهشت', 'خرداد', 'ت�
 export const financeKeys = {periods:'daramd_periods_v1', selected:'daramd_active_period_v1', legacy:'daramd_v1', obligations:'edi_obligations_v1'} as const
 export const isoLedgerDate = /^\d{4}-\d{2}-\d{2}$/
 export const freshLedger = (): FinanceState => ({ incomes:[], expenses:[], categories: DEFAULT_CATEGORIES.map(category => ({...category})) })
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === 'object' && !Array.isArray(value)
+}
+
+// A save rewrites every period. Never silently discard malformed rows, even
+// when the user is editing a different month.
+function ledgerRows<T>(rows: T[] | undefined): T[] {
+  if (rows === undefined) return []
+  if (!Array.isArray(rows) || !rows.every(isRecord)) throw new Error('Invalid finance records')
+  return rows
+}
+
 export function normalizeLedger(value: unknown): FinanceState {
-  const entry = value as Partial<FinanceState> | null
-  const validRecords = <T>(records: T[] | undefined) => Array.isArray(records) ? records.filter(record => record && typeof record === 'object') : []
-  const txn = <T extends Income | Expense>(records: T[] | undefined) => validRecords(records).map(record => {
-    const result = {...record}
+  if (!isRecord(value)) throw new Error('Invalid finance ledger')
+  const entry = value as Partial<FinanceState>
+  const transactions = <T extends Income | Expense>(rows: T[] | undefined) => ledgerRows(rows).map(row => {
+    const result = {...row}
     if (result.dateISO != null && !isoLedgerDate.test(result.dateISO)) delete result.dateISO
     return result
   })
-  const categories = validRecords(entry?.categories)
-  return {...entry, incomes:txn(entry?.incomes), expenses:txn(entry?.expenses), categories:categories.length ? categories : freshLedger().categories}
-}
-export function parseFinancePeriods(periods: string | null, legacy: string | null): FinancePeriods {
-  const decoded = JSON.parse(periods || 'null') as FinancePeriods | null
-  if (decoded && typeof decoded === 'object' && !Array.isArray(decoded) && Object.keys(decoded).length) {
-    return Object.fromEntries(Object.entries(decoded).map(([name, ledger]) => [name,normalizeLedger(ledger)]))
+  const categories = ledgerRows(entry.categories)
+  return {
+    ...entry,
+    incomes: transactions(entry.incomes),
+    expenses: transactions(entry.expenses),
+    categories: categories.length ? categories : freshLedger().categories,
   }
-  return {Current:normalizeLedger(JSON.parse(legacy || 'null'))}
+}
+
+export function readCanonicalPeriods(raw: string | null): FinancePeriods | null {
+  const decoded: unknown = JSON.parse(raw ?? 'null')
+  if (decoded === null || (Array.isArray(decoded) && !decoded.length)) return null
+  if (!isRecord(decoded)) throw new Error('Invalid finance periods')
+  const entries = Object.entries(decoded)
+  if (!entries.length) return null
+  return Object.fromEntries(entries.map(([name, ledger]) => [name, normalizeLedger(ledger)]))
+}
+
+export function parseFinancePeriods(periods: string | null, legacy: string | null): FinancePeriods {
+  return readCanonicalPeriods(periods) ?? {Current: normalizeLedger(JSON.parse(legacy ?? 'null') ?? {})}
 }
 export function persianMonth(zone: string, date = new Date()): PersianMonth {
   const values = new Intl.DateTimeFormat('en-US-u-ca-persian',{timeZone:zone,year:'numeric',month:'numeric'}).formatToParts(date)

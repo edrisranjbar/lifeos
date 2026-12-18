@@ -70,3 +70,32 @@ it('parses imported Budget sheets as isolated ledgers and exports all four repor
   expect(exportResult.Summary.find(row=>row.Metric==='Balance')).toMatchObject({'Amount (Toman)':800})
   expect(Object.keys(exportResult)).toEqual(['Summary','Budgets','Expenses','Income'])
 })
+
+it.each(['[{"unexpected":1}]', '{"Old":null}', '{"Old":{"expenses":[null]}}', '{"Old":{"incomes":{}}}'])(
+  'blocks writes until a damaged ledger is repaired (%s)', async raw => {
+    const context = await app()
+    const original = context.read.get(K.periods)!
+    const refresh = (value: string) => {
+      context.read.set(K.periods, value)
+      window.dispatchEvent(new Event('app-storage-change'))
+    }
+    refresh(raw)
+    expect(context.finance.ready.value).toBe(false)
+    expect(await context.finance.commit(context.finance.stamp(), () => {})).toBe(false)
+    expect(context.writeChecked).not.toHaveBeenCalled()
+    refresh(original)
+    expect(context.finance.ready.value).toBe(true)
+    expect(context.snapshot.state.incomes[0].amount).toBe(100)
+  },
+)
+
+it.each(['{}', '[]', 'null'])('protects legacy edits when periods is %s', async raw => {
+  const context = await app()
+  context.read.set(K.periods, raw)
+  context.read.set(K.legacy, JSON.stringify(current()))
+  window.dispatchEvent(new Event('app-storage-change'))
+  const base = context.finance.stamp()
+  context.onSync(() => context.rev.set(K.legacy, 'remote'))
+  await expect(context.finance.commit(base, () => {})).rejects.toMatchObject({stateConflict: true})
+  expect(context.writeChecked).not.toHaveBeenCalled()
+})

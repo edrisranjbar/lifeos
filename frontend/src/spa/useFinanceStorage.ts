@@ -1,5 +1,5 @@
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { financeKeys as K, findPeriod, freshLedger, monthName, newPeriod, parseFinancePeriods, persianMonth, type FinancePeriods, type FinanceState } from './finance-ledger'
+import { financeKeys as K, findPeriod, freshLedger, monthName, newPeriod, parseFinancePeriods, readCanonicalPeriods, persianMonth, type FinancePeriods, type FinanceState } from './finance-ledger'
 
 type Revision = string | null
 type Store = { getItem(key:string):string|null; getRevision(key:string):Revision; writeChecked(key:string,value:string,revision:Revision):Promise<Revision>; sync():Promise<void> }
@@ -20,6 +20,7 @@ export function useFinanceStorage(active:() => boolean, publish:(result:{state:F
   const store = storeAPI()
   const life = new AbortController()
   const ready = ref(false), saving = ref(false)
+  const loadError = ref('')
   let periods:FinancePeriods = {}
   let selected = ''
   let localSelection = false
@@ -36,19 +37,26 @@ export function useFinanceStorage(active:() => boolean, publish:(result:{state:F
       const requested = read(K.selected).value || 'Current'
       if (!localSelection || !Object.hasOwn(periods,selected)) selected = Object.hasOwn(periods,requested) ? requested : Object.keys(periods)[0]
       publishCurrent()
-    } catch { message('Unable to refresh the ledger. Reload before editing.', 'error') }
+      loadError.value = ''
+      ready.value = true
+    } catch {
+      ready.value = false
+      loadError.value = 'Unable to refresh the ledger. Reload before editing.'
+    }
   }
-  async function mirror(name:string, state:FinanceState) {
+  async function mirror(name: string) {
+    const isCurrent = () => ready.value && !life.signal.aborted && selected === name
     // These are compatibility projections. The canonical periods document is
     // saved separately first and never retried/replaced by a mirror failure.
     const project = async () => {
-      if (life.signal.aborted || selected!==name) return
+      if (!isCurrent() || !Object.hasOwn(periods, name)) return
       const before = read(K.selected)
       if (before.value!==name) await store.writeChecked(K.selected,name,before.revision)
-      if (selected!==name || life.signal.aborted) return
+      if (!isCurrent()) return
       const legacy = read(K.legacy)
       const canonical = parseFinancePeriods(read(K.periods).value,legacy.value)
-      const value = JSON.stringify(canonical[name] ?? state)
+      if (!Object.hasOwn(canonical, name)) return
+      const value = JSON.stringify(canonical[name])
       if (legacy.value!==value) await store.writeChecked(K.legacy,value,legacy.revision)
     }
     const operation = projection.then(project)
@@ -57,14 +65,19 @@ export function useFinanceStorage(active:() => boolean, publish:(result:{state:F
     if (selected===name && read(K.selected).value===name) localSelection=false
   }
   async function commit(base:FinanceStamp, change:(draft:FinancePeriods)=>string|void, protectObligations=true) {
-    if (saving.value || life.signal.aborted) return false
+    if (!ready.value || saving.value || life.signal.aborted) return false
     saving.value = true
     try {
       await store.sync()
       if (life.signal.aborted) return false
       const current = stamp(base.period)
-      if (!same(current.canonical,base.canonical) || (!base.canonical.value && !same(current.legacy,base.legacy)) || (protectObligations && !same(current.obligations,base.obligations))) throw conflict()
-      const draft = parseFinancePeriods(current.canonical.value,current.legacy.value)
+      if (!same(current.canonical, base.canonical)) throw conflict()
+      if (protectObligations && !same(current.obligations, base.obligations)) throw conflict()
+
+      const canonical = readCanonicalPeriods(current.canonical.value)
+      // Empty maps also use the legacy ledger, so guard its revision too.
+      if (!canonical && !same(current.legacy, base.legacy)) throw conflict()
+      const draft = canonical ?? parseFinancePeriods(null, current.legacy.value)
       const next = change(draft) || base.period
       if (!Object.hasOwn(draft,next)) throw conflict()
       const value = JSON.stringify(draft)
@@ -74,17 +87,17 @@ export function useFinanceStorage(active:() => boolean, publish:(result:{state:F
       selected = next
       localSelection = true
       publishCurrent()
-      await mirror(next,draft[next])
+      await mirror(next)
       return true
     } finally { saving.value = false }
   }
   function choose(name:string) {
-    if (saving.value || !Object.hasOwn(periods,name)) return false
+    if (!ready.value || saving.value || !Object.hasOwn(periods,name)) return false
     if (name===selected) return true
     localSelection = true
     selected = name
     publishCurrent()
-    void mirror(name,periods[name])
+    void mirror(name)
     return true
   }
   function readPeriods() { return periods }
@@ -93,7 +106,6 @@ export function useFinanceStorage(active:() => boolean, publish:(result:{state:F
       await window.appStorageReady
       if (life.signal.aborted) return
       adopt()
-      ready.value = !!selected
       addEventListener('app-storage-change',adopt,{signal:life.signal})
       const month = persianMonth(workspaceFinanceTimezone())
       if (!findPeriod(periods,month) && ready.value) {
@@ -105,7 +117,14 @@ export function useFinanceStorage(active:() => boolean, publish:(result:{state:F
       }
     } catch (error) { if (!life.signal.aborted) message(error instanceof Error ? error.message : String(error),'error') }
   })
-  watch(active,value => { if (value && ready.value) void store.sync() })
+  watch(active, async visible => {
+    if (!visible || (!ready.value && !loadError.value)) return
+    try {
+      await store.sync()
+    } catch {
+      if (!life.signal.aborted) message('Unable to sync the ledger. Try again.', 'error')
+    }
+  })
   onBeforeUnmount(()=>life.abort())
-  return { ready,saving,stamp,choose,commit,readPeriods }
+  return { ready,loadError,saving,stamp,choose,commit,readPeriods }
 }

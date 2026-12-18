@@ -40,7 +40,7 @@ function notify(value:string,kind:'success'|'error'='success') {
   timer=window.setTimeout(()=>{notice.value=''},5000)
 }
 const storage=useFinanceStorage(()=>props.active,ledger.publish,notify)
-const {ready,saving}=storage
+const {ready, loadError, saving} = storage
 const errorMessage=(error:unknown)=>error instanceof Error ? error.message : String(error)
 const newId=()=>runtime.lifeOsRecordUuid()
 const recordId=(value:string)=>String(value)
@@ -301,8 +301,8 @@ onBeforeUnmount(()=>{monitor.disconnect();style?.remove();clearTimeout(timer)})
 </script>
 <template>
   <div ref="root" class="lifeos-spa-finance" :hidden="!active" :data-theme="theme" :data-lifeos-draft="draft ? 'true' : undefined">
-    <p v-if="!ready" class="finance-loading" role="status">{{ notice || t('Loading…') }}</p>
-    <FinanceView v-else :active="active" :ready="ready" :saving="saving" :message="notice" :message-kind="noticeKind" :print-meta="printMeta" :highlighted="highlighted">
+    <p v-if="!ready" class="finance-loading" role="status">{{ loadError ? t(loadError) : notice || t('Loading…') }}</p>
+    <FinanceView v-if="snapshot.period" v-show="ready" :active="active && ready" :ready="ready" :saving="saving" :message="notice" :message-kind="noticeKind" :print-meta="printMeta" :highlighted="highlighted">
       <template #obligations><FinanceObligations ref="obligations" :active="active" :params="params" @view-ledger="viewLedger" /></template>
     </FinanceView>
     <FinanceEditor v-if="draft" :key="draft.kind+'-'+draft.id" :draft="draft" :saving="saving" :state="snapshot.state" :currency="snapshot.currency" :period="snapshot.period" :today="financeToday()" :theme="theme" :t="t" @close="cancel" @save="saveEditor" @remove="removeEdited" @reset="reset" @theme="setTheme" @file="openWorkbook" @sheets="submitSheets" />
