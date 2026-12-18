@@ -1,6 +1,7 @@
 import { mountFocusAudio } from './focus-audio.js?v=issue19-1';
 import { remainingSeconds, nextMode } from './timer.mjs';
 import { mountDashboard, refreshDashboard } from './dashboard.js?v=workspace-vue-1';
+import { mountOverviewPlanner } from './overview-planner.mjs?v=1';
 import { mountMobileNavigation } from './mobile-nav.js?v=sidebar-1';
 import { mountDueAlerts } from './due-alerts.js?v=workspace-dates-1';
 import { mountTimeLog } from './time-log.mjs?v=workspace-vue-1';
@@ -48,12 +49,14 @@ mountMobileNavigation();
 mountTimeLog();
 void mountWorkspaceChat();
 // Open a due item in its app, reusing the deep links the Calendar and Growth send.
-function openDueItem(open){
-  const frame=$(open?.page);if(!frame||!['kanban','goals','finance'].includes(open.page))return;
+function openDueItem(open, source){
+  const frame=$(open?.page);if(!frame||!['kanban','goals','finance','todo'].includes(open.page))return;
   const url=new URL(frame.dataset.src,location.href);
   if(open.page==='kanban'){url.searchParams.set('board',open.boardId);url.searchParams.set('card',open.cardId);}
   if(open.page==='goals')url.searchParams.set('goal',open.goalId);
+  if(open.page==='todo')url.searchParams.set('task',open.taskId);
   if(open.page==='finance'){url.searchParams.set('payment',open.occurrenceId);url.searchParams.set('due',open.dueDate);}
+  if(source==='overview')url.searchParams.set('source','overview');
   frame.src=url.href;location.hash='#'+open.page;
 }
 mountDueAlerts({esc:globalThis.lifeOsHtml.escapeHtml,openItem:openDueItem});
@@ -84,10 +87,12 @@ function route(){
   const id = allRoutes.includes(requested) ? requested : 'dashboard';
   if (window.lifeOsVue) window.lifeOsVue.selectWorkspaceRoute(id);
   else for (const key of allRoutes) $(key).hidden = key !== id;
+  document.documentElement.dataset.workspacePage = id;
   const frame = $(id);
   if (frame.dataset.src && !frame.getAttribute('src')) frame.src = frame.dataset.src;
   document.querySelectorAll('nav a').forEach(a=>a.setAttribute('aria-current',a.hash==='#'+id?'page':'false'));document.title=t('Edi Life OS')+' · '+t(id==='dashboard'?'Overview':id[0].toUpperCase()+id.slice(1));if(id==='dashboard'){appStorage.sync();refreshDashboard()}if(id==='goals')$('goals').contentWindow?.postMessage({type:'goals-refresh'},location.origin);if(id==='finance')$('finance').contentWindow?.postMessage({type:'finance-refresh'},location.origin);if(id==='growth')$('growth').contentWindow?.postMessage({type:'growth-refresh'},location.origin);if(id==='calendar')$('calendar').contentWindow?.postMessage({type:'calendar-refresh'},location.origin)}
 addEventListener('hashchange',route);route();
+mountOverviewPlanner({openItem: item => openDueItem(item, 'overview')});
 function render(){const seconds=remainingSeconds(data,Date.now());const label=String(Math.floor(seconds/60)).padStart(2,'0')+':'+String(seconds%60).padStart(2,'0');$('clock').textContent=digits(label);$('navTimer').textContent=data.deadline?digits(label):'';$('start').textContent=t(data.deadline?'Pause':data.mode==='focus'?'Start focus':'Start break');$('cycle').textContent=t('Session {current} of {total}',{current:number(data.round%4+1),total:number(4)});document.querySelectorAll('[data-mode]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.mode===data.mode)));const today=data.history.filter(h=>h.day===day());$('completed').textContent=number(today.length);$('minutes').textContent=number(today.reduce((n,h)=>n+h.minutes,0));}
 function setMode(mode){data.mode=mode;data.deadline=null;data.remaining=data.lengths[mode]*60;save();render()}
 document.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>{if(data.deadline||data.remaining!==data.lengths[data.mode]*60){if(!confirm(t('Switch intervals and discard progress on this interval?')))return}setMode(b.dataset.mode)});

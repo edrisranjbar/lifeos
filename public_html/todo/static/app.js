@@ -593,5 +593,9 @@ document.addEventListener('DOMContentLoaded', async () => {
   setInterval(() => { if (dayKey() !== renderedDay) { renderedDay = dayKey(); render(); } }, 60000);
 
   addEventListener('resize', () => { if (selectedId) fitTitle(); });
+  // Overview's deep link opens the original task, including custom-list
+  // records, without rewriting the user's saved list preference on load.
+  const linked = findTask(new URLSearchParams(location.search).get('task'));
+  if (linked) selectedId = linked.id;
   render();
 });

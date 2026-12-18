@@ -1,6 +1,8 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="Edi Life OS — focus, finances and habits in one place."><title>Edi Life OS · Overview</title><link rel="icon" href="habittify/static/favicon.svg"><link rel="stylesheet" href="assets/base.css"><link rel="stylesheet" href="assets/os.css?v=sidebar-2"><script src="/assets/storage.js?v=workspace-dates-1"></script><script src="/assets/dates.js?v=workspace-dates-1"></script><script src="/assets/i18n.js?v=workspace-vue-1"></script><script src="assets/currency.js?v=currency-5"></script><script src="/assets/html-escape.js?v=issue19-1"></script>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="Edi Life OS — focus, finances and habits in one place."><title>Edi Life OS · Overview</title><link rel="icon" href="habittify/static/favicon.svg"><link rel="stylesheet" href="assets/base.css"><link rel="stylesheet" href="assets/os.css?v=sidebar-2"><script src="/assets/storage.js?v=workspace-dates-1"></script><script src="/assets/dates.js?v=workspace-dates-1"></script><script src="/assets/i18n.js?v=overview-planner-1"></script><script src="assets/currency.js?v=currency-5"></script><script src="/assets/html-escape.js?v=issue19-1"></script>
 <link rel="stylesheet" href="assets/dashboard.css?v=overview-2">
+<link rel="stylesheet" href="assets/overview-planner.css?v=1">
+<link rel="stylesheet" href="assets/overview-chrome.css?v=1">
 </head>
 <body>
 <div data-lifeos-vue-view="workspace" style="display:contents">
@@ -27,6 +29,43 @@
       </div>
       <button type="button" class="weather-peek" id="weather-open" aria-haspopup="dialog" aria-controls="weather-dialog"><span id="weather-peek-icon" aria-hidden="true"></span><span class="weather-peek-copy"><strong><span id="weather-peek-location">Local forecast</span><span id="weather-peek-temperature">—°C</span></strong><span id="weather-peek-condition">Loading forecast</span></span><span class="weather-peek-arrow" aria-hidden="true">↗</span></button>
     </header>
+
+    <section class="overview-planner" id="overview-planner" aria-labelledby="overview-planner-title">
+      <div class="plan-toolbar">
+        <div class="plan-heading"><span class="plan-eyebrow">Workspace</span><h2 id="overview-planner-title">Your schedule</h2></div>
+        <div class="plan-toolbar-actions">
+          <label class="plan-search">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="10.5" cy="10.5" r="5.5"/><path d="m15 15 5 5"/></svg>
+            <input id="overview-search" type="search" placeholder="Search schedule or inbox" aria-label="Search schedule or inbox" aria-keyshortcuts="/" maxlength="120">
+            <kbd aria-hidden="true">/</kbd>
+          </label>
+          <a class="plan-button plan-calendar-link" href="#calendar">Open Calendar <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M5 15 15 5M6 5h9v9"/></svg></a>
+        </div>
+      </div>
+      <div class="plan-layout">
+        <section class="plan-schedule" aria-labelledby="overview-range">
+          <div class="plan-rangebar">
+            <h3 id="overview-range" aria-live="polite"></h3>
+            <div class="plan-range-controls">
+              <button type="button" class="plan-button" id="overview-today">Today</button>
+              <button type="button" class="plan-button plan-arrow" id="overview-prev" aria-label="Previous three days"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="m12 5-5 5 5 5"/></svg></button>
+              <button type="button" class="plan-button plan-arrow" id="overview-next" aria-label="Next three days"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="m8 5 5 5-5 5"/></svg></button>
+            </div>
+          </div>
+          <div class="plan-days" id="overview-days" tabindex="0" role="group" aria-labelledby="overview-range"></div>
+          <p class="plan-notice" id="overview-finance-status" role="status" hidden></p>
+        </section>
+        <aside class="plan-inbox" aria-labelledby="overview-inbox-title">
+          <div class="plan-inbox-header"><div><span class="plan-eyebrow">Tasks</span><h3 id="overview-inbox-title">Inbox <span id="overview-inbox-count"></span></h3></div><a class="plan-icon-link" href="#todo" aria-label="Open Todo"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M5 15 15 5M6 5h9v9"/></svg></a></div>
+          <section class="plan-overdue" id="overview-overdue" aria-labelledby="overview-overdue-title" hidden>
+            <h4 id="overview-overdue-title">Overdue</h4>
+            <ol class="plan-inbox-list" id="overview-overdue-list"></ol>
+          </section>
+          <ol class="plan-inbox-list" id="overview-inbox-list"></ol>
+          <a href="#todo" class="plan-inbox-footer">View Todo <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M5 15 15 5M6 5h9v9"/></svg></a>
+        </aside>
+      </div>
+    </section>
 
     <section class="dash-score" aria-label="Productivity score">
       <div class="score-ring-wrap" aria-hidden="true">
@@ -107,5 +146,5 @@
 </main>
 <iframe id="growth" title="Personal Growth" data-src="growth/index.html?v=workspace-dates-1" hidden></iframe><iframe id="finance" title="EdiFinance" data-src="finance/index.html?v=workspace-dates-1" hidden></iframe><iframe id="habittify" title="Habittify" data-src="habittify/index.html?v=workspace-dates-1" hidden></iframe><iframe id="todo" title="Todo" data-src="todo/index.html?v=workspace-dates-1" hidden></iframe><iframe id="kanban" title="Kanban" data-src="kanban/index.html?v=workspace-dates-1" hidden></iframe><iframe id="calendar" title="Calendar" data-src="calendar/index.html?v=workspace-dates-1" hidden></iframe><iframe id="goals" title="Goals" data-src="goals/index.html?v=workspace-dates-1" hidden></iframe><iframe id="notes" title="Notes" data-src="notes/index.html?v=notes-canvas-2" hidden></iframe><iframe allow="fullscreen" allowfullscreen id="notepad" title="Notepad" data-src="notepad/index.html?v=workspace-dates-1" hidden></iframe><iframe id="settings" title="Settings" data-src="settings/index.html?v=workspace-dates-1" hidden></iframe>
 </div>
-<script src="/assets/vue/workspace-views.js?v=workspace-vue-1"></script>
-<script type="module" src="assets/os.js?v=workspace-vue-1"></script></body></html>
+<script src="/assets/vue/workspace-views.js?v=overview-planner-1"></script>
+<script type="module" src="assets/os.js?v=overview-planner-1"></script></body></html>
