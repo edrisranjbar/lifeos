@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 const base = new URL(process.env.LIFEOS_TEST_URL || 'http://127.0.0.1:39181');
@@ -64,6 +65,12 @@ for (const removed of ['config.php', 'server.php', 'auth.php', 'api_auth.php', '
 }
 await request('/assets/i18n/fa.json', auth);
 await request('/assets/dates.js', {...auth, json:false});
+if (process.env.LIFEOS_TEST_VUE_CHAT === '1') {
+    const asset = 'assets/vue/assistant-chat-pilot.mjs';
+    const module = await request('/' + asset + '?v=1', {...auth, json:false});
+    assert.match(module.response.headers.get('content-type'), /^(?:application|text)\/javascript(?:;|$)/i);
+    assert.equal(module.text, readFileSync(new URL('../../public_html/' + asset, import.meta.url), 'utf8'));
+}
 const dashboard = async () => (await request('/api/v1/dashboard', {token:bearer})).data.data;
 const workspaceDay = timezone => new Intl.DateTimeFormat('en-CA', {timeZone:timezone, year:'numeric', month:'2-digit', day:'2-digit'}).format(new Date());
 assert.deepEqual((( { timezone, calendar, today }) => ({ timezone, calendar, today }))(await dashboard()), {
