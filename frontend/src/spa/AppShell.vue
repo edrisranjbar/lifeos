@@ -33,7 +33,6 @@ function updateScene(){
   sceneStyle.value=focusColors(hours+minutes/60)
 }
 const chat=shallowRef<Chat>()
-const flags=new URLSearchParams(location.search)
 const t=(key:string)=>window.lifeOsI18n?.t(key)??key
 onMounted(async()=>{
   updateScene()
@@ -42,15 +41,8 @@ onMounted(async()=>{
   addEventListener('app-storage-change',updateScene,{signal:sceneLife.signal})
   await window.appStorageReady
   if(sceneLife.signal.aborted)return
-  if(flags.get('ui-chat')==='legacy'){
-    // Explicit rollback only; normal SPA never requests the old chat UI.
-    const url='/assets/assistant-chat.mjs?v=1'
-    const {mountAssistantChat}=await import(/* @vite-ignore */ url)
-    mountAssistantChat()
-    return
-  }
   if(window.appStorage)chat.value=createChat(window.appStorage,t,window.fetch.bind(window),()=>{
-    document.querySelector<HTMLIFrameElement>('iframe#goals')?.contentWindow?.postMessage({type:'goals-refresh'},location.origin)
+    window.dispatchEvent(new Event('app-storage-change'))
   })
 })
 onBeforeUnmount(()=>{sceneLife.abort();window.clearInterval(sceneTimer)})

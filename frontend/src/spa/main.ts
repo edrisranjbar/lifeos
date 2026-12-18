@@ -8,26 +8,29 @@ import { buildRouter } from './router'
 import { useShellState } from './shell-state'
 import { featureNames, nativeRegistry } from './native-routes'
 import { safeToReload } from './reload-guard'
-import { mountFrameSupport } from './fallback-frames'
 import { isRoute, parseHash, target, type RouteName } from './targets'
 
-const enabled = import.meta.env.VITE_LIFEOS_SPA_NATIVE ??
-  (import.meta.env.VITE_LIFEOS_SPA_TODO === '0' ? featureNames.filter(name => name !== 'todo').join(',') : undefined)
 const runtime = { createApp, h, render, Fragment, mountVueChat, selectWorkspaceRoute }
 
 export async function mountSpa(): Promise<void> {
   const root = document.querySelector<HTMLElement>('[data-lifeos-vue-view="workspace"]')
   if (!root) throw new Error('Missing workspace root')
-  const fallback = root.cloneNode(true)
   const oldUrl = location.href
   const router = buildRouter()
   const pinia = createPinia()
   const state = useShellState(pinia)
-  const registry = nativeRegistry(enabled)
+  const registry = nativeRegistry()
+  router.onError((error) => {
+    if (!window.lifeOsSpa) return
+    console.error('Route load failed', error)
+    window.alert(document.documentElement.lang.startsWith('fa')
+      ? 'صفحه بارگذاری نشد. دوباره تلاش کنید.'
+      : 'Page could not load. Please try again.')
+  })
   router.beforeResolve(async ({name}) => {
     if (isRoute(name)) await registry.load(name)
   })
-  const app = createApp({render: () => h(AppShell, {views: registry.views, nativeSlots: registry.mountedSlots.value})})
+  const app = createApp({render: () => h(AppShell, {views: registry.views, nativeSlots: featureNames})})
   let routeHandler: ((page: RouteName, params: Record<string,string>) => void) | undefined
   let removeGuard: (() => void) | undefined
   const lifetime = new AbortController()
@@ -62,18 +65,16 @@ export async function mountSpa(): Promise<void> {
       },
     }
     const nativeBrowser=window as unknown as Window & {appStorage:{sync():Promise<unknown>};lifeOsI18n?:{apply(root:HTMLElement):void;t(key:string):string}}
-    const renderedRoute=(page:RouteName, params:Record<string,string>)=>{
+    const renderedRoute=(page:RouteName)=>{
       document.documentElement.dataset.workspacePage=page
       const t=(key:string)=>nativeBrowser.lifeOsI18n?.t(key)??key
       document.title=t('Edi Life OS')+' · '+t(page==='dashboard'?'Overview':page[0].toUpperCase()+page.slice(1))
       dispatchEvent(new Event('lifeos-route-changed'))
-      updateFallback(page, params)
       if(page==='dashboard'||page==='todo')void nativeBrowser.appStorage.sync()
     }
-    const updateFallback=mountFrameSupport(lifetime.signal,(page,params)=>window.lifeOsSpa?.navigate(page,params))
     app.mount(root)
     nativeBrowser.lifeOsI18n?.apply(root)
-    renderedRoute(first.page,first.params)
+    renderedRoute(first.page)
     addEventListener('focus',()=>void nativeBrowser.appStorage.sync(),{signal:lifetime.signal})
     addEventListener('pageshow',event=>{if(event.persisted)void nativeBrowser.appStorage.sync()},{signal:lifetime.signal})
     addEventListener('lifeos-session-invalidated',()=>{lifetime.abort();app.unmount()},{once:true,signal:lifetime.signal})
@@ -88,7 +89,7 @@ export async function mountSpa(): Promise<void> {
       // Let Vue apply hidden states and newly lazy-mounted routes first.
       void nextTick(() => {
         if (router.currentRoute.value !== to) return
-        renderedRoute(current.page,current.params)
+        renderedRoute(current.page)
         routeHandler?.(current.page, current.params)
         if (from.name !== to.name) window.scrollTo(0, state.viewportByRoute[current.page] ?? 0)
       })
@@ -106,7 +107,7 @@ export async function mountSpa(): Promise<void> {
     removeGuard?.()
     lifetime.abort()
     app.unmount()
-    root.replaceWith(fallback)
+    root.replaceChildren()
     delete window.lifeOsVue
     delete window.lifeOsSpa
     delete document.documentElement.dataset.lifeosShell

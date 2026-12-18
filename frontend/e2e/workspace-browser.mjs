@@ -12,9 +12,6 @@ import { fileURLToPath } from 'node:url'
 
 const { chromium } = await import(process.env.LIFEOS_PLAYWRIGHT_MODULE || 'playwright-core')
 const assetRoot = process.env.LIFEOS_BROWSER_ASSET_ROOT || fileURLToPath(new URL('../../public_html/', import.meta.url))
-const baseline = process.env.LIFEOS_BROWSER_BASELINE === '1'
-const spaOnly = process.env.LIFEOS_TEST_SPA_ONLY === '1'
-const homeQuery = baseline ? '?ui-chat=vue' : ''
 const fixtureCsrf = 'local-browser-test-csrf-token'
 const revision = value => createHash('sha256').update(value).digest('hex')
 const day = new Intl.DateTimeFormat('sv-SE',{year:'numeric', month:'2-digit', day:'2-digit',timeZone:'Asia/Tehran'}).format(new Date())
@@ -209,29 +206,7 @@ const assertNoErrors = (list, label) => assert.deepEqual(list,[],label)
 const appReady = async frame => frame.evaluate(async () => { await window.appStorageReady })
 
 try {
-  if (!spaOnly) {
-  const {context,page,errors} = await fixturePage({viewport:{width:1366,height:900}})
-  await page.goto(base+'/'+homeQuery+'#dashboard')
-  await page.locator('#dashboard .dash-score').waitFor()
-  if (!baseline) await page.locator('html[data-lifeos-renderer="vue"] [data-lifeos-vue-view]').waitFor({state:'attached'})
-  await page.locator('a[href="#dashboard"][aria-current="page"]').waitFor()
-  await page.locator('[data-lifeos-chat="vue"] .ac-launch').waitFor()
-  assert.equal(await page.locator('.ac-launch').count(),1)
-
-  // Validate both lazy shell routes and directly-addressable documents.
-  for (const [id, selector] of Object.entries(routes)) {
-    await page.locator(`nav a[href="#${id}"]`).click()
-    await page.locator(`iframe#${id}:not([hidden])`).waitFor()
-    await page.locator(`nav a[href="#${id}"][aria-current="page"]`).waitFor()
-    const frame = page.frameLocator(`iframe#${id}`)
-    await frame.locator(selector).waitFor()
-    const child = await page.locator(`iframe#${id}`).elementHandle()
-    const doc = await child.contentFrame()
-    await appReady(doc)
-    if (!baseline) await frame.locator('html[data-lifeos-renderer="vue"] [data-lifeos-vue-view]').waitFor({state:'attached'})
-    if (id === 'settings') await wait(() => document.getElementById('accountName').textContent === 'browser-fixture',null,doc)
-  }
-  report('All ten lazy workspace routes mount and preserve navigation state')
+  const {context} = await fixturePage({viewport:{width:1366,height:900}})
   const direct = await context.newPage()
   const directErrors = []
   direct.on('pageerror',error => directErrors.push(error.message))
@@ -239,184 +214,14 @@ try {
     await direct.goto(`${base}/${id}/index.html`)
     await direct.locator(selector).waitFor({timeout:10000})
     await appReady(direct)
-    if (!baseline) await direct.locator('html[data-lifeos-renderer="vue"] [data-lifeos-vue-view]').waitFor({state:'attached'})
+    await direct.locator('html[data-lifeos-renderer="vue"] [data-lifeos-vue-view]').waitFor({state:'attached'})
   }
   assertNoErrors(directErrors,'direct routes')
   await direct.close()
   report('All ten direct documents initialize without uncaught errors')
 
-  await page.locator('nav a[href="#calendar"]').click()
-  const calendar = page.frameLocator('#calendar')
-  await calendar.locator('#dayTasks').getByRole('button',{name:/Calendar fixture card/}).click()
-  await page.locator('nav a[href="#kanban"][aria-current="page"]').waitFor()
-  const card = page.frameLocator('#kanban')
-  await card.locator('#cardModal[open]').waitFor()
-  assert.equal(await card.locator('#cardTitle').inputValue(),'Calendar fixture card')
-  await card.locator('#closeCardModal').click()
-  report('Calendar opens the exact persisted Kanban card inside the shell')
-  await page.locator('nav a[href="#habittify"]').click()
-  const habit = page.frameLocator('#habittify').locator('button[data-toggle-today="17"]')
-  await habit.click()
-  await page.frameLocator('#habittify').locator('button[data-toggle-today="17"][aria-pressed="true"]').waitFor()
-  assert.equal(habitDone,true)
-  report('Habittify keeps the visible completion state and existing event payload')
-
-  await page.locator('nav a[href="#finance"]').click()
-  const finance = page.frameLocator('#finance')
-  const financeDoc = await (await page.locator('#finance').elementHandle()).contentFrame()
-  await finance.locator('#txBody').getByText('Fixture fruit',{exact:true}).waitFor()
-  await wait(() => document.getElementById('metricBalance').textContent === '1,300',null,financeDoc)
-  const addExpense = finance.getByRole('button',{name:'Add expense',exact:true})
-  await addExpense.click()
-  const expense = finance.locator('#modalOverlay')
-  await expense.waitFor()
-  await wait(() => document.activeElement?.id === 'expenseAmount',null,financeDoc)
-  await expense.locator('#expenseAmount').fill('170')
-  await expense.locator('#expenseDesc').fill('Browser fixture expense')
-  const pick = expense.locator('#expenseCategory-trigger')
-  await pick.click()
-  const search = expense.getByRole('combobox',{name:'Search categories…'})
-  await search.fill('fruit')
-  await search.press('ArrowDown')
-  await search.press('Enter')
-  assert.equal(await expense.locator('#expenseCategory').inputValue(),'fruits')
-  await wait(() => document.activeElement?.id === 'expenseCategory-trigger',null,financeDoc)
-  await expense.getByRole('button',{name:'Add expense',exact:true}).click()
-  await expense.waitFor({state:'hidden'})
-  await finance.locator('#txBody').getByText('Browser fixture expense',{exact:true}).waitFor()
-  await wait(() => document.getElementById('metricBalance').textContent === '1,130',null,financeDoc)
-  await financeDoc.evaluate(() => window.appStorage.flush())
-  assert.ok(JSON.parse(state.get('daramd_periods_v1')).Current.expenses.some(x=>x.desc==='Browser fixture expense'&&x.amount===170))
-  await addExpense.click()
-  await expense.getByRole('button',{name:'Cancel',exact:true}).click()
-  await expense.waitFor({state:'hidden'})
-  report('Finance static Add button, modal focus, keyboard category selection, totals and expense persistence work')
-
-  await page.locator('nav a[href="#settings"]').click()
-  const settings = page.frameLocator('#settings')
-  await settings.locator('#addUser').click()
-  const accountModal = settings.locator('#userDialog[open]')
-  await accountModal.locator('#userUsername').waitFor()
-  await page.keyboard.press('Escape')
-  await accountModal.waitFor({state:'hidden'})
-  report('Settings account dialog opens and dismisses by keyboard without creating an account')
-
-
-  await page.locator('nav a[href="#focus"]').click()
-  const focus = page.locator('#focus')
-  await focus.locator('#start').click()
-  await wait(() => document.getElementById('start').textContent === 'Pause', null, page)
-  await focus.locator('#start').click()
-  await wait(() => document.getElementById('start').textContent === 'Start focus', null, page)
-  const log = page.locator('dialog.log-dialog')
-  await page.locator('.log-nav').click()
-  await log.waitFor()
-  await log.getByRole('button',{name:'Start logging',exact:true}).click()
-  await log.getByRole('button',{name:'Stop',exact:true}).click()
-  await log.getByRole('button',{name:'Start logging',exact:true}).waitFor()
-  assert.equal(entries.length,1)
-  await log.locator('.log-rows li').getByText('Untitled activity',{exact:true}).waitFor()
-  assert.equal(await log.locator('.log-rows li').count(),1)
-  await log.getByRole('button',{name:'Close',exact:true}).click()
-  report('Focus and time log keep their controls and CSRF-checked start/stop mutations')
-
-  await page.locator('nav a[href="#goals"]').click()
-  const goal = page.frameLocator('#goals')
-  await goal.locator('#newGoalBtn').click()
-  await goal.locator('#gTitle').waitFor()
-  await goal.locator('#gTitle').fill('Regression fixture goal')
-  await goal.locator('#closeWizard').click()
-  await goal.locator('#gTitle').waitFor({state:'hidden'})
-
-  await page.locator('nav a[href="#todo"]').click()
-  const todo = page.frameLocator('#todo')
-  await todo.locator('#quickTitle').fill('Browser fixture task')
-  await todo.locator('#quickTitle').press('Enter')
-  await todo.getByText('Browser fixture task',{exact:true}).first().waitFor()
-  await (await (await page.locator('#todo').elementHandle()).contentFrame()).evaluate(() => window.appStorage.flush())
-  assert.ok(JSON.parse(state.get('edi_todos_v1')).tasks.some(x => x.title === 'Browser fixture task'))
-  report('Goals wizard and Todo keyboard creation work against the existing storage contract')
-
-  const launcher = page.locator('.ac-launch')
-  const chat = page.locator('#workspace-assistant')
-  await launcher.click()
-  await chat.locator('.ac-input').fill('add task Chat fixture task')
-  await chat.locator('.ac-send').click()
-  await chat.getByRole('button',{name:'Confirm change'}).waitFor()
-  assert.equal(requests.filter(r=>r.name==='/assistant-chat.php/apply').length,0)
-  // The retired pilot did not synchronize an iframe's newly committed revision
-  // before requesting a confirmation. Exercise that edge on the migrated build.
-  if (baseline) await page.evaluate(() => window.appStorage.sync())
-  await chat.getByRole('button',{name:'Confirm change'}).click()
-  try { await chat.getByText('Task added.',{exact:true}).waitFor() }
-  catch (error) {
-    throw new Error(`Chat failed with ${await chat.locator('.ac-transcript').innerText()}; ${failures.map(x=>x.message).join('; ')}`,{cause:error})
-  }
-  assert.equal(requests.filter(r=>r.name==='/assistant-chat.php/apply').length,1)
-  assert.ok(JSON.parse(state.get('edi_todos_v1')).tasks.some(x => x.title === 'Chat fixture task'))
-  await page.keyboard.press('Escape')
-  await chat.waitFor({state:'hidden'})
-  await wait(() => document.activeElement?.classList.contains('ac-launch'),null,page)
-  if (!baseline) {
-    await launcher.click()
-    await chat.locator('.ac-input').fill('add task Stale browser task')
-    await chat.locator('.ac-send').click()
-    await chat.getByRole('button',{name:'Confirm change'}).waitFor()
-    const newer = JSON.parse(state.get('edi_todos_v1'))
-    newer.sort = 'created'
-    const preserved = JSON.stringify(newer)
-    state.set('edi_todos_v1',preserved)
-    await chat.getByRole('button',{name:'Confirm change'}).click()
-    await chat.getByText('The workspace changed. Ask again.',{exact:true}).waitFor()
-    assert.equal(state.get('edi_todos_v1'),preserved)
-    assert.equal(requests.filter(r=>r.name==='/assistant-chat.php/apply').length,2)
-    await page.keyboard.press('Escape')
-    await chat.waitFor({state:'hidden'})
-  }
-  assertNoErrors(errors,'workspace interactions')
   await context.close()
-  report('Vue chat confirms exactly once with the current Todo revision and restores focus on Escape')
-
-  const small = await fixturePage({viewport:{width:390,height:844}, isMobile:true, hasTouch:true})
-  language = 'fa'
-  await small.page.goto(base+'/'+homeQuery+'#dashboard')
-  await wait(() => document.documentElement.lang === 'fa' && document.documentElement.dir === 'rtl',null,small.page)
-  await small.page.locator('.mobile-menu-toggle').click()
-  const nav = small.page.locator('#mobile-navigation')
-  await nav.waitFor()
-  await nav.locator('a[href="#todo"]').click()
-  await nav.waitFor({state:'hidden'})
-  const rtl = small.page.frameLocator('#todo')
-  await rtl.locator('html[lang="fa"][dir="rtl"]').waitFor()
-  await rtl.locator('#quickTitle[placeholder="یک کار بنویسید… برای ذخیره اینتر بزنید"]').waitFor()
-  const smallChat = small.page.locator('#workspace-assistant')
-  await small.page.locator('.ac-launch').click()
-  await smallChat.waitFor()
-  const box = await smallChat.boundingBox()
-  assert.ok(box && box.x >= -1 && box.x+box.width <= 391,`RTL dialog clipped: ${JSON.stringify(box)}`)
-  assertNoErrors(small.errors,'RTL workspace')
-  await small.context.close()
-  report('Persian RTL, mobile navigation, and chat fit at 390px')
-
-  language = 'en'
-  if (!baseline) {
-    const legacy = await fixturePage({viewport:{width:1366,height:900}})
-    await legacy.page.goto(base+'/?ui=legacy#todo')
-    await legacy.page.locator('.ac-launch').waitFor()
-    assert.equal(await legacy.page.locator('[data-lifeos-chat="vue"]').count(),0)
-    assert.equal(await legacy.page.locator('html[data-lifeos-renderer="vue"]').count(),0)
-    const legacyFrame = legacy.page.frameLocator('#todo')
-    await legacyFrame.locator('#quickTitle').waitFor()
-    assert.equal(await legacyFrame.locator('html[data-lifeos-renderer="vue"]').count(),0)
-    await legacy.page.goto(base+'/todo/index.html?ui=legacy')
-    await legacy.page.locator('#quickTitle').waitFor()
-    assert.equal(await legacy.page.locator('html[data-lifeos-renderer="vue"]').count(),0)
-    assertNoErrors(legacy.errors,'legacy opt out')
-    await legacy.context.close()
-    report('Explicit legacy opt out reaches the workspace shell, child frame and direct route')
-  }
-  } // framed baseline
-  if (!baseline && process.env.LIFEOS_TEST_SPA !== '0') {
+  {
     const periods = JSON.parse(state.get('daramd_periods_v1'))
     periods[historicalPeriod] = {
       categories:[{id:'fruits',label:'Fruit',target:1000}], incomes:[],
@@ -438,7 +243,7 @@ try {
     const nav = id => p.locator(`.os-nav nav a[href="#${id}"]`)
     const selected = id => p.locator(`html[data-workspace-page="${id}"]`)
     const native = id => p.locator(`[data-lifeos-native-route="${id}"]`)
-    await p.goto(base+'/?shell=spa#focus')
+    await p.goto(base+'/#focus')
     await p.locator('html[data-lifeos-shell="spa"] #start').waitFor()
     assert.equal(new URL(p.url()).hash,'#/focus')
     await p.locator('#start').click()
@@ -473,7 +278,7 @@ try {
     await nav('focus').click()
     await p.locator('#start').getByText('Pause',{exact:true}).waitFor()
     await p.locator('#start').click()
-    await p.goto(base+'/?shell=spa#/todo?taskId='+encodeURIComponent(task.id))
+    await p.goto(base+'/#/todo?taskId='+encodeURIComponent(task.id))
     await p.locator('.lifeos-spa-todo #detailTitle').waitFor()
     assert.equal(await p.locator('#detailTitle').inputValue(),task.title)
     const canonical = JSON.parse(state.get('edi_todos_v1'))
@@ -659,7 +464,7 @@ try {
 
     const nativeMobile = await fixturePage({viewport:{width:390,height:844},isMobile:true,hasTouch:true})
     language = 'fa'
-    await nativeMobile.page.goto(base+'/?shell=spa#/dashboard')
+    await nativeMobile.page.goto(base+'/#/dashboard')
     await wait(() => document.documentElement.lang === 'fa' && document.documentElement.dir === 'rtl',null,nativeMobile.page)
     await nativeMobile.page.locator('.mobile-menu-toggle').click()
     await nativeMobile.page.locator('#mobile-navigation a[href="#todo"]').click()
@@ -673,7 +478,7 @@ try {
 
     const locale = await fixturePage({viewport:{width:1366,height:900}})
     const localePage = locale.page
-    await localePage.goto(base+'/?shell=spa#/todo')
+    await localePage.goto(base+'/#/todo')
     const quick = localePage.locator('.lifeos-spa-todo #quickTitle')
     await quick.fill('Unsubmitted locale fixture')
     const localeIdentity = await localePage.evaluate(() => performance.timeOrigin)
@@ -699,34 +504,12 @@ try {
 
     const rollback = await fixturePage({viewport:{width:1366,height:900}})
     await rollback.context.route('**/assets/vue-spa/entry.js*', route=>route.fulfill({status:404,body:''}))
-    await rollback.page.goto(base+'/?shell=spa#/todo')
-    await rollback.page.locator('html[data-lifeos-spa-fallback="true"]').waitFor({state:'attached'})
-    await rollback.page.frameLocator('iframe#todo').locator('#quickTitle').waitFor()
-    await rollback.page.locator('.ac-launch').waitFor()
-    assert.equal(await rollback.page.locator('.ac-launch').count(),1)
+    await rollback.page.goto(base+'/#/todo')
+    await rollback.page.getByRole('alert').waitFor()
+    assert.equal(await rollback.page.locator('iframe').count(), 0)
     await rollback.context.close()
-    report('Missing SPA entry falls back to one framed shell')
+    report('Missing Vue entry displays an error without a framed workspace')
   }
-
-  if (!spaOnly) {
-  blockBundle = true
-  const fallback = await fixturePage({viewport:{width:1366,height:900}})
-  await fallback.page.goto(base+'/'+homeQuery+'#todo')
-  await fallback.page.locator('.ac-launch').waitFor()
-  assert.equal(await fallback.page.locator('.ac-launch').count(),1)
-  assert.equal(await fallback.page.locator('[data-lifeos-chat="vue"]').count(),0)
-  await fallback.page.frameLocator('#todo').locator('#quickTitle').waitFor()
-  await fallback.page.locator('.ac-launch').click()
-  await fallback.page.locator('#workspace-assistant').waitFor()
-  await fallback.page.goto(base+'/calendar/index.html')
-  await fallback.page.locator('#dayTasks').getByRole('button',{name:/Calendar fixture card/}).waitFor()
-  await fallback.page.goto(base+'/habittify/index.html')
-  await fallback.page.locator('#todayList button[data-toggle-today="17"][aria-pressed="true"]').waitFor()
-  assertNoErrors(fallback.errors,'asset-unavailable fallback')
-  await fallback.context.close()
-  report('Missing Vue assets retain usable shell, Todo and exactly one fallback chat')
-
-  } // legacy missing-bundle coverage
   assert.deepEqual(failures.map(x=>x.message),[],'fixture contract violations')
   console.log('LifeOS workspace browser regression passed.')
 } finally {

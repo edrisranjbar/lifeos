@@ -5,6 +5,7 @@ const publicRoot = new URL('../../public_html/', import.meta.url)
 let changed = false
 for (const file of readdirSync(views).filter(file => file.endsWith('.vue'))) {
   const name = file.slice(0, -4)
+  if (name === 'workspace') continue
   const markup = readFileSync(new URL(file, views), 'utf8')
   const template = markup.match(/^<template>\n([\s\S]*)\n<\/template>\s*$/m)?.[1]
   if (!template || /<script(?:\s|>)/i.test(template)) throw new Error(`Invalid view: ${file}`)
@@ -16,9 +17,7 @@ for (const file of readdirSync(views).filter(file => file.endsWith('.vue'))) {
   const opening = `<div data-lifeos-vue-view="${name}" style="display:contents">\n`
   const closing = '\n</div>\n<script src="/assets/vue/workspace-views.js?'
   const start = html.indexOf(opening)
-  const end = html.indexOf(name === 'workspace'
-    ? '\n</div>\n<script type="module" src="/assets/workspace-boot.mjs?'
-    : closing, start + opening.length)
+  const end = html.indexOf(closing, start + opening.length)
   if (start === -1 || end === -1) throw new Error(`Workspace mount markers missing: ${fileUrl}`)
   const next = html.slice(0, start + opening.length) + fallback + html.slice(end)
   if (next === html) continue

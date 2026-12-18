@@ -137,7 +137,7 @@ const fixturePage = async opts => {
   if (process.env.LIFEOS_BROWSER_DEBUG === '1') page.on('console', m=>console.error('browser:',m.type(),m.text()))
   return {page,errors}
 }
-const report = msg => console.log(`✔ ${msg}`)
+const report = msg => console.log(`âœ” ${msg}`)
 
 try {
   browser = await chromium.launch({
@@ -221,21 +221,24 @@ try {
 
   await column(page,0).getByRole('button',{name:'Open Checkout design review'}).press('Enter')
   await page.locator('nav a[href="#kanban"][aria-current="page"]').waitFor()
-  const card = page.frameLocator('#kanban')
+  const card = page.locator('[data-lifeos-native-route="kanban"]')
   await card.locator('#cardModal[open]').waitFor()
   assert.equal(await card.locator('#cardTitle').inputValue(),'Checkout design review')
+  await page.keyboard.press('Escape')
   await page.locator('nav a[href="#dashboard"]').click()
   await inbox(page).getByText('Reply to Mina',{exact:true}).click()
   await page.locator('nav a[href="#todo"][aria-current="page"]').waitFor()
-  const todoFrame = page.frameLocator('#todo')
-  await todoFrame.locator('#taskDetail').waitFor()
-  assert.equal(await todoFrame.locator('#detailTitle').inputValue(),'Reply to Mina')
+  const todoRoute = page.locator('.lifeos-spa-todo')
+  await todoRoute.locator('#taskDetail').waitFor()
+  assert.equal(await todoRoute.locator('#detailTitle').inputValue(),'Reply to Mina')
+  await page.keyboard.press('Escape')
   await page.locator('nav a[href="#dashboard"]').click()
   await column(page,2).getByText('Ship the Laravel dashboard',{exact:true}).click()
   await page.locator('nav a[href="#goals"][aria-current="page"]').waitFor()
-  const goal = page.frameLocator('#goals')
+  const goal = page.locator('.lifeos-spa-goals')
   await goal.locator('#detailModal[open]').waitFor()
   assert.equal(await goal.locator('#detailTitle').textContent(),'Ship the Laravel dashboard')
+  await page.keyboard.press('Escape')
   report('Planning cards and Inbox navigate to the exact original Todo, Kanban card, and Goal')
   assert.deepEqual(errors,[],'desktop uncaught browser errors')
   await page.close()
@@ -259,7 +262,7 @@ try {
   const persianType = await rtl.page.evaluate(async () => {
     const title = document.querySelector('.plan-heading h2')
     const css = getComputedStyle(title)
-    const faces = await document.fonts.load('650 16px "Overview Vazirmatn"', 'برنامه')
+    const faces = await document.fonts.load('650 16px "Overview Vazirmatn"', 'Ø¨Ø±Ù†Ø§Ù…Ù‡')
     return {
       font:css.fontFamily, spacing:css.letterSpacing, loaded:faces.some(face=>face.status==='loaded'),
       sidebarFont:getComputedStyle(document.querySelector('.os-nav')).fontFamily,

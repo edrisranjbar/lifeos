@@ -20,7 +20,7 @@ const boardA='qa-first-board',boardB='qa-second-board',colA='qa-first-todo',colB
 const card={id,title:'Laravel Kanban fixture',description:'Original outcome',dueDate:'2028-11-15',startDate:'2028-10-12',priority:'high',labelIds:['qa-label'],checklists:[{id:'qa-checklist',title:'Coverage',items:[{id:'qa-task',text:'Verify attachment',done:true}]}],createdAt:Date.now()}
 const kanban={boards:[{id:boardA,name:'Fixture source',labelDefs:[{id:'qa-label',name:'QA label',color:'#3388dd'}],columns:[{id:colA,name:'To Do',cards:[card]}]},{id:boardB,name:'Fixture destination',labelDefs:[],columns:[{id:colB,name:'To Do',cards:[]}]}],activeBoardId:boardA,allProjects:false}
 const state=async()=>await (await page.request.get(new URL('/state.php',url).href,{headers:{Accept:'application/json'}})).json()
-const path=(board)=>'/?shell=spa#/kanban?board='+board+'&card='+id
+const path=(board)=>'/#/kanban?board='+board+'&card='+id
 const reveal=async(sel)=>page.locator(sel).evaluate(button=>{button.closest('details').open=true})
 const saved=async()=>JSON.parse((await state()).data.kanban_boards_v1)
 const inspect=async board=>(await saved()).boards.find(b=>b.id===board).columns.flatMap(c=>c.cards).find(c=>c.id===id)

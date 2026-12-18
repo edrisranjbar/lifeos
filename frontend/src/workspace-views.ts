@@ -2,7 +2,6 @@ import { createApp, h, render, Fragment } from 'vue'
 import type { Component } from 'vue'
 import { selectWorkspaceRoute } from './workspace-routing'
 import { mountVueChat } from './entry'
-import Workspace from './views/workspace.vue'
 import Calendar from './views/calendar.vue'
 import Finance from './views/finance.vue'
 import Goals from './views/goals.vue'
@@ -15,7 +14,7 @@ import Settings from './views/settings.vue'
 import Todo from './views/todo.vue'
 
 const views = new Map<string, Component>([
-  ['workspace', Workspace], ['calendar', Calendar], ['finance', Finance], ['goals', Goals],
+  ['calendar', Calendar], ['finance', Finance], ['goals', Goals],
   ['growth', Growth], ['habittify', Habits], ['kanban', Kanban], ['notepad', Notepad],
   ['notes', Notes], ['settings', Settings], ['todo', Todo],
 ])
