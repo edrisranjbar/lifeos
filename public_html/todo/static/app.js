@@ -18,6 +18,22 @@ const ICONS = {
   trash: '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>'
 };
 const icon = name => `<svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[name]}</svg>`;
+// DOM controllers own actions and storage; Vue owns the children of these outlets.
+const vueOwnedOutlets = new WeakSet();
+const vueOutlet = (element, nodes) => {
+  const { h, render, Fragment } = window.lifeOsVue;
+  if (!vueOwnedOutlets.has(element)) {
+    element.replaceChildren();
+    vueOwnedOutlets.add(element);
+  }
+  render(h(Fragment, null, nodes), element);
+};
+const svgIcon = name => {
+  const { h } = window.lifeOsVue;
+  const nodes = [...ICONS[name].matchAll(/<(\w+) ([^>]+)\/>/g)].map(([, tag, attrs]) =>
+    h(tag, Object.fromEntries([...attrs.matchAll(/([\w-]+)="([^"]*)"/g)].map(([, k, v]) => [k, v]))));
+  return h('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true' }, nodes);
+};
 const VIEWS = [
   {id: 'inbox', name: 'Inbox', hint: 'Tasks that are not in a list yet.'},
   {id: 'today', name: 'Today', hint: 'Due today, plus anything overdue.'},
@@ -150,8 +166,14 @@ document.addEventListener('DOMContentLoaded', async () => {
   let toastTimer;
   function toast(message, action) {
     const box = $('toast');
-    box.innerHTML = `<span>${escapeHtml(message)}</span>${action ? '<button type="button">'+escapeHtml(tr('Undo'))+'</button>' : ''}`;
-    if (action) box.querySelector('button').onclick = () => { action(); box.classList.remove('show'); };
+    const undo = () => { action(); box.classList.remove('show'); };
+    if (window.lifeOsVue) {
+      const { h } = window.lifeOsVue;
+      vueOutlet(box, [h('span', tr(message)), action && h('button', { type: 'button', onClick: undo }, tr('Undo'))]);
+    } else {
+      box.innerHTML = `<span>${escapeHtml(message)}</span>${action ? '<button type="button">'+escapeHtml(tr('Undo'))+'</button>' : ''}`;
+      if (action) box.querySelector('button').onclick = undo;
+    }
     box.classList.add('show');
     clearTimeout(toastTimer);
     toastTimer = setTimeout(() => box.classList.remove('show'), action ? 6000 : 2600);
@@ -207,9 +229,56 @@ document.addEventListener('DOMContentLoaded', async () => {
     </li>`;
   }
 
+  function taskVNode(task) {
+    const { h } = window.lifeOsVue;
+    const list = findList(task.listId);
+    const doneSubs = task.subtasks.filter(sub => sub.done).length;
+    const notes = task.notes.trim().split('\n')[0];
+    const chips = [
+      task.due && h('span', { class: ['chip', dueState(task)] }, [svgIcon('calendar'), dueLabel(task.due)]),
+      task.subtasks.length > 0 && h('span', { class: ['chip', { complete: doneSubs === task.subtasks.length }] }, [svgIcon('subtasks'), `${num(doneSubs)}/${num(task.subtasks.length)}`]),
+      task.priority !== 'none' && h('span', { class: ['chip', `priority-${task.priority}`] }, tr(task.priority[0].toUpperCase() + task.priority.slice(1))),
+      list && data.view !== list.id && h('span', { class: 'chip' }, [h('i', { class: 'list-dot', style: { background: list.color, margin: '0' } }), list.name]),
+    ];
+    return h('li', {
+      key: task.id, class: ['task', { done: task.done, selected: task.id === selectedId }],
+      'data-id': task.id, 'data-priority': task.priority,
+    }, [
+      h('label', { class: 'check', title: tr(task.done ? 'Mark as not done' : 'Mark complete') }, [
+        h('input', { type: 'checkbox', 'data-toggle': '', checked: task.done }),
+        h('span', { 'aria-hidden': 'true' }),
+        h('span', { class: 'sr-only', 'data-i18n-skip': '' }, task.title),
+      ]),
+      h('div', { class: 'task-body' }, [
+        h('button', { type: 'button', class: 'sr-only', 'data-open': '', 'data-i18n-skip': '' }, `${tr('Open')} ${task.title}`),
+        h('span', { class: 'task-title', dir: 'auto', 'data-i18n-skip': '' }, task.title),
+        notes && h('span', { class: 'task-desc', dir: 'auto', 'data-i18n-skip': '' }, notes),
+        h('div', { class: 'task-meta' }, chips),
+      ]),
+    ]);
+  }
+
   function renderSidebar() {
     const counts = Object.fromEntries(VIEWS.map(view => [view.id, data.tasks.filter(task => inView(task, view.id)).length]));
     const overdue = data.tasks.filter(task => dueState(task) === 'overdue').length;
+    if (window.lifeOsVue) {
+      const { h } = window.lifeOsVue;
+      const button = (id, children) => h('button', { key: id, type: 'button', class: 'view-item', 'data-view': id, 'aria-current': String(data.view === id) }, children);
+      vueOutlet($('viewList'), VIEWS.map(view => button(view.id, [
+        svgIcon(view.id),
+        h('span', { class: 'view-name' }, tr(view.name)),
+        h('span', { class: ['view-count', { alert: view.id === 'today' && overdue > 0 }] }, view.id === 'done' || !counts[view.id] ? '' : num(counts[view.id])),
+      ])));
+      vueOutlet($('customLists'), data.lists.map(list => {
+        const count = data.tasks.filter(task => !task.done && task.listId === list.id).length;
+        return button(list.id, [
+          h('i', { class: 'list-dot', style: { background: list.color } }),
+          h('span', { class: 'view-name', dir: 'auto', 'data-i18n-skip': '' }, list.name),
+          h('span', { class: 'view-count' }, count ? num(count) : ''),
+        ]);
+      }));
+      return;
+    }
     $('viewList').innerHTML = VIEWS.map(view => `<button type="button" class="view-item" data-view="${view.id}" aria-current="${data.view === view.id}">${icon(view.id)}<span class="view-name">${escapeHtml(tr(view.name))}</span><span class="view-count${view.id === 'today' && overdue ? ' alert' : ''}">${view.id === 'done' ? '' : counts[view.id] || ''}</span></button>`).join('');
     $('customLists').innerHTML = data.lists.map(list => `<button type="button" class="view-item" data-view="${escapeHtml(list.id)}" aria-current="${data.view === list.id}"><i class="list-dot" style="background:${list.color}"></i><span class="view-name" dir="auto">${escapeHtml(list.name)}</span><span class="view-count">${data.tasks.filter(task => !task.done && task.listId === list.id).length || ''}</span></button>`).join('');
   }
@@ -231,14 +300,15 @@ document.addEventListener('DOMContentLoaded', async () => {
     $('sortSelect').hidden = data.view === 'upcoming';
 
     const open = sortTasks(data.tasks.filter(task => inView(task, data.view) && matchesQuery(task)));
-    $('taskList').innerHTML = data.view === 'done'
-      ? open.sort((a, b) => (b.completedAt || 0) - (a.completedAt || 0)).map(taskRow).join('')
-      : open.map(taskRow).join('');
+    if (data.view === 'done') open.sort((a, b) => (b.completedAt || 0) - (a.completedAt || 0));
+    if (window.lifeOsVue) vueOutlet($('taskList'), open.map(taskVNode));
+    else $('taskList').innerHTML = open.map(taskRow).join('');
 
     const done = doneInList(data.view).filter(matchesQuery).sort((a, b) => (b.completedAt || 0) - (a.completedAt || 0));
     $('doneSection').hidden = !done.length;
     $('doneLabel').textContent = tr('Completed · {count}', {count:num(done.length)});
-    $('doneList').innerHTML = done.map(taskRow).join('');
+    if (window.lifeOsVue) vueOutlet($('doneList'), done.map(taskVNode));
+    else $('doneList').innerHTML = done.map(taskRow).join('');
 
     const empty = !open.length;
     $('emptyState').hidden = !empty;
@@ -254,6 +324,14 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
 
   function renderListOptions() {
+    if (window.lifeOsVue) {
+      const { h } = window.lifeOsVue;
+      vueOutlet($('detailList'), [
+        h('option', { key: '', value: '' }, tr('Inbox')),
+        ...data.lists.map(list => h('option', { key: list.id, value: list.id, dir: 'auto', 'data-i18n-skip': '' }, list.name)),
+      ]);
+      return;
+    }
     $('detailList').innerHTML = `<option value="">Inbox</option>${data.lists.map(list => `<option dir="auto" value="${escapeHtml(list.id)}">${escapeHtml(list.name)}</option>`).join('')}`;
   }
 
@@ -262,6 +340,20 @@ document.addEventListener('DOMContentLoaded', async () => {
     $('subtaskCount').textContent = task.subtasks.length ? tr('{done} of {total}', {done:num(done),total:num(task.subtasks.length)}) : '';
     $('subtaskProgress').hidden = !task.subtasks.length;
     $('subtaskProgress').firstElementChild.style.width = task.subtasks.length ? `${(done / task.subtasks.length) * 100}%` : '0';
+    if (window.lifeOsVue) {
+      const { h } = window.lifeOsVue;
+      vueOutlet($('subtaskList'), task.subtasks.map(sub =>
+        h('li', { key: sub.id, class: ['subtask', { done: sub.done }], 'data-sub': sub.id }, [
+          h('label', { class: 'check small' }, [
+            h('input', { type: 'checkbox', checked: sub.done }), h('span', { 'aria-hidden': 'true' }),
+            h('span', { class: 'sr-only' }, tr('Done')),
+          ]),
+          h('input', { type: 'text', value: sub.title, maxlength: 300, dir: 'auto', 'aria-label': tr('Subtask') }),
+          h('button', { type: 'button', class: 'icon-btn', 'data-remove-sub': '', title: tr('Remove subtask'), 'aria-label': tr('Remove subtask') },
+            [h('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true' }, [h('path', { d: 'm6 6 12 12M18 6 6 18' })])]),
+        ])));
+      return;
+    }
     $('subtaskList').innerHTML = task.subtasks.map(sub => `<li class="subtask${sub.done ? ' done' : ''}" data-sub="${escapeHtml(sub.id)}">
       <label class="check small"><input type="checkbox" ${sub.done ? 'checked' : ''}><span aria-hidden="true"></span><span class="sr-only">Done</span></label>
       <input type="text" value="${escapeHtml(sub.title)}" maxlength="300" dir="auto" aria-label="Subtask">

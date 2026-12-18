@@ -8,6 +8,9 @@ import {fileURLToPath} from 'node:url';
 export const root = fileURLToPath(new URL('../public_html/', import.meta.url));
 export const dictionaryPath = code => path.join(root, 'assets', 'i18n', `${code}.json`);
 
+const vueOutput = path.join(root, 'assets', 'vue');
+const vueSource = fileURLToPath(new URL('../frontend/src/', import.meta.url));
+
 const ATTRIBUTE = /\b(?:placeholder|title|aria-label|alt)="([^"<>]*?)"/g;
 
 // Strings passed to t() as variables rather than literals.
@@ -44,7 +47,7 @@ export const EXTRA_KEYS = [
 function files(directory, pattern) {
   return fs.readdirSync(directory, {withFileTypes: true}).flatMap(entry => {
     const file = path.join(directory, entry.name);
-    if (entry.isDirectory()) return entry.name === 'music' || entry.name === 'i18n' ? [] : files(file, pattern);
+    if (entry.isDirectory()) return entry.name === 'music' || entry.name === 'i18n' || file === vueOutput ? [] : files(file, pattern);
     return pattern.test(entry.name) ? [file] : [];
   });
 }
@@ -177,6 +180,11 @@ export function collectKeys() {
     for (const key of callKeys(source)) add(key, file);
     // Markup inside JS strings is translated by lifeOsI18n.apply().
     for (const text of literalTexts(source)) if (/[<>]|="/.test(text)) for (const key of markupKeys(`>${text}<`)) add(key, file);
+  }
+  // Vue translates in its templates/composables; scan the source, not its
+  // compiled runtime or vendor code under public_html/assets/vue.
+  for (const file of files(vueSource, /\.(?:vue|ts)$/)) {
+    for (const key of callKeys(fs.readFileSync(file, 'utf8'))) add(key, file);
   }
   for (const key of EXTRA_KEYS) add(key, 'tests/i18n-keys.mjs');
   // Currency names are shown through t() in Settings.

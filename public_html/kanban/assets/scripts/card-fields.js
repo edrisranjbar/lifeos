@@ -1,5 +1,25 @@
 function renderCustomFields() {
   const container = $('cardCustomFields');
+  const vue = globalThis.lifeOsVue;
+  if (vue) {
+    const { h, render, Fragment } = vue;
+    const { t } = window.lifeOsI18n;
+    render(h(Fragment, state.draftCustomFields.map(field => h('div', { key: field.id, class: 'custom-field-row' }, [
+      h('input', {
+        class: 'input', value: field.name, maxlength: 60, placeholder: t('Field name'),
+        'aria-label': t('Custom field name'), onInput: event => { field.name = event.currentTarget.value; },
+      }),
+      h('input', {
+        class: 'input', value: field.value, maxlength: 500, placeholder: t('Value'),
+        'aria-label': t('Custom field value'), onInput: event => { field.value = event.currentTarget.value; },
+      }),
+      h('button', {
+        type: 'button', class: 'btn-ghost', 'aria-label': t("Remove {value0}", { value0: field.name || 'custom field' }),
+        onClick: () => { state.draftCustomFields = state.draftCustomFields.filter(other => other.id !== field.id); renderCustomFields(); },
+      }, t('Remove')),
+    ]))), container);
+    return;
+  }
   container.replaceChildren();
   state.draftCustomFields.forEach(field => {
     const row = document.createElement('div');
@@ -23,8 +43,21 @@ function renderCustomFields() {
 
 function renderCardActivity(card) {
   const container = $('cardComments');
-  container.replaceChildren();
-  (card.comments || []).slice().reverse().forEach(comment => {
+  const comments = (card.comments || []).slice().reverse();
+  const vue = globalThis.lifeOsVue;
+  if (vue) {
+    const { h, render, Fragment } = vue;
+    render(h(Fragment, comments.map(comment => h('article', { key: comment.id, class: 'trello-comment' }, [
+      h('span', { class: 'comment-avatar' }, 'E'),
+      h('div', [
+        h('strong', window.lifeOsI18n.t('You')),
+        h('time', { datetime: new Date(comment.createdAt).toISOString() }, new Date(comment.createdAt).toLocaleString(window.lifeOsI18n.locale())),
+        h('p', { dir: 'auto' }, comment.text),
+      ]),
+    ]))), container);
+  } else {
+    container.replaceChildren();
+    comments.forEach(comment => {
     const row = document.createElement('article');
     row.className = 'trello-comment';
     const avatar = document.createElement('span');
@@ -42,7 +75,8 @@ function renderCardActivity(card) {
     content.append(author, date, message);
     row.append(avatar, content);
     container.append(row);
-  });
+    });
+  }
   const dates = [];
   if (card.createdAt) dates.push(window.lifeOsI18n.t('Created {date}',{date:new Date(card.createdAt).toLocaleString(window.lifeOsI18n.locale())}));
   if (card.updatedAt) dates.push(window.lifeOsI18n.t('Last updated {date}',{date:new Date(card.updatedAt).toLocaleString(window.lifeOsI18n.locale())}));

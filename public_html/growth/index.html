@@ -1,6 +1,8 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Growth · Edi Life OS</title><script src="/assets/storage.js?v=workspace-dates-1"></script><script src="/assets/dates.js?v=workspace-dates-1"></script><script src="/assets/i18n.js?v=workspace-dates-1"></script><link rel="stylesheet" href="../assets/base.css"><link rel="stylesheet" href="style.css?v=issue19-1"><link rel="stylesheet" href="review-stepper.css?v=issue19-1"></head>
-<body><main class="growth">
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Growth · Edi Life OS</title><script src="/assets/storage.js?v=workspace-dates-1"></script><script src="/assets/dates.js?v=workspace-dates-1"></script><script src="/assets/i18n.js?v=workspace-vue-1"></script><link rel="stylesheet" href="../assets/base.css"><link rel="stylesheet" href="style.css?v=issue19-1"><link rel="stylesheet" href="review-stepper.css?v=issue19-1"></head>
+<body>
+<div data-lifeos-vue-view="growth" style="display:contents">
+<main class="growth">
   <header class="hero">
     <div class="hero-copy"><span class="eyebrow">A life with intention</span><h1>Grow in every direction.</h1><p>Connect your long-term direction to the small things you do today.</p></div>
     <div class="actions"><button id="refresh" class="icon-btn" aria-label="Refresh" title="Refresh"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg></button><button id="reviewBtn" class="primary">Start a review</button></div>
@@ -30,4 +32,6 @@
   </div>
   <footer class="review-modal-footer"><p id="reviewError" role="alert"></p><div class="review-footer-row"><div class="review-footer-status"><span id="reviewStepLabel" aria-live="polite"></span><div id="reviewProgress" role="progressbar" aria-label="Review position" aria-valuemin="1" aria-valuemax="8" aria-valuenow="1"><span id="reviewProgressFill"></span></div></div><div class="review-footer-actions"><button type="button" id="reviewBack">← Back</button><button type="button" id="reviewNext" class="primary">Begin review →</button><button type="submit" class="primary" id="saveReview" hidden>Save review</button></div></div></footer>
 </form></dialog>
-<script type="module" src="app.js?v=goal-uuid-1"></script></body></html>
+</div>
+<script src="/assets/vue/workspace-views.js?v=workspace-vue-1"></script>
+<script type="module" src="app.js?v=workspace-vue-1"></script></body></html>

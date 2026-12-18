@@ -69,8 +69,17 @@ function renderLabelOptions() {
 function renderSelectedCardLabels() {
   const board = getBoard(state.cardModal.boardId);
   const container = $('cardSelectedLabels');
+  const selected = (board?.labelDefs || []).filter(label => state.draftLabelIds.includes(label.id));
+  const vue = globalThis.lifeOsVue;
+  if (vue) {
+    const { h, render, Fragment } = vue;
+    render(h(Fragment, selected.map(label => h('span', {
+      key: label.id, style: { background: safeLabelColor(label.color), color: labelTextColor(label.color) },
+    }, label.name))), container);
+    return;
+  }
   container.replaceChildren();
-  (board?.labelDefs || []).filter(label => state.draftLabelIds.includes(label.id)).forEach(label => {
+  selected.forEach(label => {
     const chip = document.createElement('span');
     chip.textContent = label.name;
     chip.style.background = safeLabelColor(label.color);
@@ -101,7 +110,30 @@ function renderChecklist() {
   state.draftChecklists.forEach(list => {
     const group = document.createElement('section');
     group.className = 'named-checklist';
-    group.innerHTML = '<div class="trello-section-heading"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="m8 12 3 3 5-6"/></svg><input class="checklist-name" maxlength="60" /><button type="button" class="delete-checklist">Delete</button></div><div class="checklist-progress-row"><span></span><progress max="100" value="0"></progress></div><div class="checklist-items"></div><button type="button" class="checklist-open-add">Add an item</button><div class="checklist-item-composer" hidden><textarea class="input" rows="2" maxlength="120" placeholder="Add an item…"></textarea><div><button type="button" class="btn-primary">Add</button><button type="button" class="btn-ghost">Cancel</button></div></div>';
+    const vue = globalThis.lifeOsVue;
+    const { t } = window.lifeOsI18n;
+    if (vue) {
+      const { h, render, Fragment } = vue;
+      render(h(Fragment, [
+        h('div', { class: 'trello-section-heading' }, [
+          h('svg', { viewBox: '0 0 24 24' }, [
+            h('rect', { x: 4, y: 4, width: 16, height: 16, rx: 2 }), h('path', { d: 'm8 12 3 3 5-6' }),
+          ]),
+          h('input', { class: 'checklist-name', maxlength: 60 }),
+          h('button', { type: 'button', class: 'delete-checklist' }, t("Delete")),
+        ]),
+        h('div', { class: 'checklist-progress-row' }, [h('span'), h('progress', { max: 100, value: 0 })]),
+        h('div', { class: 'checklist-items' }),
+        h('button', { type: 'button', class: 'checklist-open-add' }, t("Add an item")),
+        h('div', { class: 'checklist-item-composer', hidden: true }, [
+          h('textarea', { class: 'input', rows: 2, maxlength: 120, placeholder: t("Add an item…") }),
+          h('div', [
+            h('button', { type: 'button', class: 'btn-primary' }, t("Add")),
+            h('button', { type: 'button', class: 'btn-ghost' }, t("Cancel")),
+          ]),
+        ]),
+      ]), group);
+    } else group.innerHTML = '<div class="trello-section-heading"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="m8 12 3 3 5-6"/></svg><input class="checklist-name" maxlength="60" /><button type="button" class="delete-checklist">Delete</button></div><div class="checklist-progress-row"><span></span><progress max="100" value="0"></progress></div><div class="checklist-items"></div><button type="button" class="checklist-open-add">Add an item</button><div class="checklist-item-composer" hidden><textarea class="input" rows="2" maxlength="120" placeholder="Add an item…"></textarea><div><button type="button" class="btn-primary">Add</button><button type="button" class="btn-ghost">Cancel</button></div></div>';
     const name = group.querySelector('.checklist-name');
     name.value = list.title;
     name.setAttribute('aria-label', window.lifeOsI18n.t('Checklist title'));
@@ -132,7 +164,9 @@ function renderChecklist() {
       input.addEventListener('change', () => { if (!item.text.trim()) { item.text = 'Untitled item'; input.value = item.text; } persistCardChecklists(); });
       const remove = document.createElement('button');
       remove.type = 'button'; remove.className = 'checklist-remove-item';
-      remove.innerHTML = '<svg viewBox="0 0 24 24"><path d="M4 6h16M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7M14 10v7"/></svg>';
+      const removePath = 'M4 6h16M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7M14 10v7';
+      if (vue) vue.render(vue.h('svg', { viewBox: '0 0 24 24' }, [vue.h('path', { d: removePath })]), remove);
+      else remove.innerHTML = `<svg viewBox="0 0 24 24"><path d="${removePath}"/></svg>`;
       remove.setAttribute('aria-label', window.lifeOsI18n.t("Remove {value0}",{value0:item.text}));
       remove.addEventListener('click', () => { list.items = list.items.filter(entry => entry.id !== item.id); persistCardChecklists(); renderChecklist(); });
       row.append(check, input, remove);

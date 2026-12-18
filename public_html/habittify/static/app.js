@@ -1,3 +1,10 @@
+const { h: habitEl, render: patchHabits, Fragment: habitsFragment } = globalThis.lifeOsVue || globalThis.lifeOsPlanningDom || {};
+const renderedHabitRoots = new WeakSet();
+function habitChildren(el, nodes) {
+  if (!renderedHabitRoots.has(el)) { el.replaceChildren(); renderedHabitRoots.add(el); }
+  patchHabits(habitEl(habitsFragment, null, nodes), el);
+}
+
 const JALALI_MONTHS = [
   "Farvardin",
   "Ordibehesht",
@@ -288,9 +295,12 @@ function renderDailyProgress() {
     completed += count; possible += eligible.length; if (count) activeDays++;
     const pct = eligible.length ? Math.round(count / eligible.length * 100) : 0;
     const weekday = window.lifeOsI18n.date(date, {weekday:'short'});
-    bars.push(`<div class="week-day ${offset === 0 ? 'is-today' : ''}" title="${escapeHtml(t('{date}: {done}/{total} completed', { date: window.lifeOsI18n.digits(key), done: number(count), total: number(eligible.length) }))}"><div class="week-bar"><span style="height:${pct}%"></span></div><small>${weekday}</small></div>`);
+    bars.push(habitEl('div', {
+      key: key, class: ['week-day', { 'is-today': offset === 0 }],
+      title: t('{date}: {done}/{total} completed', { date: window.lifeOsI18n.digits(key), done: number(count), total: number(eligible.length) }),
+    }, [habitEl('div', { class: 'week-bar' }, [habitEl('span', { style: { height: `${pct}%` } })]), habitEl('small', null, weekday)]));
   }
-  $('weekBars').innerHTML = bars.join('');
+  habitChildren($('weekBars'), bars);
   $('weekCompletion').textContent = possible ? pctText(Math.round(completed / possible * 100)) : '—';
   $('weekCheckins').textContent = number(completed);
   $('weekActiveDays').textContent = `${number(activeDays)} / ${number(7)}`;
@@ -321,81 +331,40 @@ function setDoneLocal(habitId, iso, done) {
 }
 
 function renderHabitList() {
-  $("habitCount").textContent = t("{count} active", { count: number(state.habits.length) });
-  const list = $("habitList");
-  if (!state.habits.length) {
-    list.innerHTML = `<div class="empty-state">${escapeHtml(t("No habits yet. Add your first habit above."))}</div>`;
-    return;
-  }
-
-  list.innerHTML = state.habits.map((habit) => `
-    <article class="habit-item">
-      <div class="habit-name">${escapeHtml(habit.name)}</div>
-      <button class="icon-btn habit-edit" data-edit="${habit.id}" title="${escapeHtml(t("Edit habit"))}" aria-label="${escapeHtml(t("Edit {name}", { name: habit.name }))}">⋯</button>
-    </article>
-  `).join("");
-
-  list.querySelectorAll("[data-edit]").forEach((button) => {
-    button.addEventListener("click", () =>
-      openEditDialog(Number(button.dataset.edit)),
-    );
-  });
+  $('habitCount').textContent = t('{count} active', { count: number(state.habits.length) });
+  habitChildren($('habitList'), state.habits.length ? state.habits.map(habit => habitEl('article', { key: habit.id, class: 'habit-item' }, [
+    habitEl('div', { class: 'habit-name' }, habit.name),
+    habitEl('button', { type: 'button', class: 'icon-btn habit-edit', 'data-edit': habit.id, title: t('Edit habit'),
+      'aria-label': t('Edit {name}', { name: habit.name }), onClick: () => openEditDialog(habit.id) }, '⋯'),
+  ])) : [habitEl('div', { class: 'empty-state' }, t('No habits yet. Add your first habit above.'))]);
 }
 
 function renderCategorySelect(selectEl, selectedValue) {
-  const options = [`<option value="">${escapeHtml(t("Uncategorized"))}</option>`].concat(
-    state.categories.map(
-      (cat) =>
-        `<option value="${escapeHtml(cat.name)}">${escapeHtml(cat.name)}</option>`,
-    ),
-  );
-  selectEl.innerHTML = options.join("");
-  selectEl.value = state.categories.some((cat) => cat.name === selectedValue)
-    ? selectedValue
-    : "";
+  habitChildren(selectEl, [
+    habitEl('option', { key: 'uncategorized', value: '' }, t('Uncategorized')),
+    ...state.categories.map(cat => habitEl('option', { key: cat.id, value: cat.name }, cat.name)),
+  ]);
+  selectEl.value = state.categories.some(cat => cat.name === selectedValue) ? selectedValue : '';
 }
 
 function renderCategoryList() {
-  $("categoryCount").textContent = t("{count} categories", { count: number(state.categories.length) });
-  const list = $("categoryList");
-  if (!state.categories.length) {
-    list.innerHTML = `<div class="empty-state">${escapeHtml(t("No categories yet. Add one above."))}</div>`;
-    return;
-  }
-
-  const usage = {};
-  state.habits.forEach((habit) => {
-    if (habit.category)
-      usage[habit.category] = (usage[habit.category] || 0) + 1;
+  $('categoryCount').textContent = t('{count} categories', { count: number(state.categories.length) });
+  const usage = new Map();
+  state.habits.forEach(habit => {
+    if (habit.category) usage.set(habit.category, (usage.get(habit.category) || 0) + 1);
   });
-
-  list.innerHTML = state.categories
-    .map(
-      (cat) => `
-    <div class="category-item">
-      <div>
-        <span class="category-name">${escapeHtml(cat.name)}</span>
-        <span class="category-usage">${escapeHtml(t(usage[cat.name] === 1 ? "{count} habit" : "{count} habits", { count: number(usage[cat.name] || 0) }))}</span>
-      </div>
-      <div class="category-actions">
-        <button class="ghost-btn" data-rename-cat="${cat.id}">${escapeHtml(t("Rename"))}</button>
-        <button class="ghost-btn danger-text" data-delete-cat="${cat.id}">${escapeHtml(t("Delete"))}</button>
-      </div>
-    </div>
-  `,
-    )
-    .join("");
-
-  list.querySelectorAll("[data-rename-cat]").forEach((button) => {
-    button.addEventListener("click", () =>
-      renameCategory(Number(button.dataset.renameCat)),
-    );
-  });
-  list.querySelectorAll("[data-delete-cat]").forEach((button) => {
-    button.addEventListener("click", () =>
-      deleteCategory(Number(button.dataset.deleteCat)),
-    );
-  });
+  habitChildren($('categoryList'), state.categories.length ? state.categories.map(cat => habitEl('div',
+    { key: cat.id, class: 'category-item' }, [
+      habitEl('div', null, [
+        habitEl('span', { class: 'category-name' }, cat.name),
+        habitEl('span', { class: 'category-usage' }, t(usage.get(cat.name) === 1 ? '{count} habit' : '{count} habits', { count: number(usage.get(cat.name) || 0) })),
+      ]),
+      habitEl('div', { class: 'category-actions' }, [
+        habitEl('button', { type: 'button', class: 'ghost-btn', 'data-rename-cat': cat.id, onClick: () => renameCategory(cat.id) }, t('Rename')),
+        habitEl('button', { type: 'button', class: 'ghost-btn danger-text', 'data-delete-cat': cat.id, onClick: () => deleteCategory(cat.id) }, t('Delete')),
+      ]),
+    ],
+  )) : [habitEl('div', { class: 'empty-state' }, t('No categories yet. Add one above.'))]);
 }
 
 async function renameCategory(id) {
@@ -447,10 +416,9 @@ function renderActivityGrid() {
   const totalHabits = state.habits.length;
   const leadingBlanks = start.getDay();
 
-  let html = "";
-  for (let i = 0; i < leadingBlanks; i++) {
-    html += `<div class="activity-cell is-empty"></div>`;
-  }
+  const cells = Array.from({ length: leadingBlanks }, (_, i) =>
+    habitEl('div', { key: 'empty-' + i, class: 'activity-cell is-empty' }));
+
 
   const dayCount = Math.round((end - start) / 86400000) + 1;
   for (let i = 0; i < dayCount; i++) {
@@ -462,10 +430,10 @@ function renderActivityGrid() {
     ).length;
     const level = activityLevel(doneCount, totalHabits);
     const label = `${dayLabel(date)} · ${t("{done}/{total} done", { done: number(doneCount), total: number(totalHabits) })}`;
-    html += `<div class="activity-cell level-${level}" title="${escapeHtml(label)}"></div>`;
+    cells.push(habitEl('div', { key: iso, class: ['activity-cell', 'level-' + level], title: label }));
   }
 
-  $("activityGrid").innerHTML = html;
+  habitChildren($("activityGrid"), cells);
   $("activitySubtitle").textContent =
     `${monthLabel(state.month)} · ${window.lifeOsI18n.digits(toISODate(start))} ${window.lifeOsI18n.dir() === "rtl" ? "←" : "→"} ${window.lifeOsI18n.digits(toISODate(end))}`;
 }
@@ -479,32 +447,28 @@ function renderTodayList() {
   const todayIso = toISODate(workspaceToday());
   $("todayDateLabel").textContent = dayLabel(workspaceToday());
 
-  const list = $("todayList");
   renderDailyProgress();
-  if (!state.habits.length) {
-    list.innerHTML = `<div class="empty-state"><span class="empty-symbol" aria-hidden="true">◇</span><strong>${escapeHtml(t("Begin with something small"))}</strong>${escapeHtml(t("Read one page. Take a short walk."))}<br>${escapeHtml(t("Create a habit you can repeat."))}</div>`;
-    return;
-  }
-
-  list.innerHTML = state.habits
-    .map((habit) => {
-      const done = (state.recentLogs[todayIso] || []).map(Number).includes(habit.id);
-      return `
-      <div class="today-item ${done ? "done" : ""}" data-today-habit="${habit.id}">
-        <button class="today-check ${done ? "done" : ""}" data-toggle-today="${habit.id}" aria-label="${escapeHtml(t(done ? "Uncheck {name} for today" : "Complete {name} for today", { name: habit.name }))}" aria-pressed="${done}">✓</button>
-        <div><span class="today-name" dir="auto">${escapeHtml(habit.name)}</span><span class="today-meta">${escapeHtml(habit.category || t("Daily practice"))}</span></div>
-        <button class="icon-btn" data-edit-today="${habit.id}" aria-label="${escapeHtml(t("Edit {name}", { name: habit.name }))}">⋯</button>
-      </div>
-    `;
-    })
-    .join("");
-
-  list.querySelectorAll("[data-toggle-today]").forEach((button) => {
-    button.addEventListener("click", () =>
-      toggleToday(Number(button.dataset.toggleToday)),
-    );
-  });
-  list.querySelectorAll('[data-edit-today]').forEach(button => button.addEventListener('click', () => openEditDialog(Number(button.dataset.editToday))));
+  const completed = new Set((state.recentLogs[todayIso] || []).map(Number));
+  habitChildren($('todayList'), state.habits.length ? state.habits.map(habit => {
+    const done = completed.has(habit.id);
+    return habitEl('div', { key: habit.id, class: ['today-item', { done }], 'data-today-habit': habit.id }, [
+      habitEl('button', { type: 'button', class: ['today-check', { done }], 'data-toggle-today': habit.id,
+        'aria-label': t(done ? 'Uncheck {name} for today' : 'Complete {name} for today', { name: habit.name }),
+        'aria-pressed': String(done), onClick: () => toggleToday(habit.id),
+      }, '✓'),
+      habitEl('div', null, [
+        habitEl('span', { class: 'today-name', dir: 'auto' }, habit.name),
+        habitEl('span', { class: 'today-meta' }, habit.category || t('Daily practice')),
+      ]),
+      habitEl('button', { type: 'button', class: 'icon-btn', 'data-edit-today': habit.id,
+        'aria-label': t('Edit {name}', { name: habit.name }), onClick: () => openEditDialog(habit.id),
+      }, '⋯'),
+    ]);
+  }) : [habitEl('div', { class: 'empty-state' }, [
+    habitEl('span', { class: 'empty-symbol', 'aria-hidden': 'true' }, '◇'),
+    habitEl('strong', null, t('Begin with something small')),
+    t('Read one page. Take a short walk.'), habitEl('br'), t('Create a habit you can repeat.'),
+  ])]);
 }
 
 async function toggleToday(habitId) {
@@ -514,11 +478,13 @@ async function toggleToday(habitId) {
   const button = document.querySelector(`[data-toggle-today="${habitId}"]`);
   if (button?.disabled) return;
   if (button) button.disabled = true;
+  const done = (state.recentLogs[todayIso] || []).map(Number).includes(habitId);
   let data;
   try { data = await api("/api/logs/toggle", {
     method: "POST",
-    body: JSON.stringify({ habit_id: habitId, date: todayIso, done: !isDone(habitId, todayIso) }),
+    body: JSON.stringify({ habit_id: habitId, date: todayIso, done: !done }),
   }); } catch (error) { showToast(error.message); if (button) button.disabled = false; return; }
+  if (button) button.disabled = false;
   setDoneLocal(habitId, todayIso, data.done);
   renderTodayList();
   if (sameMonth(state.month, monthOf(workspaceToday()))) {
@@ -537,67 +503,40 @@ function renderTable() {
   renderTodayList();
 
   if (!state.habits.length) {
-    table.innerHTML = `<tbody><tr><td class="empty-state">${escapeHtml(t("No habits yet. Use “Add habit” above to start tracking."))}</td></tr></tbody>`;
+    habitChildren(table, [habitEl('tbody', null, [habitEl('tr', null, [habitEl('td', { class: 'empty-state' }, t('No habits yet. Use “Add habit” above to start tracking.'))])])]);
     renderStats(days);
     return;
   }
-
   const todayIso = toISODate(workspaceToday());
-  const head = `
-    <caption class="sr-only">${escapeHtml(t("Habits and daily completion for {month}", { month: monthLabel(state.month) }))}</caption>
-    <thead>
-      <tr>
-        <th scope="col">${escapeHtml(t("Habit"))}</th>
-        ${days
-          .map(
-            (day) => `
-          <th scope="col" class="${day.iso === todayIso ? "today-head" : ""}" aria-label="${escapeHtml(dayLabel(day.date))}, ${escapeHtml(t(WEEKDAYS_SHORT[day.weekday]))}">
-            <div class="day-num">${plain(day.d)}</div>
-            <div class="day-name">${escapeHtml(t(WEEKDAYS_SHORT[day.weekday]))}</div>
-          </th>
-        `,
-          )
-          .join("")}
-      </tr>
-    </thead>
-  `;
-
-  const body = `
-    <tbody>
-      ${state.habits
-        .map(
-          (habit) => `
-        <tr>
-          <th scope="row" class="habit-label-cell">
-            <div class="habit-label">
-              <span class="mini-dot"></span>
-              <span class="table-label-text">
-                <strong>${escapeHtml(habit.name)}</strong>
-                <small>${escapeHtml(habit.category || t("Uncategorized"))}</small>
-              </span>
-            </div>
-          </th>
-          ${days
-            .map((day) => {
-              const done = isDone(habit.id, day.iso);
-              return `
-              <td class="check-cell">
-                <button class="check-btn ${done ? "done" : ""}" data-habit="${habit.id}" data-date="${day.iso}" aria-label="${escapeHtml(habit.name)}, ${escapeHtml(dayLabel(day.date))}" aria-pressed="${done}" title="${escapeHtml(dayLabel(day.date))}"></button>
-              </td>
-            `;
-            })
-            .join("")}
-        </tr>
-      `,
-        )
-        .join("")}
-    </tbody>
-  `;
-
-  table.innerHTML = head + body;
-  table.querySelectorAll(".check-btn").forEach((button) => {
-    button.addEventListener("click", () => toggleCell(button));
-  });
+  habitChildren(table, [
+    habitEl('caption', { class: 'sr-only' }, t('Habits and daily completion for {month}', { month: monthLabel(state.month) })),
+    habitEl('thead', null, [habitEl('tr', null, [
+      habitEl('th', { scope: 'col' }, t('Habit')),
+      ...days.map(day => habitEl('th', { key: day.iso, scope: 'col', class: { 'today-head': day.iso === todayIso },
+        'aria-label': `${dayLabel(day.date)}, ${t(WEEKDAYS_SHORT[day.weekday])}`,
+      }, [
+        habitEl('div', { class: 'day-num' }, plain(day.d)),
+        habitEl('div', { class: 'day-name' }, t(WEEKDAYS_SHORT[day.weekday])),
+      ])),
+    ])]),
+    habitEl('tbody', null, state.habits.map(habit => habitEl('tr', { key: habit.id }, [
+      habitEl('th', { scope: 'row', class: 'habit-label-cell' }, [habitEl('div', { class: 'habit-label' }, [
+        habitEl('span', { class: 'mini-dot' }), habitEl('span', { class: 'table-label-text' }, [
+          habitEl('strong', null, habit.name), habitEl('small', null, habit.category || t('Uncategorized')),
+        ]),
+      ])]),
+      ...days.map(day => {
+        const done = isDone(habit.id, day.iso);
+        const date = dayLabel(day.date);
+        return habitEl('td', { key: day.iso, class: 'check-cell' }, [
+          habitEl('button', { type: 'button', class: ['check-btn', { done }], 'data-habit': habit.id, 'data-date': day.iso,
+            'aria-label': `${habit.name}, ${date}`, 'aria-pressed': String(done), title: date,
+            onClick: event => toggleCell(event.currentTarget),
+          }),
+        ]);
+      }),
+    ]))),
+  ]);
   renderStats(days);
 }
 
@@ -606,7 +545,6 @@ async function toggleCell(button) {
   button.disabled = true;
   const habitId = Number(button.dataset.habit);
   const date = button.dataset.date;
-  const habit = state.habits.find((item) => item.id === habitId);
   let data;
   try { data = await api("/api/logs/toggle", {
     method: "POST",
@@ -614,11 +552,7 @@ async function toggleCell(button) {
   }); } catch (error) { showToast(error.message); button.disabled = false; return; }
   button.disabled = false;
   setDoneLocal(habitId, date, data.done);
-  button.classList.toggle("done", data.done);
-  button.setAttribute("aria-pressed", String(data.done));
-  renderStats(monthDays(state.month));
-  if (date === toISODate(workspaceToday())) renderTodayList();
-  else renderDailyProgress();
+  renderTable();
   await loadActivity();
   renderActivityGrid();
 }
@@ -692,7 +626,6 @@ async function deleteCurrentHabit() {
   showToast(t("Habit removed"));
 }
 
-const escapeHtml = globalThis.lifeOsHtml.escapeHtml;
 
 function sanitizeColor() {
   return "#64748b";
@@ -793,6 +726,11 @@ function bindEvents() {
 }
 
 async function boot() {
+  if (!habitEl || !patchHabits) {
+    showToast(t('Unable to load your workspace. Reload to retry.'));
+    document.querySelectorAll('button, input, select').forEach(control => { control.disabled = true; });
+    return;
+  }
   state.calendar = readCalendar();
   let zone = window.lifeOsDates.timezone();
   state.month = monthOf(workspaceToday());

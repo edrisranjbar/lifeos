@@ -43,8 +43,8 @@ test('does not silently use weak randomness if browser crypto is missing', () =>
 
 test('both goal pages load the compatibility helper and Growth uses it for new records', () => {
   const html = read('goals/index.html');
-  assert.match(html, /record-uuid\.js\?v=goal-uuid-1" defer[^]*assets\/scripts\/app\.js\?v=goal-uuid-1" defer/);
-  assert.match(read('growth/index.html'), /src="app\.js\?v=goal-uuid-1"/);
+  assert.match(html, /record-uuid\.js\?v=goal-uuid-1" defer[^]*assets\/scripts\/app\.js\?v=[^"]+" defer/);
+  assert.match(read('growth/index.html'), /src="app\.js\?v=[^"]+"/);
   assert.match(growthSource, /import '\.\.\/assets\/record-uuid\.js\?v=goal-uuid-1'/);
   assert.match(growthSource, /id:editing\?\.id\|\|globalThis\.lifeOsRecordUuid\(\)/);
   assert.match(growthSource, /id:globalThis\.lifeOsRecordUuid\(\),cadence:/);

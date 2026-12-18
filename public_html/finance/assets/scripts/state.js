@@ -149,12 +149,12 @@ function switchPeriod(periodName) {
 function renderPeriodSelector() {
   const select = document.getElementById("periodSelect");
   if (!select) return;
-  select.innerHTML = Object.keys(periods)
-    .map(
-      (period) =>
-        `<option value="${esc(period)}" ${period === activePeriod ? "selected" : ""}>${esc(period)}</option>`,
-    )
-    .join("") + '<option value="" disabled>────────</option><option value="__create_period__">' + esc(__t('Create period…')) + '</option>';
+  renderLedgerView(select, [
+    ...Object.keys(periods).map(period => h("option", { key: period, value: period }, period)),
+    h("option", { key: "separator", value: "", disabled: true }, "────────"),
+    h("option", { key: "create", value: "__create_period__" }, __t("Create period…")),
+  ]);
+  select.value = activePeriod;
 }
 
 const FINANCE_MONTHS = ['فروردین', 'اردیبهشت', 'خرداد', 'تیر', 'مرداد', 'شهریور', 'مهر', 'آبان', 'آذر', 'دی', 'بهمن', 'اسفند'];

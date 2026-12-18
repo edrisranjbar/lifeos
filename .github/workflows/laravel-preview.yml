@@ -7,6 +7,7 @@ on:
       - 'lib/**'
       - 'db.php'
       - 'public_html/**'
+      - 'frontend/**'
       - 'config.example.php'
       - '.github/workflows/laravel-preview.yml'
   workflow_dispatch:
@@ -37,8 +38,13 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: Build Vue workspace for the signed-in asset checks
+        run: |
+          npm ci --prefix frontend
+          npm run build --prefix frontend
       - run: composer install --working-dir=laravel --no-interaction --prefer-dist
       - run: find laravel/app laravel/bootstrap laravel/routes -name '*.php' -print0 | xargs -0 -n1 php -l
       - run: bash laravel/tests/run-http-contract.sh
         env:
+          LIFEOS_TEST_VUE_ASSETS: '1'
           LIFEOS_TEST_DB_PASSWORD: fixture-only-password

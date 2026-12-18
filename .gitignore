@@ -11,3 +11,5 @@ node_modules/
 /config.test.php
 /vendor/
 /.phpunit.cache/
+
+/public_html/assets/vue/

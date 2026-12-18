@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <script src="/assets/storage.js?v=workspace-dates-1"></script><script src="/assets/dates.js?v=workspace-dates-1"></script>
-  <script src="/assets/i18n.js?v=workspace-dates-1"></script>
+  <script src="/assets/i18n.js?v=workspace-vue-1"></script>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Plan everyday tasks with subtasks, due dates, priorities and lists.">
@@ -14,7 +14,8 @@
   <script src="/assets/html-escape.js?v=issue19-1"></script>
 </head>
 <body>
-  <main class="app">
+<div data-lifeos-vue-view="todo" style="display:contents">
+<main class="app">
     <header class="page-header">
       <div class="page-title">
         <div class="title-line">
@@ -159,6 +160,8 @@
   </main>
   <button type="button" class="sidebar-backdrop" id="sidebarBackdrop" aria-label="Close lists" tabindex="-1" hidden></button>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
-  <script src="static/app.js?v=workspace-dates-1" defer></script>
+</div>
+<script src="/assets/vue/workspace-views.js?v=workspace-vue-1"></script>
+<script src="static/app.js?v=workspace-vue-1" defer></script>
 </body>
 </html>

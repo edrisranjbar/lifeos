@@ -1,4 +1,4 @@
-// SMART Goals — vanilla JS, persisted through the MySQL state service.
+// SMART Goals, persisted through the existing canonical workspace storage.
 const $ = (id) => document.getElementById(id);
 const $$ = (sel) => document.querySelectorAll(sel);
 
@@ -90,6 +90,33 @@ function readWizardMeasures() {
 
 function renderWizardMeasures() {
   const container = $('wizardMeasures');
+  if (window.lifeOsVue) {
+    const { h } = window.lifeOsVue;
+    const field = (measure, key, title, attrs) => h('label', { class: 'field' }, [
+      h('span', tr(title)), h('input', { class: 'input', 'data-measure': key, value: measure[key] ?? '', ...attrs }),
+    ]);
+    vueGoalOutlet(container, state.wizard.measures.map((measure, index) => {
+      const id = measure.id || uid();
+      const number = num(index + 1);
+      const numeric = { type: 'number', step: 'any', min: 0 };
+      return h('div', { key: id, class: 'measure-editor', 'data-id': id }, [
+        h('div', { class: 'measure-heading' }, [
+          h('strong', tr('Measure {number}', { number })),
+          h('button', { type: 'button', class: 'icon-btn', 'aria-label': tr('Remove measure {number}', { number }), onClick: () => {
+            state.wizard.measures = readWizardMeasures().filter(item => item.id !== id);
+            renderWizardMeasures(); persistWizardDraft();
+          } }, '×'),
+        ]),
+        field(measure, 'metric', 'Success measure', { maxlength: 120, placeholder: tr('e.g. Books read') }),
+        h('div', { class: 'measure-values' }, [
+          field(measure, 'current', 'Current value', { ...numeric, placeholder: tr('Not recorded') }),
+          field(measure, 'target', 'Target value', { ...numeric, placeholder: tr('e.g. 12') }),
+          field(measure, 'unit', 'Unit', { maxlength: 20, placeholder: tr('e.g. books') }),
+        ]),
+      ]);
+    }));
+    return;
+  }
   container.replaceChildren();
   state.wizard.measures.forEach((measure, index) => {
     const row = document.createElement('div');
@@ -108,6 +135,44 @@ function renderWizardMeasures() {
 
 function renderDetailMeasures(goal) {
   const container = $('detailMeasures');
+  if (window.lifeOsVue) {
+    const { h } = window.lifeOsVue;
+    const measures = goal.progressSource === 'habit' ? [] : goalMeasures(goal);
+    container.hidden = !measures.length;
+    vueGoalOutlet(container, measures.length ? [
+      h('h4', tr('Success measures')),
+      ...measures.map((measure, index) => {
+        const number = num(index + 1);
+        const label = measure.metric
+          ? tr('Current value for {name}', { name: measure.metric })
+          : tr('Current value for measure {number}', { number });
+        const target = measure.target != null
+          ? tr('Target: {value}', { value: num(measure.target) + (measure.unit ? ' ' + measure.unit : '') })
+          : tr('No numeric target');
+        return h('div', { key: measure.id || index, class: 'measure-result' }, [
+          h('div', [
+            h('strong', { 'data-i18n-skip': '' }, measure.metric || tr('Measure {number}', { number })),
+            h('small', target),
+          ]),
+          h('label', { class: 'field' }, [
+            h('span', tr('Current value')),
+            h('input', {
+              class: 'input', type: 'number', min: 0, step: 'any', placeholder: tr('Not recorded'),
+              value: measure.current ?? '', 'aria-label': label,
+              onChange: event => {
+                const input = event.currentTarget;
+                if (!input.checkValidity()) { input.reportValidity(); return; }
+                measures[index].current = input.value === '' ? null : Number(input.value);
+                goal.measures = measures;
+                goal.updatedAt = Date.now(); save(); render(); renderDetailProgress(goal); renderDetailMeta(goal);
+              },
+            }),
+          ]),
+        ]);
+      }),
+    ] : []);
+    return;
+  }
   container.replaceChildren();
   const measures = goal.progressSource === "habit" ? [] : goalMeasures(goal);
   container.hidden = !measures.length;
@@ -155,6 +220,16 @@ function formatDate(iso) {
 }
 
 const escapeHtml = globalThis.lifeOsHtml.escapeHtml;
+
+const vueOwnedOutlets = new WeakSet();
+const vueGoalOutlet = (element, nodes) => {
+  const { h, render, Fragment } = window.lifeOsVue;
+  if (!vueOwnedOutlets.has(element)) {
+    element.replaceChildren();
+    vueOwnedOutlets.add(element);
+  }
+  render(h(Fragment, null, nodes), element);
+};
 
 function calcProgress(goal) { return progressResult(goal).pct; }
 function isCompleted(goal) { return progressResult(goal).pct === 100; }
@@ -217,6 +292,15 @@ function renderCategoryFilter() {
   const sel = $("categoryFilter");
   const current = state.filters.category;
   const cats = uniqueCategories();
+  if (window.lifeOsVue) {
+    const { h } = window.lifeOsVue;
+    vueGoalOutlet(sel, [
+      h('option', { key: '', value: '' }, tr('All categories')),
+      ...cats.map(c => h('option', { key: c, value: c, 'data-i18n-skip': '' }, c)),
+    ]);
+    sel.value = current;
+    return;
+  }
   sel.innerHTML = `<option value="">${escapeHtml(tr("All categories"))}</option>` +
     cats.map((c) => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join("");
   sel.value = current;
@@ -232,6 +316,23 @@ function renderStats() {
     if (!measurable.length) return 0;
     return Math.round(measurable.reduce((n, g) => n + (calcProgress(g) ?? 0), 0) / measurable.length);
   })();
+
+  if (window.lifeOsVue) {
+    const { h } = window.lifeOsVue;
+    const div = (cls, child) => h('div', { class: cls }, child);
+    const figures = [
+      ['total', 'Total goals', num(total), '', [h('circle', { cx: 12, cy: 12, r: 9 }), h('circle', { cx: 12, cy: 12, r: 4 }), h('path', { d: 'm15 9 5-5m0 0v4m0-4h-4' })]],
+      ['active', 'Active', num(active), 'accent', [h('path', { d: 'M13 2 4.5 13h7L11 22l8.5-12h-7L13 2Z' })]],
+      ['completed', 'Completed', num(completed), '', [h('path', { d: 'M20 6 9 17l-5-5' })]],
+      ['progress', 'Avg progress', pctText(avgProgress), avgProgress >= 75 ? 'accent' : avgProgress < 25 ? 'warn' : '', [h('path', { d: 'M4 19V9m6 10V5m6 14v-7m4 7H2' })]],
+    ];
+    vueGoalOutlet(row, figures.map(([id, label, value, cls, shape]) =>
+      h('div', { key: id, class: `stat-card stat-${id}` }, [
+        h('span', { class: 'stat-icon', 'aria-hidden': 'true' }, [h('svg', { viewBox: '0 0 24 24' }, shape)]),
+        h('div', null, [div('label', tr(label)), div(['value', cls], value)]),
+      ])));
+    return;
+  }
 
   row.innerHTML = `
     <div class="stat-card stat-total"><span class="stat-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><path d="m15 9 5-5m0 0v4m0-4h-4"/></svg></span><div><div class="label">${escapeHtml(tr("Total goals"))}</div><div class="value">${num(total)}</div></div></div>
@@ -251,6 +352,33 @@ function renderGoals() {
     return true;
   });
   $('goalListCount').textContent = tr(list.length === 1 ? '{count} goal' : '{count} goals', { count: num(list.length) });
+
+  if (window.lifeOsVue) {
+    const { h } = window.lifeOsVue;
+    empty.hidden = Boolean(state.goals.length);
+    if (!state.goals.length) { vueGoalOutlet(main, []); return; }
+    if (!list.length) {
+      vueGoalOutlet(main, [h('p', { class: 'empty-state' }, tr('No goals match these filters.'))]);
+      return;
+    }
+    const ongoing = list.filter(g => effectiveStatus(g) !== 'completed');
+    const completed = list.filter(g => effectiveStatus(g) === 'completed');
+    const grid = goals => h('div', { class: 'goals-grid' }, goals.map(goalCardVNode));
+    vueGoalOutlet(main, [
+      ongoing.length > 0 && h('section', { key: 'ongoing', class: 'goal-section', 'aria-label': tr('Goals') }, [grid(ongoing)]),
+      completed.length > 0 && h('section', { key: 'completed', class: 'goal-section completed-section', 'aria-labelledby': 'completedGoalsHeading' }, [
+        h('header', { class: 'completed-heading' }, [
+          h('div', null, [
+            h('h2', { id: 'completedGoalsHeading' }, [tr('Completed'), ' ', h('span', { 'aria-hidden': 'true' }, '🎉')]),
+            h('p', tr('Take a moment to celebrate how far you have come.')),
+          ]),
+          h('span', { class: 'completed-count' }, num(completed.length)),
+        ]),
+        grid(completed),
+      ]),
+    ]);
+    return;
+  }
 
   if (!state.goals.length) {
     main.innerHTML = "";
@@ -281,6 +409,42 @@ function renderGoals() {
 }
 
 // Compact card: title, progress and when it's due. Everything else lives in the goal's detail view.
+function goalCardVNode(g) {
+  const { h } = window.lifeOsVue;
+  const status = effectiveStatus(g);
+  const progress = calcProgress(g);
+  const priority = ['low', 'medium', 'high'].includes(g.priority) ? g.priority : 'medium';
+  const priorityLabel = tr(`${priority} priority`);
+  const title = g.title || tr('Untitled goal');
+  const when = status === 'completed' ? tr('✓ Completed') : status === 'archived' ? tr('Archived') : deadlineText(g);
+  return h('article', {
+    key: g.id, class: ['goal-card', status], 'data-id': g.id, tabindex: 0, role: 'button',
+    'aria-label': tr('Open goal: {title}', { title }),
+    onClick: () => openDetail(g.id),
+    onKeydown: event => {
+      if (event.key !== 'Enter' && event.key !== ' ') return;
+      event.preventDefault(); openDetail(g.id);
+    },
+  }, [
+    h('div', { class: 'goal-card-context' }, [
+      h('span', { class: 'goal-category', 'data-i18n-skip': '' }, g.category || tr('Uncategorized')),
+      status === 'completed' && h('span', { class: 'achievement-mark', 'aria-label': tr('Goal achieved') }, '✦'),
+    ]),
+    h('div', { class: 'goal-card-heading' }, [
+      h('span', { class: ['priority-dot', priority], title: priorityLabel, 'aria-label': priorityLabel }),
+      h('h3', { dir: 'auto', 'data-i18n-skip': '' }, title),
+    ]),
+    h('div', {
+      class: 'progress-track', role: 'progressbar', 'aria-label': tr('Goal progress'), 'aria-valuemin': 0, 'aria-valuemax': 100,
+      ...(progress === null ? { 'aria-valuetext': tr('Unavailable') } : { 'aria-valuenow': progress }),
+    }, [h('div', { class: 'progress-fill', style: { width: `${progress ?? 0}%` } })]),
+    h('div', { class: 'footer-row' }, [
+      h('span', { class: ['deadline', status === 'completed' ? '' : deadlineClass(g)] }, when),
+      h('strong', { class: 'goal-card-pct' }, progress === null ? '—' : pctText(progress)),
+    ]),
+  ]);
+}
+
 function goalCardHTML(g, index = 0) {
   const status = effectiveStatus(g);
   const progress = calcProgress(g);
@@ -392,6 +556,11 @@ function closeWizard({ preserve = true } = {}) {
 
 function renderCategoryDatalist() {
   const list = $("categoryList");
+  if (window.lifeOsVue) {
+    const { h } = window.lifeOsVue;
+    vueGoalOutlet(list, uniqueCategories().map(c => h('option', { key: c, value: c })));
+    return;
+  }
   list.innerHTML = uniqueCategories()
     .map((c) => `<option value="${escapeHtml(c)}">`)
     .join("");
@@ -441,8 +610,85 @@ function enableTaskDrag(list, tasks, onReorder) {
   });
 }
 
+function vueTaskDrag(list, tasks, onReorder) {
+  let from = null;
+  const clear = () => list.querySelectorAll('.drop-before, .drop-after')
+    .forEach(row => row.classList.remove('drop-before', 'drop-after'));
+  const before = (event, row) => event.clientY < row.getBoundingClientRect().top + row.offsetHeight / 2;
+  return {
+    handle: index => ({
+      onDragstart: event => {
+        if (!event.dataTransfer) return;
+        from = index; event.dataTransfer.effectAllowed = 'move';
+        event.dataTransfer.setData('text/plain', String(index));
+      },
+      onDragend: () => { from = null; clear(); },
+    }),
+    row: index => ({
+      onDragover: event => {
+        if (from === null || !event.dataTransfer) return;
+        event.preventDefault(); event.dataTransfer.dropEffect = 'move'; clear();
+        event.currentTarget.classList.add(before(event, event.currentTarget) ? 'drop-before' : 'drop-after');
+      },
+      onDrop: event => {
+        if (from === null) return;
+        event.preventDefault();
+        const start = from; from = null;
+        let to = index + (before(event, event.currentTarget) ? 0 : 1);
+        if (start < to) to--;
+        clear();
+        if (start !== to) { tasks.splice(to, 0, tasks.splice(start, 1)[0]); onReorder(); }
+      },
+    }),
+  };
+}
+
+function vueTaskHandle(h, index, drag) {
+  return h('button', {
+    type: 'button', class: 'task-drag', draggable: 'true', 'data-drag-index': index,
+    'aria-label': tr('Drag checklist item {number} to reorder', { number: num(index + 1) }),
+    title: tr('Drag to reorder'), ...drag.handle(index),
+  }, '⠿');
+}
+
+function vueWizardTasks(ul) {
+  const { h } = window.lifeOsVue;
+  const tasks = state.wizard.draftTasks;
+  const update = () => { renderWizardTasks(); persistWizardDraft(); };
+  const drag = vueTaskDrag(ul, tasks, update);
+  const control = (action, index, text, label, disabled = false) => h('button', {
+    type: 'button', 'data-action': action, 'data-i': index, 'aria-label': tr(label), disabled,
+    onClick: () => {
+      if (action === 'remove') tasks.splice(index, 1);
+      else {
+        const to = index + (action === 'up' ? -1 : 1);
+        if (to < 0 || to >= tasks.length) return;
+        [tasks[index], tasks[to]] = [tasks[to], tasks[index]];
+      }
+      update();
+    },
+  }, text);
+  const empty = $('gProgressSource').value === 'checklist' && !tasks.length;
+  vueGoalOutlet(ul, empty
+    ? [h('li', { style: { color: 'var(--text-tertiary)', fontSize: '13px', justifyContent: 'center' } }, tr('No tasks yet. Add at least one to make this goal actionable.'))]
+    : tasks.map((task, index) => h('li', { key: task.id, 'data-task-index': index, ...drag.row(index) }, [
+        vueTaskHandle(h, index, drag),
+        h('input', {
+          class: 'input task-edit-input', 'data-i': index, 'aria-label': tr('Checklist item {number}', {number: num(index + 1)}),
+          maxlength: 150, value: task.title,
+          onInput: event => { task.title = event.currentTarget.value; persistWizardDraft(); },
+        }),
+        h('span', { class: 'task-order-actions' }, [
+          control('up', index, '↑', 'Move item up', index === 0),
+          control('down', index, '↓', 'Move item down', index === tasks.length - 1),
+          control('remove', index, '×', 'Remove item'),
+        ]),
+      ])));
+}
+
 function renderWizardTasks() {
   const ul = $("taskPreview");
+  if (window.lifeOsVue) { vueWizardTasks(ul); return; }
   if ($('gProgressSource').value==='checklist' && !state.wizard.draftTasks.length) {
     ul.innerHTML = `<li style="color:var(--text-tertiary);font-size:13px;justify-content:center;">${escapeHtml(tr("No tasks yet. Add at least one to make this goal actionable."))}</li>`;
     return;
@@ -647,11 +893,24 @@ function openDetail(id) {
 
 function closeDetail() {
   $("detailModal").close();
+  vueEditingGoalTask = null;
   state.detailId = null;
 }
 
 function renderDetailMeta(g) {
   const status = effectiveStatus(g);
+  if (window.lifeOsVue) {
+    const { h } = window.lifeOsVue;
+    const count = goalMeasures(g).length;
+    vueGoalOutlet($('detailMeta'), [
+      h('span', [h('strong', status)]),
+      h('span', [tr('Priority:'), ' ', h('strong', tr(g.priority || 'medium'))]),
+      h('span', g.startDate ? tr('Started {date}', { date: formatDate(g.startDate) }) : ''),
+      h('span', g.deadline ? tr('Due {date}', { date: formatDate(g.deadline) }) : tr('No deadline')),
+      count > 0 && h('span', [h('strong', tr(count === 1 ? '{count} success measure' : '{count} success measures', {count: num(count)}))]),
+    ]);
+    return;
+  }
   $("detailMeta").innerHTML = `
     <span><strong>${status}</strong></span>
     <span>${escapeHtml(tr("Priority:"))} <strong>${escapeHtml(tr(g.priority || "medium"))}</strong></span>
@@ -669,6 +928,14 @@ function renderSmartSummary(g) {
     [tr("R · Relevant"), g.relevant, true],
     [tr("T · Time-bound"), g.deadline ? tr("Due {date}", { date: formatDate(g.deadline) }) : tr("No deadline"), true],
   ];
+  if (window.lifeOsVue) {
+    const { h } = window.lifeOsVue;
+    vueGoalOutlet($('smartSummary'), fields.filter(([, value]) => value).flatMap(([label, value, full]) => [
+      h('dt', { class: { full } }, label),
+      h('dd', { class: { full }, 'data-i18n-skip': '' }, value),
+    ]));
+    return;
+  }
   $("smartSummary").innerHTML = fields
     .filter(([, v]) => v)
     .map(([k, v, full]) => `<dt class="${full ? "full" : ""}">${k}</dt><dd class="${full ? "full" : ""}">${escapeHtml(v)}</dd>`)
@@ -683,12 +950,109 @@ function renderDetailProgress(g) {
   $('bumpProgressBtn').hidden=progressResult(g).source!=='checklist';
   $('detailTaskSection').hidden=g.progressSource==='habit';
   const p=progressResult(g); $('habitMilestones').hidden=p.source!=='habit';
-  $('habitMilestones').innerHTML=p.source==='habit' ? `<a href="/habittify/">${escapeHtml(tr("Open Habittify ↗"))}</a><div>${[...new Set([.25,.5,.75,1].map(n=>Math.ceil(p.total*n)))].map(n=>`<span class="${p.done!==null && p.done>=n?'reached':''}">${p.done!==null && p.done>=n?'✓ ':''}${escapeHtml(tr("{count} days", { count: num(n) }))}</span>`).join('')}</div>` : '';
+  if (window.lifeOsVue) {
+    const { h } = window.lifeOsVue;
+    const milestones = [...new Set([.25,.5,.75,1].map(n => Math.ceil(p.total * n)))];
+    vueGoalOutlet($('habitMilestones'), p.source === 'habit' ? [
+      h('a', { href: '/habittify/' }, tr('Open Habittify ↗')),
+      h('div', milestones.map(n => {
+        const reached = p.done !== null && p.done >= n;
+        return h('span', { key: n, class: { reached } }, (reached ? '✓ ' : '') + tr('{count} days', {count: num(n)}));
+      })),
+    ] : []);
+  } else $('habitMilestones').innerHTML=p.source==='habit' ? `<a href="/habittify/">${escapeHtml(tr("Open Habittify ↗"))}</a><div>${[...new Set([.25,.5,.75,1].map(n=>Math.ceil(p.total*n)))].map(n=>`<span class="${p.done!==null && p.done>=n?'reached':''}">${p.done!==null && p.done>=n?'✓ ':''}${escapeHtml(tr("{count} days", { count: num(n) }))}</span>`).join('')}</div>` : '';
   $("progressFill").style.width = (pct ?? 0) + "%";
+}
+
+let vueEditingGoalTask = null;
+
+function vueDetailTasks(g, ul) {
+  const { h } = window.lifeOsVue;
+  const afterChange = (refresh = false) => {
+    vueEditingGoalTask = null;
+    save(); renderDetailTasks(g);
+    if (refresh) { renderDetailProgress(g); render(); }
+  };
+  const drag = vueTaskDrag(ul, g.tasks, afterChange);
+  if (!g.tasks.length) {
+    vueGoalOutlet(ul, [h('li', { class: 'task-item', style: { justifyContent: 'center', color: 'var(--text-tertiary)' } }, tr('No tasks yet.'))]);
+    return;
+  }
+  vueGoalOutlet(ul, g.tasks.map((task, index) => {
+    const editing = vueEditingGoalTask?.goalId === g.id && vueEditingGoalTask?.taskId === task.id;
+    const restoreButton = () => [...ul.querySelectorAll('.task-item')]
+      .find(row => row.dataset.id === task.id)?.querySelector('.task-title-edit')?.focus();
+    const startEditing = () => {
+      vueEditingGoalTask = { goalId: g.id, taskId: task.id, value: task.title };
+      renderDetailTasks(g);
+      const input = ul.querySelector('.task-item.editing .task-edit-input');
+      input?.focus(); input?.select();
+    };
+    const finish = commit => {
+      const input = ul.querySelector('.task-item.editing .task-edit-input');
+      const value = input?.value.trim();
+      if (commit && !value) {
+        input?.setCustomValidity(tr('Enter a task title.')); input?.reportValidity(); input?.focus();
+        return;
+      }
+      const changed = commit && value !== task.title;
+      if (changed) { task.title = value; save(); render(); }
+      vueEditingGoalTask = null;
+      renderDetailTasks(g); restoreButton();
+    };
+    const move = direction => {
+      const to = index + direction;
+      if (to < 0 || to >= g.tasks.length) return;
+      [g.tasks[index], g.tasks[to]] = [g.tasks[to], g.tasks[index]];
+      afterChange();
+    };
+    const item = num(index + 1);
+    const moveButton = (direction, text, label) => h('button', {
+      type: 'button', 'data-move': direction, 'aria-label': tr(label, {number: item}),
+      disabled: direction < 0 ? index === 0 : index === g.tasks.length - 1,
+      onClick: () => move(direction),
+    }, text);
+    return h('li', {
+      key: task.id, class: ['task-item', { done: task.done, editing }], 'data-id': task.id, 'data-task-index': index, ...drag.row(index),
+    }, [
+      vueTaskHandle(h, index, drag),
+      h('input', {
+        type: 'checkbox', checked: task.done, 'aria-label': tr('Mark complete'),
+        onChange: event => { task.done = event.currentTarget.checked; afterChange(true); },
+      }),
+      h('span', { class: 'task-title' }, editing ? [
+        h('input', {
+          class: 'input task-edit-input', value: vueEditingGoalTask.value, maxlength: 150, 'aria-label': tr('Task title'),
+          onInput: event => {
+            event.currentTarget.setCustomValidity(''); vueEditingGoalTask.value = event.currentTarget.value;
+          },
+          onKeydown: event => {
+            if (event.isComposing || (event.key !== 'Enter' && event.key !== 'Escape')) return;
+            event.preventDefault(); event.stopPropagation(); finish(event.key === 'Enter');
+          },
+        }),
+        h('span', { class: 'task-edit-actions' }, [
+          h('button', { type: 'button', onClick: () => finish(true) }, tr('Save')),
+          h('button', { type: 'button', onClick: () => finish(false) }, tr('Cancel')),
+        ]),
+      ] : [
+        h('button', { type: 'button', class: 'task-title-edit', 'aria-label': tr('Edit checklist item {number}', {number: item}),
+          'data-i18n-skip': '', onClick: startEditing }, task.title),
+      ]),
+      h('span', { class: 'task-order-actions' }, [
+        moveButton(-1, '↑', 'Move checklist item {number} up'), moveButton(1, '↓', 'Move checklist item {number} down'),
+      ]),
+      h('button', {
+        type: 'button', class: 'task-remove', 'aria-label': tr('Remove'),
+        onClick: () => { g.tasks = g.tasks.filter(item => item.id !== task.id); afterChange(true); },
+      }, '×'),
+    ]);
+  }));
 }
 
 function renderDetailTasks(g) {
   const ul = $("tasksList");
+  if (window.lifeOsVue) { vueDetailTasks(g, ul); return; }
   if (!g.tasks.length) {
     ul.innerHTML = `<li class="task-item" style="justify-content:center;color:var(--text-tertiary);">${escapeHtml(tr("No tasks yet."))}</li>`;
     return;
@@ -696,7 +1060,7 @@ function renderDetailTasks(g) {
   ul.innerHTML = g.tasks
     .map(
       (t, i) => `
-      <li class="task-item ${t.done ? "done" : ""}" data-id="${t.id}" data-task-index="${i}">
+      <li class="task-item ${t.done ? "done" : ""}" data-id="${escapeHtml(t.id)}" data-task-index="${i}">
         <button type="button" class="task-drag" draggable="true" data-drag-index="${i}" aria-label="${escapeHtml(tr("Drag checklist item {number} to reorder", { number: num(i + 1) }))}" title="${escapeHtml(tr("Drag to reorder"))}">⠿</button>
         <input type="checkbox" ${t.done ? "checked" : ""} aria-label="${escapeHtml(tr("Mark complete"))}">
         <span class="task-title"><button type="button" class="task-title-edit" aria-label="${escapeHtml(tr("Edit checklist item {number}", { number: num(i + 1) }))}">${escapeHtml(t.title)}</button></span>

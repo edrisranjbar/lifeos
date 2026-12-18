@@ -53,7 +53,7 @@ The PHP tests use an in-memory SQLite database (PHP `pdo_sqlite` and `mbstring` 
 
 ## Conventions
 
-- **Keep the frontend build-free.** Use vanilla JavaScript in the browser. Serve backend routes through Laravel.
+- **Build new Vue code only inside the opt-in frontend pilot.** Existing workspaces remain vanilla JavaScript. Laravel serves both; production does not run Node. See [the Vue pilot guide](docs/vue-chat-pilot.md).
 - **Match the surrounding code**: its naming, comment style and density. Prefer small, focused changes over large refactors.
 - **Bump the cache version when you change a browser file.** Assets are loaded with `?v=` query strings (for example `app.js?v=compact-cards-1`). Change the version where the file is referenced, or users will keep the old copy.
 - **Saves are revision-checked.** Browser saves and API writes send the revision they last saw, and the server answers `409 Conflict` if the data changed. Keep that behaviour when you touch saving code.

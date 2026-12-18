@@ -25,6 +25,51 @@ const EMPTY_ICONS = {
   layout: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18"/><path d="M9 21V9"/></svg>`,
 };
 
+// The same declarative view can render into the existing ledger's stable DOM
+// slots, or fall back to plain elements if the optional Vue asset is missing.
+const ledgerVue = window.lifeOsVue;
+const h = ledgerVue?.h || function (tag, properties, children) {
+  const node = tag === "svg"
+    ? document.createElementNS("http://www.w3.org/2000/svg", tag)
+    : document.createElement(tag);
+  for (const [name, value] of Object.entries(properties || {})) {
+    if (name === "key" || value == null || value === false) continue;
+    if (name === "style") Object.assign(node.style, value);
+    else if (name === "innerHTML") node.innerHTML = value; // fixed SVG paths only
+    else if (/^on[A-Z]/.test(name)) node.addEventListener(name.slice(2).toLowerCase(), value);
+    else node.setAttribute(name, value === true ? "" : value);
+  }
+  for (const child of Array.isArray(children) ? children : [children]) {
+    if (child != null && child !== false) node.append(child);
+  }
+  return node;
+};
+const ledgerSlots = new WeakSet();
+function renderLedgerView(el, nodes) {
+  if (!el) return;
+  if (ledgerVue) {
+    if (!ledgerSlots.has(el)) {
+      el.replaceChildren();
+      ledgerSlots.add(el);
+    }
+    ledgerVue.render(h(ledgerVue.Fragment, null, nodes), el);
+  } else el.replaceChildren(...nodes.filter(node => node != null));
+}
+function financeIconNode(paths, size = 14) {
+  return h("svg", {
+    viewBox: "0 0 24 24", width: size, height: size, fill: "none", stroke: "currentColor",
+    "stroke-width": "1.75", "stroke-linecap": "round", "stroke-linejoin": "round",
+    "aria-hidden": "true", innerHTML: paths,
+  });
+}
+function financeEmptyNode(icon, title, hint) {
+  return h("div", { class: "empty-state fade-in", role: "status" }, [
+    h("div", { class: "empty-state-icon", innerHTML: EMPTY_ICONS[icon] }),
+    h("div", { class: "empty-state-title" }, title),
+    h("div", { class: "empty-state-hint" }, hint),
+  ]);
+}
+
 // ── CATEGORY ICONS (SVG, replaces emoji glyphs) ──────────────────────────────
 const CATEGORY_ICON_PATHS = {
   cart: '<circle cx="9" cy="20" r="1.6"/><circle cx="17" cy="20" r="1.6"/><path d="M3 3h2l2.4 12.2a1 1 0 0 0 1 .8h8.9a1 1 0 0 0 1-.8L20 8H6"/>',
@@ -76,16 +121,12 @@ const UI_ICON_PATHS = {
 };
 
 function categoryIconKey(category) {
-  if (category?.icon && CATEGORY_ICON_PATHS[category.icon]) return category.icon;
-  const byId = CATEGORY_ICON_BY_ID[category?.id];
+  if (category?.icon && Object.hasOwn(CATEGORY_ICON_PATHS, category.icon)) return category.icon;
+  const byId = Object.hasOwn(CATEGORY_ICON_BY_ID, category?.id) && CATEGORY_ICON_BY_ID[category.id];
   if (byId) return byId;
   const name = String(splitCategoryLabel(category?.label).name || category?.id || "").toLowerCase();
   for (const [pattern, icon] of CATEGORY_ICON_RULES) if (pattern.test(name)) return icon;
   return "tag";
-}
-
-function categoryIcon(category, size = 14) {
-  return iconSvg(CATEGORY_ICON_PATHS[categoryIconKey(category)], size);
 }
 
 // Radio-style icon chooser for the category modals.
@@ -110,15 +151,6 @@ function pickCategoryIcon(button, prefix) {
     el.setAttribute("aria-checked", String(on));
   });
   document.getElementById(`${prefix}Icon`).value = button.dataset.icon;
-}
-
-function emptyStateHtml(icon, title, hint) {
-  return `
-    <div class="empty-state fade-in" role="status">
-      <div class="empty-state-icon">${EMPTY_ICONS[icon]}</div>
-      <div class="empty-state-title">${esc(title)}</div>
-      <div class="empty-state-hint">${esc(hint)}</div>
-    </div>`;
 }
 
 // ── TOAST ─────────────────────────────────────────────────────────────────────

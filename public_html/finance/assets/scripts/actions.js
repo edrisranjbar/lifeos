@@ -63,7 +63,7 @@ function deleteIncome(id) {
 
 function openAddExpenseModal() {
   const catOptions = state.categories
-    .map((c) => `<option value="${c.id}">${esc(splitCategoryLabel(c.label).name || c.label)}</option>`)
+    .map((c) => `<option value="${esc(c.id)}">${esc(splitCategoryLabel(c.label).name || c.label)}</option>`)
     .join("");
   openModal(`
     <div class="modal-kicker">${esc(window.lifeOsI18n.t("Expense"))}</div>
@@ -341,11 +341,15 @@ function showContextMenu(e, type, id) {
   const menu = document.createElement("div");
   menu.className = "context-menu";
   menu.id = "activeContextMenu";
-  menu.innerHTML = `
-    <div class="context-menu-item" onclick="handleContextEdit()">${iconSvg(UI_ICON_PATHS.edit, 13)}<span>${esc(window.lifeOsI18n.t("Edit"))}</span></div>
-    <div class="context-menu-divider"></div>
-    <div class="context-menu-item danger" onclick="handleContextDelete()">${iconSvg(UI_ICON_PATHS.trash, 13)}<span>${esc(window.lifeOsI18n.t("Delete"))}</span></div>
-  `;
+  renderLedgerView(menu, [
+    h("button", {
+      type: "button", class: "context-menu-item", style: { width: "100%" }, onClick: handleContextEdit,
+    }, [financeIconNode(UI_ICON_PATHS.edit, 13), h("span", null, window.lifeOsI18n.t("Edit"))]),
+    h("div", { class: "context-menu-divider" }),
+    h("button", {
+      type: "button", class: "context-menu-item danger", style: { width: "100%" }, onClick: handleContextDelete,
+    }, [financeIconNode(UI_ICON_PATHS.trash, 13), h("span", null, window.lifeOsI18n.t("Delete"))]),
+  ]);
   document.body.appendChild(menu);
   const pad = 8;
   const rect = menu.getBoundingClientRect();
@@ -361,7 +365,10 @@ function showContextMenu(e, type, id) {
 
 function closeContextMenu() {
   const m = document.getElementById("activeContextMenu");
-  if (m) m.remove();
+  if (m) {
+    renderLedgerView(m, []);
+    m.remove();
+  }
   activeContextTarget = null;
 }
 

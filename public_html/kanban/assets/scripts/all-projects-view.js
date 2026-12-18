@@ -17,6 +17,7 @@ function getAllProjectsColumns() {
 function renderAllProjectsContent() {
   const container = $('columnsContainer');
   const columns = getAllProjectsColumns();
+  const vue = globalThis.lifeOsVue;
   const cardCount = columns.reduce((total, column) => total + column.entries.length, 0);
 
   $('boardMain').dataset.background = 'default';
@@ -27,7 +28,8 @@ function renderAllProjectsContent() {
   container.innerHTML = '';
 
   if (!columns.length) {
-    container.innerHTML = window.lifeOsI18n.markup('<div class="empty-board"><h3>No lists</h3><p>Add lists to a project to see its tasks here</p></div>');
+    const { t } = window.lifeOsI18n;
+    renderBoardEmpty(container, t("No lists"), t("Add lists to a project to see its tasks here"), '<div class="empty-board"><h3>No lists</h3><p>Add lists to a project to see its tasks here</p></div>');
     return;
   }
 
@@ -35,7 +37,18 @@ function renderAllProjectsContent() {
     const colEl = document.createElement('div');
     colEl.className = 'column all-projects-column';
     colEl.dataset.columnKey = group.key;
-    colEl.innerHTML = `
+    if (vue) {
+      const { h, render, Fragment } = vue;
+      render(h(Fragment, [
+        h('div', { class: 'column-header' }, [
+          h('div', { class: 'column-title-wrap' }, [
+            h('span', { class: 'column-title' }, group.name),
+            h('span', { class: 'column-count' }, String(group.entries.length)),
+          ]),
+        ]),
+        h('div', { class: 'column-cards' }),
+      ]), colEl);
+    } else colEl.innerHTML = `
       <div class="column-header">
         <div class="column-title-wrap">
           <span class="column-title">${escapeHtml(group.name)}</span>

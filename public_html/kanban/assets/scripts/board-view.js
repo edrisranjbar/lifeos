@@ -4,6 +4,15 @@ function closeColumnMenus() {
   document.querySelectorAll('.column-actions').forEach(button => button.setAttribute('aria-expanded', 'false'));
 }
 
+function renderBoardEmpty(container, heading, description, fallback) {
+  const vue = globalThis.lifeOsVue;
+  if (!vue) { container.innerHTML = window.lifeOsI18n.markup(fallback); return; }
+  const empty = document.createElement('div');
+  empty.className = 'empty-board';
+  vue.render(vue.h(vue.Fragment, [vue.h('h3', heading), vue.h('p', description)]), empty);
+  container.replaceChildren(empty);
+}
+
 function renderBoardContent() {
   const container = $('columnsContainer');
   if (!container) return;
@@ -14,8 +23,10 @@ function renderBoardContent() {
   }
 
   const board = getActiveBoard();
+  const vue = globalThis.lifeOsVue;
+  const { t } = window.lifeOsI18n;
   if (!board) {
-    container.innerHTML = window.lifeOsI18n.markup('<div class="empty-board"><h3>No boards</h3><p>Create a board to get started</p></div>');
+    renderBoardEmpty(container, t("No boards"), t("Create a board to get started"), '<div class="empty-board"><h3>No boards</h3><p>Create a board to get started</p></div>');
     return;
   }
 
@@ -33,7 +44,35 @@ function renderBoardContent() {
     colEl.dataset.columnId = column.id;
     colEl.draggable = true;
 
-    colEl.innerHTML = `
+    if (vue) {
+      const { h, render, Fragment } = vue;
+      const title = ['Backlog','To Do','In Progress','To Review','Done'].includes(column.name) ? t(column.name) : column.name;
+      const action = (id, label) => h('button', {
+        type: 'button', role: 'menuitem', 'data-action': id, class: id === 'delete' ? 'menu-danger' : undefined,
+      }, label);
+      render(h(Fragment, [
+        h('div', { class: 'column-header' }, [
+          h('div', { class: 'column-title-wrap' }, [
+            h('span', { class: 'column-title' }, title),
+            h('span', { class: 'column-count' }, String(column.cards.length)),
+          ]),
+          h('div', { class: 'column-menu' }, [
+            h('button', {
+              class: 'icon-btn column-actions', type: 'button', 'aria-label': `Actions for ${title}`,
+              'aria-haspopup': 'menu', 'aria-expanded': 'false', title: t("Column actions"),
+            }, '⋯'),
+            h('div', { class: 'column-actions-menu', role: 'menu', hidden: true }, [
+              action('add', t("Add card")), action('rename', t("Rename column")),
+              h('div', { class: 'menu-divider', role: 'separator' }), action('delete', t("Delete column")),
+            ]),
+          ]),
+        ]),
+        h('div', { class: 'column-cards', id: `column-${column.id}` }),
+        h('div', { class: 'column-footer' }, [
+          h('button', { class: 'add-card-btn', 'aria-label': `Add card to ${title}` }, [h('span', t("+ Add card"))]),
+        ]),
+      ]), colEl);
+    } else colEl.innerHTML = `
       <div class="column-header">
         <div class="column-title-wrap">
           <span class="column-title">${escapeHtml(['Backlog','To Do','In Progress','To Review','Done'].includes(column.name)?window.lifeOsI18n.t(column.name):column.name)}</span>
@@ -164,7 +203,16 @@ function renderBoardContent() {
   // Single "Add column" button at the end
   const addColEl = document.createElement('div');
   addColEl.className = 'add-column-card';
-  addColEl.innerHTML = `
+  if (vue) {
+    const { h, render } = vue;
+    render(h('button', { class: 'add-column-btn', 'aria-label': t("Add new column") }, [
+      h('svg', {
+        width: 20, height: 20, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor',
+        'stroke-width': 2, 'stroke-linecap': 'round', 'stroke-linejoin': 'round',
+      }, [h('line', { x1: 12, y1: 5, x2: 12, y2: 19 }), h('line', { x1: 5, y1: 12, x2: 19, y2: 12 })]),
+      h('span', t("Add Column")),
+    ]), addColEl);
+  } else addColEl.innerHTML = `
     <button class="add-column-btn" aria-label="${window.lifeOsI18n.t("Add new column")}">
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
       <span>${window.lifeOsI18n.t("Add Column")}</span>
@@ -199,17 +247,48 @@ function createCardElement(board, column, card, cardIndex, showProject = false) 
   const priority = ['low', 'medium', 'high'].includes(card.priority) ? card.priority : 'medium';
   const priorityClass = `priority-${priority}`;
 
-  // Labels HTML
-  const labelsHtml = (card.labelIds || []).map(id => board.labelDefs.find(label => label.id === id)).filter(Boolean)
-    .map(label => `<span class="label-tag" style="background:${safeLabelColor(label.color)};color:${labelTextColor(label.color)}">${escapeHtml(label.name)}</span>`).join('');
+  const labels = (card.labelIds || []).map(id => board.labelDefs.find(label => label.id === id)).filter(Boolean);
   const checklist = card.checklist || [];
   const completed = checklist.filter(item => item.done).length;
   const dueDate = /^\d{4}-\d{2}-\d{2}$/.test(card.dueDate || '') ? card.dueDate : '';
   const today = window.lifeOsDates.day();
   const dueClass = dueDate && column.name.toLowerCase() !== 'done' ? (dueDate < today ? 'overdue' : dueDate === today ? 'due-today' : '') : '';
 
-  // Card content with inline edit support
-  cardEl.innerHTML = `
+  // Keep the original root and drag/inline-edit handlers; Vue owns the card's presentation.
+  const vue = globalThis.lifeOsVue;
+  if (vue) {
+    const { h, render, Fragment } = vue;
+    const { t } = window.lifeOsI18n;
+    const button = (action, text) => h('button', {
+      type: 'button', 'data-action': action, class: action === 'delete' ? 'menu-danger' : undefined,
+    }, text);
+    render(h(Fragment, [
+      h('div', { class: 'card-header' }, [
+        h('span', { class: ['priority-dot', priorityClass], role: 'img', 'aria-label': t(priority + ' priority'), title: t(priority + ' priority') }),
+        h('h3', { class: 'card-title', contenteditable: 'false' }, card.title),
+        h('details', { class: 'card-menu' }, [
+          h('summary', { 'aria-label': t("Card actions"), title: t("Card actions") }, '⋯'),
+          h('div', { class: 'card-actions-menu' }, [
+            button('edit', t("Edit card")), button('move', t("Move to another project")),
+            button('goal', t("Move to goal")), button('delete', t("Delete card")),
+          ]),
+        ]),
+      ]),
+      showProject ? h('span', { class: 'card-project', title: t("Project") }, board.name) : null,
+      card.description ? h('p', { class: 'card-desc' }, card.description) : null,
+      labels.length ? h('div', { class: 'card-meta' }, [
+        h('div', { class: 'card-labels' }, labels.map(label => h('span', {
+          class: 'label-tag', style: { background: safeLabelColor(label.color), color: labelTextColor(label.color) },
+        }, label.name))),
+      ]) : null,
+      dueDate || checklist.length ? h('div', { class: 'card-details-meta' }, [
+        dueDate ? h('span', { class: ['due-badge', dueClass], title: `Due ${dueDate}` }, `◷ ${formatCardDueDate(dueDate)}`) : null,
+        checklist.length ? h('span', { class: 'checklist-badge', title: t("Checklist progress") }, `☑ ${completed}/${checklist.length}`) : null,
+      ]) : null,
+    ]), cardEl);
+  } else {
+    const labelsHtml = labels.map(label => `<span class="label-tag" style="background:${safeLabelColor(label.color)};color:${labelTextColor(label.color)}">${escapeHtml(label.name)}</span>`).join('');
+    cardEl.innerHTML = `
         <div class="card-header">
           <span class="priority-dot ${priorityClass}" role="img" aria-label="${escapeHtml(window.lifeOsI18n.t(priority + ' priority'))}" title="${escapeHtml(window.lifeOsI18n.t(priority + ' priority'))}"></span>
           <h3 class="card-title" contenteditable="false">${escapeHtml(card.title)}</h3>
@@ -220,6 +299,8 @@ function createCardElement(board, column, card, cardIndex, showProject = false) 
         ${labelsHtml ? `<div class="card-meta"><div class="card-labels">${labelsHtml}</div></div>` : ''}
         ${(dueDate || checklist.length) ? `<div class="card-details-meta">${dueDate ? `<span class="due-badge ${dueClass}" title="Due ${escapeHtml(dueDate)}">◷ ${escapeHtml(formatCardDueDate(dueDate))}</span>` : ''}${checklist.length ? `<span class="checklist-badge" title="${window.lifeOsI18n.t("Checklist progress")}">☑ ${completed}/${checklist.length}</span>` : ''}</div>` : ''}
   `;
+
+  }
 
   // Remove card
   cardEl.querySelector('.card-menu').addEventListener('click', (e) => e.stopPropagation());
