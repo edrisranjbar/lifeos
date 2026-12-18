@@ -52,6 +52,7 @@ jobs:
           npm install --prefix "$RUNNER_TEMP/lifeos-browser" --no-audit --no-fund playwright-core@1.65.2
           node "$RUNNER_TEMP/lifeos-browser/node_modules/playwright-core/cli.js" install --with-deps chromium
           LIFEOS_PLAYWRIGHT_MODULE="$RUNNER_TEMP/lifeos-browser/node_modules/playwright-core/index.mjs" node frontend/e2e/workspace-browser.mjs
+          LIFEOS_PLAYWRIGHT_MODULE="$RUNNER_TEMP/lifeos-browser/node_modules/playwright-core/index.mjs" node frontend/e2e/overview-browser.mjs
 
       - name: Run all Node tests
         run: node --test tests/*.test.mjs

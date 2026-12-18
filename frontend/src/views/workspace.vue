@@ -27,6 +27,43 @@ import { activeRoute } from '../workspace-routing'
       <button type="button" class="weather-peek" id="weather-open" aria-haspopup="dialog" aria-controls="weather-dialog"><span id="weather-peek-icon" aria-hidden="true"></span><span class="weather-peek-copy"><strong><span id="weather-peek-location">Local forecast</span><span id="weather-peek-temperature">—°C</span></strong><span id="weather-peek-condition">Loading forecast</span></span><span class="weather-peek-arrow" aria-hidden="true">↗</span></button>
     </header>
 
+    <section class="overview-planner" id="overview-planner" aria-labelledby="overview-planner-title">
+      <div class="plan-toolbar">
+        <div class="plan-heading"><span class="plan-eyebrow">Workspace</span><h2 id="overview-planner-title">Your schedule</h2></div>
+        <div class="plan-toolbar-actions">
+          <label class="plan-search">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="10.5" cy="10.5" r="5.5"/><path d="m15 15 5 5"/></svg>
+            <input id="overview-search" type="search" placeholder="Search schedule or inbox" aria-label="Search schedule or inbox" aria-keyshortcuts="/" maxlength="120">
+            <kbd aria-hidden="true">/</kbd>
+          </label>
+          <a class="plan-button plan-calendar-link" href="#calendar">Open Calendar <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M5 15 15 5M6 5h9v9"/></svg></a>
+        </div>
+      </div>
+      <div class="plan-layout">
+        <section class="plan-schedule" aria-labelledby="overview-range">
+          <div class="plan-rangebar">
+            <h3 id="overview-range" aria-live="polite"></h3>
+            <div class="plan-range-controls">
+              <button type="button" class="plan-button" id="overview-today">Today</button>
+              <button type="button" class="plan-button plan-arrow" id="overview-prev" aria-label="Previous three days"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="m12 5-5 5 5 5"/></svg></button>
+              <button type="button" class="plan-button plan-arrow" id="overview-next" aria-label="Next three days"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="m8 5 5 5-5 5"/></svg></button>
+            </div>
+          </div>
+          <div class="plan-days" id="overview-days" tabindex="0" role="group" aria-labelledby="overview-range"></div>
+          <p class="plan-notice" id="overview-finance-status" role="status" hidden></p>
+        </section>
+        <aside class="plan-inbox" aria-labelledby="overview-inbox-title">
+          <div class="plan-inbox-header"><div><span class="plan-eyebrow">Tasks</span><h3 id="overview-inbox-title">Inbox <span id="overview-inbox-count"></span></h3></div><a class="plan-icon-link" href="#todo" aria-label="Open Todo"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M5 15 15 5M6 5h9v9"/></svg></a></div>
+          <section class="plan-overdue" id="overview-overdue" aria-labelledby="overview-overdue-title" hidden>
+            <h4 id="overview-overdue-title">Overdue</h4>
+            <ol class="plan-inbox-list" id="overview-overdue-list"></ol>
+          </section>
+          <ol class="plan-inbox-list" id="overview-inbox-list"></ol>
+          <a href="#todo" class="plan-inbox-footer">View Todo <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M5 15 15 5M6 5h9v9"/></svg></a>
+        </aside>
+      </div>
+    </section>
+
     <section class="dash-score" aria-label="Productivity score">
       <div class="score-ring-wrap" aria-hidden="true">
         <svg viewBox="0 0 120 120"><defs><linearGradient id="scoreGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="var(--accent)"/><stop offset="1" stop-color="#2bd39c"/></linearGradient></defs><circle class="ring-bg" cx="60" cy="60" r="52"/><circle class="ring-fg" id="ring-fg" cx="60" cy="60" r="52" fill="none" stroke-dasharray="326.73" stroke-dashoffset="326.73"/></svg>

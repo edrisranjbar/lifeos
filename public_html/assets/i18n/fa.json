@@ -1830,5 +1830,22 @@
   "Applying change…": "در حال ثبت تغییر…",
   "Cancelling…": "در حال لغو…",
   "LifeOS could not verify the saved change. Check the workspace before trying again.": "ثبت تغییر تأیید نشد. قبل از تلاش دوباره، وضعیت رو در لایف‌اواس بررسی کن.",
-  "No confirmation received. Check the workspace before retrying.": "تأییدی دریافت نشد. قبل از تلاش دوباره، وضعیت رو در لایف‌اواس بررسی کن."
+  "No confirmation received. Check the workspace before retrying.": "تأییدی دریافت نشد. قبل از تلاش دوباره، وضعیت رو در لایف‌اواس بررسی کن.",
+  "Workspace": "فضای کاری",
+  "Your schedule": "برنامه‌ریزی",
+  "Open Calendar": "باز کردن تقویم",
+  "Unscheduled": "بدون زمان‌بندی",
+  "View Todo": "مشاهدهٔ کارها",
+  "Search schedule or inbox": "جست‌وجو در برنامه و صندوق ورودی",
+  "Previous three days": "سه روز قبل",
+  "Next three days": "سه روز بعد",
+  "Open Todo": "باز کردن فهرست کارها",
+  "Time": "زمان",
+  "No items due": "موردی سررسید نشده",
+  "No all-day items": "بدون مورد تمام‌روز",
+  "Nothing in your inbox": "صندوق ورودی خالی است",
+  "Try another search.": "عبارت دیگری جست‌وجو کنید.",
+  "Unscheduled Todo items will appear here.": "کارهای بدون زمان‌بندی اینجا نمایش داده می‌شوند.",
+  "Scheduled items: {count}": "موارد برنامه‌ریزی‌شده: {count}",
+  "Current time: {time}": "ساعت فعلی: {time}"
 }
