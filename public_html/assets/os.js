@@ -4,7 +4,7 @@ import { mountDashboard, refreshDashboard } from './dashboard.js?v=workspace-dat
 import { mountMobileNavigation } from './mobile-nav.js?v=sidebar-1';
 import { mountDueAlerts } from './due-alerts.js?v=workspace-dates-1';
 import { mountTimeLog } from './time-log.mjs?v=4';
-import { mountWorkspaceChat } from './assistant-chat-pilot.mjs?v=1';
+import { mountWorkspaceChat } from './assistant-chat-pilot.mjs?v=2';
 await window.appStorageReady;
 const {t,number,digits}=window.lifeOsI18n;
 mountDashboard();

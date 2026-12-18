@@ -1,6 +1,8 @@
 import { mountAssistantChat } from './assistant-chat.mjs?v=1';
 
-const bundle = () => import('./vue/assistant-chat-pilot.mjs?v=1');
+// Leave optional asset resolution to the browser: source-only installs have no bundle.
+const bundleUrl = new URL('./vue/assistant-chat-pilot.mjs?v=1', import.meta.url);
+const bundle = () => import(/* @vite-ignore */ bundleUrl.href);
 let mountPromise;
 
 // The query is intentionally per navigation, not a stored user preference.
