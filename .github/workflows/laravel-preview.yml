@@ -38,7 +38,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Build Vue chat for the signed-in asset checks
+      - name: Build Vue workspace for the signed-in asset checks
         run: |
           npm ci --prefix frontend
           npm run build --prefix frontend
@@ -46,5 +46,5 @@ jobs:
       - run: find laravel/app laravel/bootstrap laravel/routes -name '*.php' -print0 | xargs -0 -n1 php -l
       - run: bash laravel/tests/run-http-contract.sh
         env:
-          LIFEOS_TEST_VUE_CHAT: '1'
+          LIFEOS_TEST_VUE_ASSETS: '1'
           LIFEOS_TEST_DB_PASSWORD: fixture-only-password

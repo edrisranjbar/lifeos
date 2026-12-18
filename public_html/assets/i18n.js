@@ -5,7 +5,7 @@
   const KEY = 'edi_language_v1';
   // Per-device hint so the first paint already has the right direction.
   const HINT = 'lifeos-language';
-  const VERSION = 'assistant-chat-1';
+  const VERSION = 'workspace-vue-1';
   // Only list translations that this build actually ships.
   const LANGUAGES = [
     { code: 'en', name: 'English', dir: 'ltr', locale: null },

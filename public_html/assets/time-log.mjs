@@ -28,6 +28,8 @@ export function dashboardTime(rows) {
 export function mountTimeLog() {
   const {t, number, date} = window.lifeOsI18n;
   const dates = window.lifeOsDates;
+  const vue = globalThis.lifeOsVue;
+  const vueButton = (text, action, cls, key = text) => vue.h('button', { type:'button', class:cls, key, onClick:action }, t(text));
   const node = (tag, text, cls) => {
     const n = document.createElement(tag);
     if (text !== undefined) n.textContent = text;
@@ -144,15 +146,19 @@ export function mountTimeLog() {
       busy = false;
     }
   }
+  function deleteEntry(entry, event) {
+    const question = entry.ended_at
+      ? 'Delete this entire time entry? This cannot be undone.'
+      : 'Discard the running timer? This cannot be undone.';
+    if (window.confirm(t(question) + '\n' + label(entry))) {
+      void mutate('/' + encodeURIComponent(entry.id), 'DELETE', undefined, event.currentTarget);
+    }
+  }
   function deleteButton(entry) {
-    return button('Delete', event => {
-      const question = entry.ended_at
-        ? 'Delete this entire time entry? This cannot be undone.'
-        : 'Discard the running timer? This cannot be undone.';
-      if (window.confirm(t(question) + '\n' + label(entry))) {
-        void mutate('/' + encodeURIComponent(entry.id), 'DELETE', undefined, event.currentTarget);
-      }
-    }, 'log-delete');
+    return button('Delete', event => deleteEntry(entry, event), 'log-delete');
+  }
+  function vueDeleteButton(entry) {
+    return vueButton('Delete', event => deleteEntry(entry, event), 'log-delete');
   }
 
   function launch(data, trigger) {
@@ -168,12 +174,18 @@ export function mountTimeLog() {
     }
     return list;
   }
+  function vueCategoryRows(categories) {
+    const { h } = vue;
+    return h('ul', { class:'log-totals' }, [...categories].sort((a,b) => b[1] - a[1]).map(([id, ms]) =>
+      h('li', { key:id }, [h('span', categoryName(id)), h('strong', human(ms))])));
+  }
   function renderToday() {
     if (!state) return;
     const day = report(Date.now())[0];
     dayStamp = day.key;
     const totals = dashboardTime(day.rows);
-    today.replaceChildren(totals.size ? categoryRows(totals) : node('p',t('No time logged today.')));
+    if (vue) vue.render(totals.size ? vueCategoryRows(totals) : vue.h('p', t('No time logged today.')), today);
+    else today.replaceChildren(totals.size ? categoryRows(totals) : node('p',t('No time logged today.')));
   }
   function tick() {
     const entry = state?.active;
@@ -193,11 +205,19 @@ export function mountTimeLog() {
   function render(updateDialog = true) {
     renderToday();
     const manage = () => open();
-    const quick = state?.active ? button('Manage timer',manage,'log-primary') : button('Start logging',ev => launch({},ev.currentTarget),'log-primary');
-    const actions = [quick];
-    if (!state?.active) actions.push(button('Time log',manage));
-    focusAction.replaceChildren(...actions);
-    tileActions.replaceChildren(button('View time log',manage));
+    if (vue) {
+      const quick = state?.active ? vueButton('Manage timer',manage,'log-primary') : vueButton('Start logging',ev => launch({},ev.currentTarget),'log-primary');
+      const actions = [quick];
+      if (!state?.active) actions.push(vueButton('Time log',manage));
+      vue.render(vue.h(vue.Fragment, actions), focusAction);
+      vue.render(vueButton('View time log',manage), tileActions);
+    } else {
+      const quick = state?.active ? button('Manage timer',manage,'log-primary') : button('Start logging',ev => launch({},ev.currentTarget),'log-primary');
+      const actions = [quick];
+      if (!state?.active) actions.push(button('Time log',manage));
+      focusAction.replaceChildren(...actions);
+      tileActions.replaceChildren(button('View time log',manage));
+    }
     nav.classList.toggle('is-running',!!state?.active);
     nav.setAttribute('aria-label', state?.active ? t('Running timer: {title}',{title:label(state.active)}) : t('Time log'));
     if (dialog.open && updateDialog) renderDialog();
@@ -285,11 +305,73 @@ export function mountTimeLog() {
       }
       void mutate('/' + encodeURIComponent(entry.id),'PATCH',data,submit);
     };
+    if (vue) vue.render(null, content);
     content.replaceChildren(heading,form);
     title.focus();
   }
+  function vueDialog() {
+    const { h, render, Fragment } = vue;
+    const startButton = () => vueButton('Start logging',ev => launch({},ev.currentTarget),'log-primary');
+    if (!state) { render(startButton(), content); return; }
+    const parts = [];
+    const entry = state.active;
+    if (entry) {
+      parts.push(h('p', { class:'log-running', key:'running' }, [
+        h('span', label(entry)), h('strong', { dir:'ltr', 'data-log-clock':'' }),
+      ]));
+    }
+    parts.push(h('div', { class:'log-actions', key:'actions' }, entry ? [
+      vueButton('Stop',ev => mutate('/stop','POST',{id:entry.id},ev.currentTarget),'log-primary'),
+      vueButton('Switch activity',() => editForm(null,true)),
+      vueButton('Edit activity',() => editForm(entry)),
+      vueDeleteButton(entry),
+    ] : [startButton()]));
+    const recent = new Map();
+    for (const item of state.entries) {
+      const key = JSON.stringify([item.title,item.category]);
+      if (item.title && !recent.has(key)) recent.set(key,item);
+    }
+    if (recent.size) {
+      parts.push(
+        h('h3', { key:'recent-label' }, t('Recent activities')),
+        h('div', { key:'recent', class:'log-actions' }, [...recent.entries()].slice(0,4).map(([key,item]) =>
+          h('button', { key, type:'button', dir:'auto', onClick:ev => launch({title:item.title,category:item.category},ev.currentTarget) }, item.title))),
+      );
+    }
+    const days = report(Date.now()).map(day => {
+      const isToday = day.key === dayStamp;
+      const title = isToday ? t('Today') : date(dates.utcDate(day.key),{weekday:'short',month:'short',day:'numeric',timeZone:'UTC',calendar:dates.calendar()});
+      return h('details', { key:day.key, class:'log-day', open:isToday }, [
+        h('summary', title),
+        ...(day.rows.length ? [
+          vueCategoryRows(day.categories),
+          h('ul', { class:'log-rows' }, day.rows.map(item => {
+            const start = date(new Date(item.started_at),{timeZone:zone(),hour:'2-digit',minute:'2-digit'});
+            const end = item.ended_at ? date(new Date(item.ended_at),{timeZone:zone(),hour:'2-digit',minute:'2-digit'}) : t('Running');
+            return h('li', { key:item.id }, [
+              h('div', [
+                h('strong',label(item)), h('small',`${categoryName(item.category)} · ${start} → ${end} · ${human(item.sessionDuration)}`),
+              ]),
+              h('div', { class:'log-actions' }, [
+                vueButton('Edit',() => editForm(item)),
+                ...(item.ended_at ? [vueDeleteButton(item)] : []),
+              ]),
+            ]);
+          })),
+        ] : [h('p', t('No time logged.'))]),
+      ]);
+    });
+    parts.push(h('details', { key:'weeks', open:true }, [h('summary', t('Last seven days')), ...days]));
+    render(h(Fragment, parts), content);
+  }
   function renderDialog() {
     notice.textContent = errorText;
+    // Leaving the native dialog form discards it before Vue takes ownership of the display.
+    if (vue) {
+      if (content.querySelector('.log-form')) content.replaceChildren();
+      vueDialog();
+      return;
+    }
     content.replaceChildren();
     if (!state) {
       content.append(button('Start logging',ev => launch({},ev.currentTarget),'log-primary'));

@@ -19,7 +19,19 @@ function enhanceCategorySelect(select) {
     : { label: 'Category', placeholder: 'Choose a category', search: 'Search categories…', empty: 'No categories found', remaining: 'remaining', noBudget: 'No budget set', count: 'categories' };
   const wrapper = document.createElement('div');
   wrapper.className = 'category-picker';
-  wrapper.innerHTML = `<button type="button" class="category-trigger" aria-haspopup="listbox" aria-expanded="false" aria-label="${words.label}"><span class="category-selected"></span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><div class="category-popover" hidden><div class="category-search"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/></svg><input type="text" role="combobox" aria-label="${words.search}" placeholder="${words.search}" aria-autocomplete="list" aria-expanded="false" autocomplete="off"></div><div class="category-options" role="listbox" aria-label="${words.label}"></div><div class="category-count"></div></div>`;
+  renderLedgerView(wrapper, [
+    h('button', {
+      type:'button', class:'category-trigger', 'aria-haspopup':'listbox', 'aria-expanded':'false', 'aria-label':words.label,
+    }, [h('span',{class:'category-selected'}), financeIconNode('<path d="m6 9 6 6 6-6"/>',16)]),
+    h('div',{class:'category-popover',hidden:true},[
+      h('div',{class:'category-search'},[
+        financeIconNode('<circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/>',17),
+        h('input',{type:'text',role:'combobox','aria-label':words.search,placeholder:words.search,'aria-autocomplete':'list','aria-expanded':'false',autocomplete:'off'}),
+      ]),
+      h('div',{class:'category-options',role:'listbox','aria-label':words.label}),
+      h('div',{class:'category-count'}),
+    ]),
+  ]);
   select.after(wrapper);
   select.hidden = true;
   const trigger = wrapper.querySelector('.category-trigger');
@@ -49,40 +61,24 @@ function enhanceCategorySelect(select) {
   }
   function draw() {
     filtered = state.categories.filter(category => normalize(category.label).includes(normalize(input.value)));
-    list.replaceChildren();
-    filtered.forEach((category, index) => {
+    const options = filtered.map((category, index) => {
       const parts = splitCategoryLabel(category.label);
       const spent = state.expenses.filter(expense => expense.categoryId === category.id).reduce((total, expense) => total + expense.amount, 0);
-      const option = document.createElement('div');
-      option.className = 'category-option';
-      option.id = list.id + '-' + index;
-      option.setAttribute('role', 'option');
-      option.setAttribute('aria-selected', String(select.value === category.id));
-      const icon = document.createElement('span');
-      icon.className = 'category-icon';
-      icon.innerHTML = categoryIcon(category, 15);
-      const copy = document.createElement('span');
-      copy.className = 'category-option-copy';
-      const name = document.createElement('strong');
-      name.textContent = parts.name;
-      const detail = document.createElement('small');
-      detail.textContent = budgetIsUnlimited(category) ? __t("Unlimited") : category.target > 0 ? `${fmt(category.target - spent)} ${currencyUnit()} · ${words.remaining}` : words.noBudget;
-      detail.classList.toggle('is-over', !budgetIsUnlimited(category) && category.target > 0 && spent > category.target);
-      copy.append(name, detail);
-      const check = document.createElement('span');
-      check.className = 'category-check';
-      check.textContent = select.value === category.id ? '✓' : '';
-      option.append(icon, copy, check);
-      option.addEventListener('mousedown', event => event.preventDefault());
-      option.addEventListener('click', () => choose(category));
-      list.append(option);
+      const unlimited = budgetIsUnlimited(category);
+      const detail = unlimited ? __t("Unlimited") : category.target > 0 ? `${fmt(category.target - spent)} ${currencyUnit()} · ${words.remaining}` : words.noBudget;
+      return h('div',{
+        key:category.id,class:'category-option',id:list.id+'-'+index,role:'option',
+        'aria-selected':String(select.value===category.id),onMousedown:event=>event.preventDefault(),onClick:()=>choose(category),
+      },[
+        h('span',{class:'category-icon'},[financeIconNode(CATEGORY_ICON_PATHS[categoryIconKey(category)],15)]),
+        h('span',{class:'category-option-copy'},[
+          h('strong',null,parts.name),
+          h('small',{class:!unlimited&&category.target>0&&spent>category.target?'is-over':''},detail),
+        ]),
+        h('span',{class:'category-check'},select.value===category.id?'✓':''),
+      ]);
     });
-    if (!filtered.length) {
-      const empty = document.createElement('div');
-      empty.className = 'category-empty';
-      empty.textContent = words.empty;
-      list.append(empty);
-    }
+    renderLedgerView(list,options.length?options:[h('div',{class:'category-empty'},words.empty)]);
     wrapper.querySelector('.category-count').textContent = `${filtered.length} ${words.count}`;
     active = filtered.findIndex(category => category.id === select.value);
     highlight();
@@ -133,7 +129,12 @@ function enhanceCategorySelect(select) {
 
 function closeModal() {
   const overlay = document.getElementById("modalOverlay");
-  if (overlay) overlay.remove();
+  if (!overlay) return;
+  if (ledgerVue) {
+    for (const list of overlay.querySelectorAll(".category-options")) ledgerVue.render(null, list);
+    for (const picker of overlay.querySelectorAll(".category-picker")) ledgerVue.render(null, picker);
+  }
+  overlay.remove();
 }
 
 function deleteCategory(id) {
@@ -212,11 +213,13 @@ function openEditBudgetModal(id) {
       <label class="budget-unlimited-choice"><input type="checkbox" id="editCatUnlimited" ${budgetIsUnlimited(category) ? 'checked' : ''} onchange="toggleBudgetLimit('editCat')"><span>${esc(window.lifeOsI18n.t("Unlimited budget"))}<small>${esc(window.lifeOsI18n.t("Track spending without a limit or over-budget alerts."))}</small></span></label>
     </div>
     <div class="modal-actions triple">
-      <button type="button" class="btn-ghost btn-danger-ghost" onclick="deleteCategory('${id}')">${esc(window.lifeOsI18n.t("Delete"))}</button>
+      <button type="button" class="btn-ghost btn-danger-ghost" id="deleteCategoryAction">${esc(window.lifeOsI18n.t("Delete"))}</button>
       <button type="button" class="btn-ghost" onclick="closeModal()">${esc(window.lifeOsI18n.t("Cancel"))}</button>
-      <button type="button" class="btn-primary" onclick="saveEditedBudget('${id}')">${esc(window.lifeOsI18n.t("Save changes"))}</button>
+      <button type="button" class="btn-primary" id="saveEditedBudgetAction">${esc(window.lifeOsI18n.t("Save changes"))}</button>
     </div>
   `);
+  document.getElementById("deleteCategoryAction").onclick = () => deleteCategory(id);
+  document.getElementById("saveEditedBudgetAction").onclick = () => saveEditedBudget(id);
   setTimeout(() => document.getElementById("editCatName")?.focus(), 0);
 }
 
@@ -236,22 +239,24 @@ function openEditIncomeModal(id) {
         <div>
           <label class="field-label" for="editIncomeAmount">${esc(window.lifeOsI18n.t("Amount"))}</label>
           <div class="amount-field">
-            <input type="number" id="editIncomeAmount" value="${inc.amount}" min="1" step="1" inputmode="numeric">
+            <input type="number" id="editIncomeAmount" value="${esc(inc.amount)}" min="1" step="1" inputmode="numeric">
             <span class="amount-unit" data-currency-unit>${esc(currencyUnit())}</span>
           </div>
         </div>
         <div>
           <label class="field-label" for="editIncomeDate">${esc(window.lifeOsI18n.t("Date received"))}</label>
-          <input type="date" id="editIncomeDate" value="${inc.dateISO || financeTodayISO()}" max="${financeTodayISO()}">
+          <input type="date" id="editIncomeDate" value="${esc(inc.dateISO || financeTodayISO())}" max="${financeTodayISO()}">
         </div>
       </div>
     </div>
     <div class="modal-actions triple">
-      <button type="button" class="btn-ghost btn-danger-ghost" onclick="deleteIncome('${id}')">${esc(window.lifeOsI18n.t("Delete"))}</button>
+      <button type="button" class="btn-ghost btn-danger-ghost" id="deleteIncomeAction">${esc(window.lifeOsI18n.t("Delete"))}</button>
       <button type="button" class="btn-ghost" onclick="closeModal()">${esc(window.lifeOsI18n.t("Cancel"))}</button>
-      <button type="button" class="btn-primary" onclick="saveEditedIncome('${id}')">${esc(window.lifeOsI18n.t("Save changes"))}</button>
+      <button type="button" class="btn-primary" id="saveEditedIncomeAction">${esc(window.lifeOsI18n.t("Save changes"))}</button>
     </div>
   `);
+  document.getElementById("deleteIncomeAction").onclick = () => deleteIncome(id);
+  document.getElementById("saveEditedIncomeAction").onclick = () => saveEditedIncome(id);
   setTimeout(() => document.getElementById("editIncomeName")?.focus(), 0);
 }
 
@@ -262,7 +267,7 @@ function openEditExpenseModal(id) {
   const catOptions = state.categories
     .map(
       (c) =>
-        `<option value="${c.id}" ${c.id === exp.categoryId ? "selected" : ""}>${c.label}</option>`,
+        `<option value="${esc(c.id)}" ${c.id === exp.categoryId ? "selected" : ""}>${esc(c.label)}</option>`,
     )
     .join("");
   openModal(`
@@ -272,7 +277,7 @@ function openEditExpenseModal(id) {
       <div>
         <label class="field-label" for="editExpenseAmount">${esc(window.lifeOsI18n.t("Amount"))}</label>
         <div class="amount-field">
-          <input type="number" id="editExpenseAmount" value="${exp.amount}" min="1" step="1" inputmode="numeric">
+          <input type="number" id="editExpenseAmount" value="${esc(exp.amount)}" min="1" step="1" inputmode="numeric">
           <span class="amount-unit" data-currency-unit>${esc(currencyUnit())}</span>
         </div>
       </div>
@@ -283,7 +288,7 @@ function openEditExpenseModal(id) {
         </div>
         <div>
           <label class="field-label" for="editExpenseDate">${esc(window.lifeOsI18n.t("Date"))}</label>
-          <input type="date" id="editExpenseDate" value="${exp.dateISO || financeTodayISO()}" max="${financeTodayISO()}">
+          <input type="date" id="editExpenseDate" value="${esc(exp.dateISO || financeTodayISO())}" max="${financeTodayISO()}">
         </div>
       </div>
       <div>
@@ -292,10 +297,12 @@ function openEditExpenseModal(id) {
       </div>
     </div>
     <div class="modal-actions triple">
-      <button type="button" class="btn-ghost btn-danger-ghost" onclick="deleteExpense('${id}')">${esc(window.lifeOsI18n.t("Delete"))}</button>
+      <button type="button" class="btn-ghost btn-danger-ghost" id="deleteExpenseAction">${esc(window.lifeOsI18n.t("Delete"))}</button>
       <button type="button" class="btn-ghost" onclick="closeModal()">${esc(window.lifeOsI18n.t("Cancel"))}</button>
-      <button type="button" class="btn-primary" onclick="saveEditedExpense('${id}')">${esc(window.lifeOsI18n.t("Save changes"))}</button>
+      <button type="button" class="btn-primary" id="saveEditedExpenseAction">${esc(window.lifeOsI18n.t("Save changes"))}</button>
     </div>
   `);
+  document.getElementById("deleteExpenseAction").onclick = () => deleteExpense(id);
+  document.getElementById("saveEditedExpenseAction").onclick = () => saveEditedExpense(id);
   setTimeout(() => document.getElementById("editExpenseAmount")?.focus(), 0);
 }

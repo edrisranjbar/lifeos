@@ -9,6 +9,52 @@ function renderBoardTabs() {
   const container = $('boardTabs');
   if (!container) return;
 
+  const vue = globalThis.lifeOsVue;
+  if (vue) {
+    const { h, render: renderVue, Fragment } = vue;
+    const { t } = window.lifeOsI18n;
+    const select = id => {
+      state.allProjects = id === null;
+      if (id !== null) state.activeBoardId = id;
+      saveState();
+      render();
+    };
+    const settingsIcon = () => h('svg', {
+      width: 16, height: 16, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor',
+      'stroke-width': 1.7, 'stroke-linecap': 'round', 'stroke-linejoin': 'round',
+    }, [
+      h('path', { d: 'm9.5 3-.5 2-2 1.2-2-.6L3 9l1.5 1.5v3L3 15l2 3.4 2-.6L9 19l.5 2h5l.5-2 2-1.2 2 .6 2-3.4-1.5-1.5v-3L21 9l-2-3.4-2 .6L15 5l-.5-2Z' }),
+      h('circle', { cx: 12, cy: 12, r: 3 }),
+    ]);
+    renderVue(h(Fragment, [
+      h('div', { key: 'all', class: ['board-tab-group all-projects-tab', { active: state.allProjects }] }, [
+        h('button', {
+          type: 'button', class: 'board-tab', 'aria-current': state.allProjects ? 'page' : 'false',
+          onClick: () => select(null),
+        }, [h('span', { class: 'tab-name' }, t('All projects'))]),
+      ]),
+      ...state.boards.map(board => {
+        const active = !state.allProjects && board.id === state.activeBoardId;
+        return h('div', { key: `board-${board.id}`, class: ['board-tab-group', { active }] }, [
+          h('button', {
+            type: 'button', class: 'board-tab', 'data-board-id': board.id, 'aria-current': active ? 'page' : 'false',
+            onClick: event => { event.stopPropagation(); select(board.id); },
+          }, [h('span', { class: 'tab-name', 'data-board-id': board.id }, board.name)]),
+          h('button', {
+            type: 'button', class: 'board-settings', title: t('Board settings'),
+            'aria-label': t("Settings for {value0}", { value0: board.name }),
+            onClick: () => openBoardModal(board.id),
+          }, [settingsIcon()]),
+        ]);
+      }),
+      h('button', {
+        key: 'add', type: 'button', class: 'board-add-tab', title: t('Add new board'),
+        onClick: () => openBoardModal(),
+      }, t('+ New board')),
+    ]), container);
+    return;
+  }
+
   container.innerHTML = '';
 
   const allGroup = document.createElement('div');

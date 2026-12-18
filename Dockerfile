@@ -3,7 +3,7 @@ FROM node:22-bookworm-slim AS frontend-build
 WORKDIR /build/frontend
 COPY frontend/package.json frontend/package-lock.json ./
 RUN npm ci --no-audit --no-fund
-COPY frontend/tsconfig.json frontend/vite.config.ts ./
+COPY frontend/tsconfig.json frontend/vite.config.ts frontend/workspace.vite.config.ts ./
 COPY frontend/src ./src
 RUN npm run build
 

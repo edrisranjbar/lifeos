@@ -1,15 +1,24 @@
 import { mountFocusAudio } from './focus-audio.js?v=issue19-1';
 import { remainingSeconds, nextMode } from './timer.mjs';
-import { mountDashboard, refreshDashboard } from './dashboard.js?v=workspace-dates-1';
+import { mountDashboard, refreshDashboard } from './dashboard.js?v=workspace-vue-1';
 import { mountMobileNavigation } from './mobile-nav.js?v=sidebar-1';
 import { mountDueAlerts } from './due-alerts.js?v=workspace-dates-1';
-import { mountTimeLog } from './time-log.mjs?v=4';
-import { mountWorkspaceChat } from './assistant-chat-pilot.mjs?v=2';
+import { mountTimeLog } from './time-log.mjs?v=workspace-vue-1';
+import { mountWorkspaceChat } from './assistant-chat-pilot.mjs?v=workspace-vue-1';
 await window.appStorageReady;
 const {t,number,digits}=window.lifeOsI18n;
-mountDashboard();
 const $=id=>document.getElementById(id);
-document.querySelector('nav a[href="#goals"]')?.insertAdjacentHTML('beforebegin','<a href="#calendar"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4M17 3v4M3 11h18"/></svg> '+t('Calendar')+'</a>');
+const appRoutes = ['growth','finance','habittify','todo','kanban','calendar','goals','notes','notepad','settings'];
+const allRoutes = ['dashboard','focus',...appRoutes];
+if (new URLSearchParams(location.search).get('ui') === 'legacy') {
+  for (const id of appRoutes) {
+    const frame = $(id);
+    const url = new URL(frame.dataset.src, location.href);
+    url.searchParams.set('ui', 'legacy');
+    frame.dataset.src = url.href;
+  }
+}
+mountDashboard();
 addEventListener('message',event=>{
   if(event.origin===location.origin&&event.source===$('calendar').contentWindow&&event.data?.type==='calendar-open-payment'){
     const {occurrenceId,dueDate}=event.data;
@@ -26,8 +35,6 @@ addEventListener('message',event=>{
   url.searchParams.set('board',boardId);url.searchParams.set('card',cardId);
   frame.src=url.href;location.hash='#kanban';
 });
-document.querySelector('nav a[href="#notes"]')?.insertAdjacentHTML('beforebegin','<a href="#notepad"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h16v16H4z"/><path d="M8 2v4m8-4v4M8 10h8m-8 4h8"/></svg> '+t('Notepad')+'</a>');
-document.querySelector('nav a[href="#focus"]')?.insertAdjacentHTML('beforebegin','<a href="#growth"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 21V11M12 16C3 16 3 6 3 6s9 0 9 10Zm0-5C12 3 21 3 21 3s0 8-9 8Z"/></svg> '+t('Growth')+'</a>');
 addEventListener('message',event=>{
   if(event.origin!==location.origin||event.source!==$('growth').contentWindow||event.data?.type!=='growth-open')return;
   const {page,goalId,boardId,cardId}=event.data;
@@ -37,8 +44,6 @@ addEventListener('message',event=>{
   if(page==='kanban'){if(typeof boardId==='string')url.searchParams.set('board',boardId);if(typeof cardId==='string')url.searchParams.set('card',cardId);}
   frame.src=url.href;location.hash='#'+page;
 });
-// Keep planning together in the menu: Growth, then Goals, then Habittify.
-{const growthLink=document.querySelector('nav a[href="#growth"]'),goalsLink=document.querySelector('nav a[href="#goals"]'),habitsLink=document.querySelector('nav a[href="#habittify"]');if(growthLink&&goalsLink&&habitsLink){growthLink.after(goalsLink);goalsLink.after(habitsLink);}}
 mountMobileNavigation();
 mountTimeLog();
 void mountWorkspaceChat();
@@ -74,7 +79,14 @@ function applyTheme(theme){document.documentElement.dataset.theme=theme;try{for(
 let theme='dark';try{theme=appStorage.getItem('edi_os_theme')||appStorage.getItem('edifinance_theme')||theme}catch{}applyTheme(theme);
 $('theme').onclick=()=>applyTheme(document.documentElement.dataset.theme==='dark'?'light':'dark');
 for(const id of ['growth','finance','habittify','todo','kanban','calendar','goals','notes','notepad','settings'])$(id).addEventListener('load',()=>{const root=$(id).contentDocument.documentElement;root.dataset.theme=document.documentElement.dataset.theme;new MutationObserver(()=>{if(root.dataset.theme!==document.documentElement.dataset.theme)applyTheme(root.dataset.theme)}).observe(root,{attributes:true,attributeFilter:['data-theme']})});
-function route(){const id=['dashboard','growth','focus','finance','habittify','todo','kanban','calendar','goals','notes','notepad','settings'].includes(location.hash.slice(1))?location.hash.slice(1):'dashboard';for(const key of ['dashboard','growth','focus','finance','habittify','todo','kanban','calendar','goals','notes','notepad','settings']){$(key).hidden=key!==id;if(key===id&&$(key).dataset.src&&!$(key).getAttribute('src'))$(key).src=$(key).dataset.src}document.querySelectorAll('nav a').forEach(a=>a.setAttribute('aria-current',a.hash==='#'+id?'page':'false'));document.title=t('Edi Life OS')+' · '+t(id==='dashboard'?'Overview':id[0].toUpperCase()+id.slice(1));if(id==='dashboard'){appStorage.sync();refreshDashboard()}if(id==='goals')$('goals').contentWindow?.postMessage({type:'goals-refresh'},location.origin);if(id==='finance')$('finance').contentWindow?.postMessage({type:'finance-refresh'},location.origin);if(id==='growth')$('growth').contentWindow?.postMessage({type:'growth-refresh'},location.origin);if(id==='calendar')$('calendar').contentWindow?.postMessage({type:'calendar-refresh'},location.origin)}
+function route(){
+  const requested = location.hash.slice(1);
+  const id = allRoutes.includes(requested) ? requested : 'dashboard';
+  if (window.lifeOsVue) window.lifeOsVue.selectWorkspaceRoute(id);
+  else for (const key of allRoutes) $(key).hidden = key !== id;
+  const frame = $(id);
+  if (frame.dataset.src && !frame.getAttribute('src')) frame.src = frame.dataset.src;
+  document.querySelectorAll('nav a').forEach(a=>a.setAttribute('aria-current',a.hash==='#'+id?'page':'false'));document.title=t('Edi Life OS')+' · '+t(id==='dashboard'?'Overview':id[0].toUpperCase()+id.slice(1));if(id==='dashboard'){appStorage.sync();refreshDashboard()}if(id==='goals')$('goals').contentWindow?.postMessage({type:'goals-refresh'},location.origin);if(id==='finance')$('finance').contentWindow?.postMessage({type:'finance-refresh'},location.origin);if(id==='growth')$('growth').contentWindow?.postMessage({type:'growth-refresh'},location.origin);if(id==='calendar')$('calendar').contentWindow?.postMessage({type:'calendar-refresh'},location.origin)}
 addEventListener('hashchange',route);route();
 function render(){const seconds=remainingSeconds(data,Date.now());const label=String(Math.floor(seconds/60)).padStart(2,'0')+':'+String(seconds%60).padStart(2,'0');$('clock').textContent=digits(label);$('navTimer').textContent=data.deadline?digits(label):'';$('start').textContent=t(data.deadline?'Pause':data.mode==='focus'?'Start focus':'Start break');$('cycle').textContent=t('Session {current} of {total}',{current:number(data.round%4+1),total:number(4)});document.querySelectorAll('[data-mode]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.mode===data.mode)));const today=data.history.filter(h=>h.day===day());$('completed').textContent=number(today.length);$('minutes').textContent=number(today.reduce((n,h)=>n+h.minutes,0));}
 function setMode(mode){data.mode=mode;data.deadline=null;data.remaining=data.lengths[mode]*60;save();render()}

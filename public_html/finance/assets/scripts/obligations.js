@@ -1,11 +1,9 @@
-import '../../../assets/html-escape.js?v=issue19-1';
 await window.appStorageReady;
 const tr = window.lifeOsI18n.t;
 // Debts (money you owe) and credits (money owed to you), one-time or recurring.
 // Paying a debt records an expense; receiving a credit records income.
 const KEY='edi_obligations_v1', PERIODS='daramd_periods_v1', LEGACY='daramd_v1';
 const $=id=>document.getElementById(id);
-const esc = globalThis.lifeOsHtml.escapeHtml;
 const money=value=>window.lifeOsI18n.number(value||0);
 // Unit label from the currency chosen in Settings (amounts are never converted).
 const unit=()=>window.lifeOsCurrency?.unit()??'Toman';
@@ -89,6 +87,94 @@ function scheduleLabel(o){
 }
 const openDue=o=>o.status!=='paid'&&!o.skipped;
 const findDue=id=>view.occurrences.find(o=>o.id===id)||view.upcoming.find(o=>o.id===id);
+// Keep layout and actions in keyed slots; the same node builder has a plain
+// DOM fallback so the ledger still opens if the workspace bundle is missing.
+const obVue=window.lifeOsVue;
+const h=obVue?.h||function(tag,attrs,children){
+  const n=document.createElement(tag);
+  for(const [key,value] of Object.entries(attrs||{})){
+    if(key==='key'||value==null||value===false)continue;
+    if(key==='style')Object.assign(n.style,value);
+    else n.setAttribute(key,value===true?'':value);
+  }
+  for(const child of Array.isArray(children)?children:[children])if(child!=null&&child!==false)n.append(child);
+  return n;
+};
+function patch(id,nodes){
+  const el=$(id);
+  if(obVue)obVue.render(h(obVue.Fragment,null,nodes),el);
+  else el.replaceChildren(...nodes.filter(node=>node!=null&&node!==false));
+}
+const amountUnit=(value,label=unit())=>[money(value)+' ',h('small',null,label)];
+const nameAndSchedule=(name,label)=>name?[h('span',{dir:'auto'},name),' · ',label]:label;
+const rowButton=(label,attrs)=>h('button',{type:'button',...attrs},label);
+const progress=(className,label,pct)=>h('div',{
+  class:className,role:'progressbar','aria-label':label,'aria-valuenow':pct,'aria-valuemin':'0','aria-valuemax':'100',
+},[h('span',{style:{width:pct+'%'}})]);
+function occurrenceRow(o,w){
+  const [label,tone]=statusOf(o),paid=o.decision.status==='paid';
+  const actions=paid?[
+    rowButton(tr("View in ledger"),{'data-ledger':o.decision.period,'data-entry':o.decision.incomeId??o.decision.expenseId,'data-kind':o.direction==='credit'?'income':'expense'}),
+    rowButton(tr("Undo"),{'data-action':'undo','data-occurrence':o.id}),
+  ]:o.status==='rejected'?[
+    rowButton(tr("Mark as expected again"),{'data-action':'restore','data-occurrence':o.id}),
+  ]:[
+    rowButton(o.optional?tr('Skip this period'):w.defer,{'data-action':'reject','data-occurrence':o.id}),
+  ];
+  return h('article',{
+    key:o.id,class:'ob-row tone-'+tone+(o.id===requested?' ob-selected':''),'data-id':o.id,
+  },[
+    h('div',{class:'ob-when','aria-label':longDate(o.date)},[
+      h('strong',null,fmt(o.date,{day:'numeric'})),h('span',null,fmt(o.date,{month:'short'})+(o.date.slice(0,4)!==month.slice(0,4)?' '+o.date.slice(0,4):'')),
+    ]),
+    h('div',{class:'ob-info'},[
+      h('h4',{dir:'auto'},o.title),
+      h('p',null,nameAndSchedule(o.payee,scheduleLabel(o)+(o.optional?' · '+tr('optional'):''))),
+      o.decision.note?h('p',{class:'ob-row-note',dir:'auto'},o.decision.note):null,
+      paid?h('p',{class:'ob-row-note'},w.paid+' '+longDate(o.decision.paymentDate)+' · '+o.decision.period):null,
+    ]),
+    h('div',{class:'ob-amount'},[h('strong',null,money(o.amount)),h('span',{class:'ob-pill '+tone},label)]),
+    h('div',{class:'ob-row-actions'},[
+      paid?null:rowButton(w.pay,{class:(o.date>today()?'btn-ghost':'btn-primary')+' ob-pay','data-pay':o.id}),
+      h('details',{class:'ob-more'},[
+        h('summary',{'aria-label':'More actions for '+o.title},'⋯'),
+        h('div',{class:'ob-menu'},[
+          rowButton(tr("Edit details"),{'data-edit':o.planId}),
+          ...actions,
+          rowButton(tr('Delete'),{'data-delete':o.planId,class:'danger'}),
+        ]),
+      ]),
+    ]),
+  ]);
+}
+function planRow(p,w){
+  const finite=p.type!=='recurring'&&p.count>1,pct=finite&&p.totalAmount?Math.round(p.progress.paid/p.totalAmount*100):0;
+  const terms=p.type==='once'?`One-time · due ${longDate(p.startDate)}`:`${repeatLabel(p.frequency,p.interval)} · from ${longDate(p.startDate)}${p.count&&p.type==='recurring'?` · ${p.count} payments`:''}${p.endDate?` · until ${longDate(p.endDate)}`:''}${p.cancelFrom?` · stopped from ${longDate(p.cancelFrom)}`:''}`;
+  const amount=p.type==='recurring'?amountUnit(p.currentAmount??p.amount,'each'):amountUnit(p.totalAmount,'total');
+  const next=p.nextDue,late=next&&next.date<today();
+  const status=next?h('span',{class:'ob-pill '+(late?'late':'soon')},(late?'Overdue':'Next')+' · '+shortDate(next.date)):
+    h('span',{class:'ob-pill '+(p.cancelFrom?'muted':'done')},p.cancelFrom?'Stopped':'All '+w.done);
+  return h('article',{key:p.id,class:'ob-plan'},[
+    h('div',{class:'ob-plan-main'},[
+      h('h4',{dir:'auto'},p.title),
+      h('p',null,nameAndSchedule(p.payee,terms)),
+      finite?progress('ob-progress',p.title+' progress',pct):null,
+      finite?h('p',{class:'ob-progress-text'},`${money(p.progress.paid)} ${w.done} · ${money(p.progress.remaining)} left${p.count>1?` · ${p.progress.paidCount} of ${p.count}`:''}`):null,
+      p.notes?h('p',{class:'ob-row-note',dir:'auto'},p.notes):null,
+    ]),
+    h('div',{class:'ob-plan-side'},[
+      h('div',{class:'ob-plan-figures'},[h('strong',null,amount),status]),
+      h('details',{class:'ob-more'},[
+        h('summary',{'aria-label':'Plan actions for '+p.title},'⋯'),
+        h('div',{class:'ob-menu'},[
+          rowButton('Edit details',{'data-edit':p.id}),
+          p.type==='recurring'&&!p.cancelFrom?rowButton('Stop future dues',{'data-cancel':p.id}):null,
+          rowButton('Delete',{'data-delete':p.id,class:'danger'}),
+        ]),
+      ]),
+    ]),
+  ]);
+}
 function render(){
   if(!view)return;
   const monthName=fmt(month+'-15',{month:'long'})+(month.slice(0,4)!==today().slice(0,4)?' '+month.slice(0,4):'');
@@ -97,58 +183,53 @@ function render(){
     tab.setAttribute('aria-selected',String(dir===direction));tab.tabIndex=dir===direction?0:-1;
     // Everything still open: earlier months, this month, and later dues of plans that end.
     const outstanding=t.carryOver+t.remaining+t.later,late=t.overdue+t.carryOver;
-    tab.innerHTML=`<span class="ob-side-row"><span class="ob-side-label">${w.tab}</span><strong>${money(outstanding)} <small>${esc(unit())}</small></strong></span>${late?`<span class="ob-side-meta"><em>${esc(tr('{amount} overdue',{amount:money(late)}))}</em></span>`:''}`;
+    patch('obTab-'+dir,[
+      h('span',{class:'ob-side-row'},[h('span',{class:'ob-side-label'},w.tab),h('strong',null,amountUnit(outstanding))]),
+      late?h('span',{class:'ob-side-meta'},[h('em',null,tr('{amount} overdue',{amount:money(late)}))]):null,
+    ]);
   }
   const t=totalsFor(direction),w=WORDS[direction],pct=t.committed?Math.round(t.paid/t.committed*100):0;
   const hasData=view.plans.some(p=>p.direction===direction)||[...view.occurrences,...view.upcoming].some(o=>o.direction===direction);
   $('obStats').hidden=!hasData;
   root.querySelector('.ob-filters').hidden=!hasData;
   const stats=[[tr('Due'),t.committed,''],[w.paid,t.paid,'good'],[w.left,t.remaining,t.remaining?'warn':''],...(t.carryOver?[[tr('Earlier'),t.carryOver,'bad']]:[]),...(t.later?[[tr('Later'),t.later,'']]:[])];
-  $('obStats').innerHTML=`<div class="ob-period"><div class="ob-period-bar" role="progressbar" aria-label="${esc(monthName)}: ${pct}% ${w.done}" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><span style="width:${pct}%"></span></div><small>${t.committed?`${pct}% ${w.done}`:tr('Nothing due')}</small></div><div class="ob-stat-grid">${stats.map(([label,value,tone])=>`<div class="ob-stat ${tone}"><span>${label}</span><strong>${money(value)}</strong></div>`).join('')}</div>`;
+  patch('obStats',[
+    h('div',{class:'ob-period'},[progress('ob-period-bar',`${monthName}: ${pct}% ${w.done}`,pct),h('small',null,t.committed?`${pct}% ${w.done}`:tr('Nothing due'))]),
+    h('div',{class:'ob-stat-grid'},stats.map(([label,value,tone])=>h('div',{key:label,class:'ob-stat '+tone},[h('span',null,label),h('strong',null,money(value))]))),
+  ]);
   $('obFilterPaid').textContent=direction==='credit'?'Received':'Paid';
   $('obFilterRejected').textContent=direction==='credit'?'Late':'Deferred';
   root.querySelectorAll('[data-filter]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.filter===filter)));
   const q=$('obSearch').value.toLowerCase();
   const matches=o=>o.direction===direction&&`${o.title} ${o.payee}`.toLowerCase().includes(q);
   const list=view.occurrences.filter(o=>matches(o)&&(filter==='all'||(filter==='open'?openDue(o):o.status===filter)));
-  const row=o=>{
-    const [label,tone]=statusOf(o),paid=o.decision.status==='paid';
-    const more=paid?`<button data-ledger="${esc(o.decision.period)}" data-entry="${esc(o.decision.incomeId??o.decision.expenseId)}" data-kind="${o.direction==='credit'?'income':'expense'}">${window.lifeOsI18n.t("View in ledger")}</button><button data-action="undo" data-occurrence="${esc(o.id)}">${window.lifeOsI18n.t("Undo")}</button>`
-      :o.status==='rejected'?`<button data-action="restore" data-occurrence="${esc(o.id)}">${window.lifeOsI18n.t("Mark as expected again")}</button>`
-      :`<button data-action="reject" data-occurrence="${esc(o.id)}">${o.optional?tr('Skip this period'):w.defer}</button>`;
-    const editAction=`<button type="button" data-edit="${esc(o.planId)}">${tr("Edit details")}</button>`;
-    const deleteAction=`<button type="button" data-delete="${esc(o.planId)}" class="danger">${tr('Delete')}</button>`;
-    return `<article class="ob-row tone-${tone}${o.id===requested?' ob-selected':''}" data-id="${esc(o.id)}">
-      <div class="ob-when" aria-label="${esc(longDate(o.date))}"><strong>${fmt(o.date,{day:'numeric'})}</strong><span>${fmt(o.date,{month:'short'})}${o.date.slice(0,4)!==month.slice(0,4)?' '+o.date.slice(0,4):''}</span></div>
-      <div class="ob-info"><h4 dir="auto">${esc(o.title)}</h4><p>${o.payee?`<span dir="auto">${esc(o.payee)}</span> · `:''}${esc(scheduleLabel(o))}${o.optional?' · '+tr('optional'):''}</p>${o.decision.note?`<p class="ob-row-note" dir="auto">${esc(o.decision.note)}</p>`:''}${paid?`<p class="ob-row-note">${esc(w.paid)} ${esc(longDate(o.decision.paymentDate))} · ${esc(o.decision.period)}</p>`:''}</div>
-      <div class="ob-amount"><strong>${money(o.amount)}</strong><span class="ob-pill ${tone}">${label}</span></div>
-      <div class="ob-row-actions">${paid?'':`<button class="${o.date>today()?'btn-ghost':'btn-primary'} ob-pay" data-pay="${esc(o.id)}">${w.pay}</button>`}<details class="ob-more"><summary aria-label="More actions for ${esc(o.title)}">⋯</summary><div class="ob-menu">${editAction}${more}${deleteAction}</div></details></div>
-    </article>`;
-  };
-  const empty=`<div class="ob-empty"><strong>${filter==='open'?'All clear.':'Nothing here.'}</strong><span>${w.empty}</span></div>`;
+  const empty=()=>h('div',{class:'ob-empty'},[h('strong',null,filter==='open'?'All clear.':'Nothing here.'),h('span',null,w.empty)]);
   if(filter==='open'){
     // To do reads as a timeline: what is late, what is left this month, and what comes next.
     const later=view.upcoming.filter(o=>matches(o)&&openDue(o));
-    const groups=[['Overdue',list.filter(o=>o.overdue),'bad'],[`Rest of ${monthName}`,list.filter(o=>!o.overdue),''],[`Coming up · next ${Math.round((Date.parse(view.upcomingEnd)-Date.parse(view.end))/604800000)} weeks`,later,'']].filter(([,items])=>items.length);
-    $('obList').innerHTML=groups.length?groups.map(([label,items,tone])=>`<section class="ob-group" aria-label="${esc(label)}"><h4 class="ob-group-head ${tone}"><span>${esc(label)}</span><span>${money(sum(items))} <small>${esc(unit())}</small></span></h4>${items.map(row).join('')}</section>`).join(''):empty;
-  }else $('obList').innerHTML=list.length?list.map(row).join(''):empty;
+    const groups=[['overdue','Overdue',list.filter(o=>o.overdue),'bad'],['month',`Rest of ${monthName}`,list.filter(o=>!o.overdue),''],['upcoming',`Coming up · next ${Math.round((Date.parse(view.upcomingEnd)-Date.parse(view.end))/604800000)} weeks`,later,'']].filter(([, , items])=>items.length);
+    patch('obList',groups.length?groups.map(([key,label,items,tone])=>h('section',{key,class:'ob-group','aria-label':label},[
+      h('h4',{class:'ob-group-head '+tone},[h('span',null,label),h('span',null,amountUnit(sum(items)))]),
+      ...items.map(o=>occurrenceRow(o,w)),
+    ])):[empty()]);
+  }else patch('obList',list.length?list.map(o=>occurrenceRow(o,w)):[empty()]);
   const plans=view.plans.filter(p=>p.direction===direction);
   $('obPlansBlock').hidden=!plans.length;
   $('obPlansCount').textContent=plans.length?`${plans.length}`:'';
-  $('obPlans').innerHTML=plans.length?plans.map(p=>{
-    const finite=p.type!=='recurring'&&p.count>1,pct=finite&&p.totalAmount?Math.round(p.progress.paid/p.totalAmount*100):0;
-    const terms=p.type==='once'?`One-time · due ${longDate(p.startDate)}`:`${repeatLabel(p.frequency,p.interval)} · from ${longDate(p.startDate)}${p.count&&p.type==='recurring'?` · ${p.count} payments`:''}${p.endDate?` · until ${longDate(p.endDate)}`:''}${p.cancelFrom?` · stopped from ${longDate(p.cancelFrom)}`:''}`;
-    const amount=p.type==='recurring'?`${money(p.currentAmount??p.amount)} <small>each</small>`:`${money(p.totalAmount)} <small>total</small>`;
-    const next=p.nextDue,late=next&&next.date<today();
-    const state=next?`<span class="ob-pill ${late?'late':'soon'}">${late?'Overdue':'Next'} · ${shortDate(next.date)}</span>`:`<span class="ob-pill ${p.cancelFrom?'muted':'done'}">${p.cancelFrom?'Stopped':'All '+w.done}</span>`;
-    return `<article class="ob-plan"><div class="ob-plan-main"><h4 dir="auto">${esc(p.title)}</h4><p>${p.payee?`<span dir="auto">${esc(p.payee)}</span> · `:''}${terms}</p>${finite?`<div class="ob-progress" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100" aria-label="${esc(p.title)} progress"><span style="width:${pct}%"></span></div><p class="ob-progress-text">${money(p.progress.paid)} ${w.done} · ${money(p.progress.remaining)} left${p.count>1?` · ${p.progress.paidCount} of ${p.count}`:''}</p>`:''}${p.notes?`<p class="ob-row-note" dir="auto">${esc(p.notes)}</p>`:''}</div><div class="ob-plan-side"><div class="ob-plan-figures"><strong>${amount}</strong>${state}</div><details class="ob-more"><summary aria-label="Plan actions for ${esc(p.title)}">⋯</summary><div class="ob-menu"><button data-edit="${esc(p.id)}">Edit details</button>${p.type==='recurring'&&!p.cancelFrom?`<button data-cancel="${esc(p.id)}">Stop future dues</button>`:''}<button data-delete="${esc(p.id)}" class="danger">Delete</button></div></details></div></article>`;
-  }).join(''):`<p class="ob-muted">No plans yet.</p>`;
+  patch('obPlans',plans.length?plans.map(p=>planRow(p,w)):[h('p',{class:'ob-muted'},'No plans yet.')]);
   const names=Object.fromEntries(view.plans.map(p=>[p.id,p.title]));
   const verbs={pay:'Recorded',undo:'Undid',reject:'Deferred',restore:'Restored',delete:'Deleted'};
-  $('obHistory').innerHTML=view.history?.length?[...view.history].reverse().map(h=>`<p><span>${esc(new Date(h.at).toLocaleString(window.lifeOsI18n.locale('en-GB'),{timeZone:window.lifeOsDates.timezone(),day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}))}</span>${esc(tr(verbs[h.action]||h.action))} · ${esc(names[h.occurrenceId.split(':')[0]]||(h.action==='delete'?h.note:'')||tr('Removed entry'))}${h.note&&h.action!=='delete'?` · <i dir="auto">${esc(h.note)}</i>`:''}</p>`).join(''):window.lifeOsI18n.markup('<p class="ob-muted">No activity yet.</p>');
+  const history=view.history?.length?[...view.history].reverse():[];
+  patch('obHistory',history.length?history.map((item,index)=>h('p',{key:`${item.at}:${item.occurrenceId}:${index}`},[
+    h('span',null,new Date(item.at).toLocaleString(window.lifeOsI18n.locale('en-GB'),{timeZone:window.lifeOsDates.timezone(),day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})),
+    `${tr(verbs[item.action]||item.action)} · ${names[item.occurrenceId.split(':')[0]]||(item.action==='delete'?item.note:'')||tr('Removed entry')}`,
+    item.note&&item.action!=='delete'?' · ':null,
+    item.note&&item.action!=='delete'?h('i',{dir:'auto'},item.note):null,
+  ])):[h('p',{class:'ob-muted'},tr('No activity yet.'))]);
   // Static controls (tabs, filters) outlive re-renders, so restore them after a save too.
   root.querySelectorAll('button').forEach(b=>b.disabled=mutating);
 }
+
 async function refresh(){
   const token=++sequence;$('obRefresh').disabled=true;
   try{
@@ -232,25 +313,33 @@ $('obEditForm').onsubmit=async event=>{
   try{await mutate({action:'update',planId:editing.id,plan:{title:$('obEditTitle').value.trim(),payee:$('obEditParty').value.trim(),notes:$('obEditNotes').value.trim(),...(editing.type==='recurring'?{amount:Number($('obEditAmount').value),effectiveFrom:$('obEditFrom').value,applyToUnpaid:$('obEditAllUnpaid').checked}:{})}});editDialog.close();}
   catch(error){$('obEditError').textContent=error.message;}finally{$('obSaveEdit').disabled=false;}
 };
+function replacePaymentOptions(id,options){
+  patch(id,options.map(([value,label])=>h('option',{key:value,value},label)));
+  $(id).selectedIndex=0;
+}
 function paymentOptions(){
   const credit=payment.direction==='credit',p=periods()[$('obPayPeriod').value]||{},link=$('obPayMode').value==='link',ledger=credit?'incomes':'expenses',key=credit?'incomeId':'expenseId';
   $('obCategoryLabel').hidden=link||credit;$('obPayCategory').required=!link&&!credit;
   $('obEntryLabel').hidden=!link;$('obPayEntry').required=link;
-  $('obPayCategory').innerHTML=(p.categories||[]).map(c=>`<option value="${esc(c.id)}">${esc(c.label)}</option>`).join('');
+  replacePaymentOptions('obPayCategory',(p.categories||[]).map(c=>[c.id,c.label]));
   const used=new Set(Object.values(parse(KEY)?.decisions||{}).filter(d=>d.status==='paid'&&d.period===$('obPayPeriod').value).map(d=>String(d[key])));
   const choices=(p[ledger]||[]).filter(e=>Number(e.amount)===payment.amount&&!used.has(String(e.id)));
-  $('obPayEntry').innerHTML=`<option value="">${choices.length?'Choose one':'None with this exact amount'}</option>`+choices.map(e=>`<option value="${esc(e.id)}">${esc(credit?e.name||'Income':`${e.date} · ${e.desc||'Expense'}`)} · ${money(e.amount)}</option>`).join('');
+  replacePaymentOptions('obPayEntry',[['',choices.length?'Choose one':'None with this exact amount'],...choices.map(e=>[e.id,`${credit?e.name||'Income':`${e.date} · ${e.desc||'Expense'}`} · ${money(e.amount)}`])]);
 }
 function openPay(id){
   payment=findDue(id);if(!payment)return;
   const credit=payment.direction==='credit',w=WORDS[payment.direction];
   $('obPayHeading').textContent=w.record;
-  $('obPaySummary').innerHTML=`<strong>${money(payment.amount)} <small>${esc(unit())}</small></strong><span dir="auto">${esc(payment.title)}${payment.payee?' · '+esc(payment.payee):''}</span><span>${esc(tr('Due {date}',{date:longDate(payment.date)}))}</span>`;
+  patch('obPaySummary',[
+    h('strong',null,amountUnit(payment.amount)),
+    h('span',{dir:'auto'},payment.title+(payment.payee?' · '+payment.payee:'')),
+    h('span',null,tr('Due {date}',{date:longDate(payment.date)})),
+  ]);
   $('obPayCreate').textContent=credit?window.lifeOsI18n.t('Add it as new income'):window.lifeOsI18n.t('Add a new expense');
   $('obPayLink').textContent=credit?window.lifeOsI18n.t('Link an income already in the ledger'):window.lifeOsI18n.t('Link an expense already in the ledger');
   $('obEntryText').textContent=credit?window.lifeOsI18n.t('Income with the same amount'):window.lifeOsI18n.t('Expense with the same amount');
   $('obSavePayment').textContent=credit?window.lifeOsI18n.t('Mark received'):window.lifeOsI18n.t('Confirm payment');
-  $('obPayPeriod').innerHTML=Object.keys(periods()).map(p=>`<option value="${esc(p)}">${esc(p)}</option>`).join('');
+  replacePaymentOptions('obPayPeriod',Object.keys(periods()).map(p=>[p,p]));
   const active=appStorage.getItem('daramd_active_period_v1');if(periods()[active])$('obPayPeriod').value=active;
   $('obPayMode').value='create';$('obPayDate').value=today();$('obPayDate').max=today();$('obPayNote').value='';$('obPayError').textContent='';paymentOptions();payDialog.showModal();
 }

@@ -1,7 +1,8 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Calendar · Edi Life OS</title><script src="/assets/storage.js?v=workspace-dates-1"></script><script src="/assets/dates.js?v=workspace-dates-1"></script><script src="/assets/i18n.js?v=workspace-dates-1"></script><script src="/assets/currency.js?v=currency-5"></script><link rel="stylesheet" href="../assets/base.css"><link rel="stylesheet" href="style.css?v=issue19-1"></head>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Calendar · Edi Life OS</title><script src="/assets/storage.js?v=workspace-dates-1"></script><script src="/assets/dates.js?v=workspace-dates-1"></script><script src="/assets/i18n.js?v=workspace-vue-1"></script><script src="/assets/currency.js?v=currency-5"></script><link rel="stylesheet" href="../assets/base.css"><link rel="stylesheet" href="style.css?v=issue19-1"></head>
 <body>
-  <header class="calendar-toolbar">
+<div data-lifeos-vue-view="calendar" style="display:contents">
+<header class="calendar-toolbar">
     <div class="calendar-brand"><span class="calendar-logo" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4M17 3v4M3 11h18M8 15h2M14 15h2"/></svg></span><h1>Calendar</h1></div>
     <div class="calendar-navigation"><button id="todayBtn">Today</button><button class="icon-button" id="prevBtn" aria-label="Previous month">‹</button><button class="icon-button" id="nextBtn" aria-label="Next month">›</button><h2 id="monthTitle" aria-live="polite"></h2></div>
     <div class="calendar-tools"><label class="search-field"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6"/><path d="m15 15 5 5"/></svg><input id="searchInput" type="search" placeholder="Search tasks or dues" aria-label="Search dated tasks or financial dues"></label><select id="viewSelect" aria-label="Calendar view"><option value="month">Month</option><option value="schedule">Schedule</option></select><button class="icon-button" id="refreshBtn" aria-label="Refresh calendar">↻</button></div>
@@ -20,5 +21,7 @@
       <div id="scheduleView" class="schedule-view" hidden></div>
     </section>
   </main>
-  <script type="module" src="app.js?v=workspace-dates-1"></script>
+</div>
+<script src="/assets/vue/workspace-views.js?v=workspace-vue-1"></script>
+<script type="module" src="app.js?v=workspace-vue-1"></script>
 </body></html>

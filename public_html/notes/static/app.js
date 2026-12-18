@@ -395,8 +395,9 @@ function syncLayerZ() {
 
 function renderAll() {
   const canvas = $("canvas");
-  // remove existing sticky, image and mind-map nodes
-  for (const node of canvas.querySelectorAll(".sticky, .board-image, .mind-node")) node.remove();
+  // Keep the Vue mind-map nodes mounted so pointer capture and unfinished edits survive a repaint.
+  const replaceable = globalThis.lifeOsVue ? ".sticky, .board-image" : ".sticky, .board-image, .mind-node";
+  for (const node of canvas.querySelectorAll(replaceable)) node.remove();
 
   const filteredIds = new Set(getFiltered().map((n) => n.id));
   const searching = state.search.trim() !== "";
@@ -451,7 +452,9 @@ function renderConnections() {
   svg.style.width = `${width}px`;
   svg.style.height = `${height}px`;
   svg.setAttribute("viewBox", `0 0 ${width} ${height}`);
-  svg.replaceChildren();
+  const vue = globalThis.lifeOsVue;
+  const paths = [];
+  if (!vue) svg.replaceChildren();
   const notes = new Map(state.notes.map(note => [note.id, note]));
   for (const link of state.connections) {
     const a = notes.get(link.a), b = notes.get(link.b);
@@ -468,6 +471,31 @@ function renderConnections() {
       const y1 = ay + sign * a.h / 2, y2 = by - sign * b.h / 2;
       path = `M ${ax} ${y1} C ${ax} ${y1 + sign * 56}, ${bx} ${y2 - sign * 56}, ${bx} ${y2}`;
     }
+    const remove = () => {
+      if (!confirm(t("Remove this connection?"))) return;
+      state.connections = state.connections.filter(other => other !== link);
+      persist();
+      renderConnections();
+      showToast(t("Connection removed"));
+    };
+    const keyboardRemove = event => {
+      if (event.key === "Enter" || event.key === " ") { event.preventDefault(); remove(); }
+    };
+    if (vue) {
+      const { h } = vue;
+      const key = JSON.stringify([link.a, link.b]);
+      const hover = active => event => event.currentTarget.previousElementSibling?.classList.toggle("connection-hover", active);
+      paths.push(
+        h("path", { key: key + "-line", d: path, class: "connection-line" }),
+        h("path", {
+          key: key + "-hit", d: path, class: "connection-hit", role: "button", tabindex: 0,
+          "aria-label": t("Remove connection between notes"),
+          onClick: remove, onKeydown: keyboardRemove,
+          onMouseenter: hover(true), onMouseleave: hover(false), onFocus: hover(true), onBlur: hover(false),
+        }, [h("title", t("Click to remove connection"))]),
+      );
+      continue;
+    }
     const line = document.createElementNS("http://www.w3.org/2000/svg", "path");
     line.setAttribute("d", path);
     line.setAttribute("class", "connection-line");
@@ -480,23 +508,15 @@ function renderConnections() {
     const title = document.createElementNS("http://www.w3.org/2000/svg", "title");
     title.textContent = t("Click to remove connection");
     hit.append(title);
-    const remove = () => {
-      if (!confirm(t("Remove this connection?"))) return;
-      state.connections = state.connections.filter(other => other !== link);
-      persist();
-      renderConnections();
-      showToast(t("Connection removed"));
-    };
     hit.addEventListener("click", remove);
     hit.addEventListener("mouseenter", () => line.classList.add("connection-hover"));
     hit.addEventListener("mouseleave", () => line.classList.remove("connection-hover"));
     hit.addEventListener("focus", () => line.classList.add("connection-hover"));
     hit.addEventListener("blur", () => line.classList.remove("connection-hover"));
-    hit.addEventListener("keydown", event => {
-      if (event.key === "Enter" || event.key === " ") { event.preventDefault(); remove(); }
-    });
+    hit.addEventListener("keydown", keyboardRemove);
     svg.append(line, hit);
   }
+  if (vue) vue.render(vue.h(vue.Fragment, paths), svg, 'svg');
 }
 
 function renderSticky(note) {
@@ -1362,9 +1382,12 @@ function mindRemoveNodes(branch) {
   state.mind.nodes = state.mind.nodes.filter(node => !doomed.has(node.id));
   if (mindUI.selected && doomed.has(mindUI.selected)) mindUI.selected = null;
   if (mindUI.editing && doomed.has(mindUI.editing)) mindUI.editing = null;
-  for (const el of document.querySelectorAll(".mind-node")) if (doomed.has(el.dataset.id)) el.remove();
+  if (!globalThis.lifeOsVue) {
+    for (const el of document.querySelectorAll(".mind-node")) if (doomed.has(el.dataset.id)) el.remove();
+  }
   if (!state.mind.manual) tidyMind();
   persist();
+  if (globalThis.lifeOsVue) renderMind();
   mindSyncPositions();
   syncMapPanel();
   syncEmptyState();
@@ -1402,6 +1425,7 @@ function syncMapPanel() {
 function renderMindEdges() {
   const svg = $("mindEdges");
   if (!svg) return;
+  const vue = globalThis.lifeOsVue;
   const paths = [];
   for (const node of state.mind.nodes) {
     if (!node.parent) continue;
@@ -1413,18 +1437,69 @@ function renderMindEdges() {
     const x2 = node.x;
     const y2 = node.y + MIND_H / 2;
     const reach = Math.max(Math.abs(x2 - x1) * 0.55, 40) * (x2 >= x1 ? 1 : -1);
-    const path = document.createElementNS(SVG_NS, "path");
-    path.setAttribute("d", `M ${x1} ${y1} C ${x1 + reach} ${y1}, ${x2 - reach} ${y2}, ${x2} ${y2}`);
-    path.setAttribute("stroke", ink.hex);
-    paths.push(path);
+    const d = `M ${x1} ${y1} C ${x1 + reach} ${y1}, ${x2 - reach} ${y2}, ${x2} ${y2}`;
+    if (vue) paths.push(vue.h("path", { key: node.id, d, stroke: ink.hex }));
+    else {
+      const path = document.createElementNS(SVG_NS, "path");
+      path.setAttribute("d", d);
+      path.setAttribute("stroke", ink.hex);
+      paths.push(path);
+    }
   }
-  svg.replaceChildren(...paths);
+  if (vue) vue.render(vue.h(vue.Fragment, paths), svg, 'svg');
+  else svg.replaceChildren(...paths);
 }
 
 function renderMind() {
   const scene = $("canvasScene");
-  for (const el of scene.querySelectorAll(".mind-node")) el.remove();
   const query = state.search.trim().toLowerCase();
+  const vue = globalThis.lifeOsVue;
+  if (vue) {
+    const { h, render, Fragment } = vue;
+    let layer = scene.querySelector(":scope > [data-vue-mind-layer]");
+    if (!layer) {
+      layer = document.createElement("div");
+      layer.setAttribute("data-vue-mind-layer", "");
+      layer.style.display = "contents";
+      scene.append(layer);
+    }
+    const addTitle = t("Add child node");
+    render(h(Fragment, state.mind.nodes.map(node => {
+      const editing = mindUI.editing === node.id;
+      return h("div", {
+        key: node.id, class: ["mind-node", {
+          selected: mindUI.selected === node.id, editing,
+          dimmed: Boolean(query) && !node.text.toLowerCase().includes(query),
+        }],
+        "data-id": node.id, "data-color": node.color,
+        style: {
+          left: `${node.x}px`, top: `${node.y}px`, width: editing ? "auto" : `${node.w}px`,
+          maxWidth: editing ? "320px" : "", zIndex: String(state.zCounter + 500),
+        },
+        onPointerdown: event => mindPointerDown(event, node, event.currentTarget),
+        onDblclick: event => {
+          event.stopPropagation();
+          if (!event.target.closest(".mind-add")) mindEditStart(node);
+        },
+      }, [
+        h("span", { class: "mind-label", "data-ph": t("Idea…") }, node.text),
+        h("button", {
+          type: "button", class: "mind-add", title: addTitle, "aria-label": addTitle,
+          onClick: event => {
+            event.stopPropagation();
+            const grown = mindAddChild(node);
+            persist();
+            renderAll();
+            mindSelect(grown.id);
+            mindEditStart(grown);
+          },
+        }, "+"),
+      ]);
+    })), layer);
+    renderMindEdges();
+    return;
+  }
+  for (const el of scene.querySelectorAll(".mind-node")) el.remove();
   for (const node of state.mind.nodes) {
     const el = document.createElement("div");
     el.className = "mind-node";

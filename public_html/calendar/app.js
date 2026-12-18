@@ -1,4 +1,17 @@
+import '../assets/vue-dom-fallback.js?v=1';
+if (!globalThis.lifeOsVue && !globalThis.lifeOsPlanningDom) {
+  const status = document.getElementById('calendarStatus');
+  if (status) status.textContent = window.lifeOsI18n?.t('Unable to load your workspace. Reload to retry.');
+  document.querySelectorAll('button, input, select').forEach(control => { control.disabled = true; });
+} else {
 const $ = id => document.getElementById(id);
+const { h, render: patch, Fragment } = globalThis.lifeOsVue || globalThis.lifeOsPlanningDom;
+const rendered = new WeakSet();
+function children(id, nodes) {
+  const root = $(id);
+  if (!rendered.has(root)) { root.replaceChildren(); rendered.add(root); }
+  patch(h(Fragment, null, nodes), root);
+}
 const { t, number: formatNumber, digits } = window.lifeOsI18n;
 const dates = window.lifeOsDates;
 const displayDate = (date, options) => window.lifeOsI18n.date(date, {...options, calendar:dates.calendar(), timeZone:'UTC'});
@@ -73,27 +86,24 @@ function openCard(event) {
   else location.href = `../kanban/index.html?board=${encodeURIComponent(event.boardId)}&card=${encodeURIComponent(event.id)}`;
 }
 function taskButton(event, kind) {
-  const button = document.createElement('button');
-  button.type = 'button';
-  button.className = `${kind} ${event.completed ? 'completed' : ''} ${isOverdue(event) ? 'overdue' : ''}`;
-  button.style.setProperty('--board-color', event.color);
-  button.title = `${event.title} · ${event.boardName} / ${event.columnName} · ${digits(event.date)} ${event.time ? digits(event.time) : t('All day')}`;
-  button.setAttribute('aria-label', t('Open {item}', { item: button.title }));
-  if (kind === 'calendar-event') {
-    if (event.time) { const time = document.createElement('span'); time.className = 'event-time'; time.textContent = digits(event.time); button.append(time); }
-    const title = document.createElement('span'); title.className = 'event-title'; title.textContent = event.title; button.append(title);
-  } else {
-    const leading = document.createElement(kind === 'day-task' ? 'span' : 'time');
-    if (kind === 'day-task') leading.className = 'board-dot';
-    else { leading.textContent = event.time ? digits(event.time) : t('All day'); const due = event.time ? dates.wallTime(event.date, event.time) : NaN; leading.dateTime = Number.isFinite(due) ? new Date(due).toISOString() : event.date; }
-    const info = document.createElement('div');
-    const title = document.createElement('strong'); title.textContent = event.title;
-    const board = document.createElement('small'); board.textContent = `${event.boardName} · ${kind === 'day-task' ? (event.time ? digits(event.time) : t('All day')) : event.columnName}`;
-    info.append(title, board); button.append(leading, info);
-    if (kind === 'schedule-task') { const status = document.createElement('span'); status.className = 'task-status'; status.textContent = t(event.completed ? 'Completed' : isOverdue(event) ? 'Overdue' : 'Due'); button.append(status); }
-  }
-  button.addEventListener('click', () => openCard(event));
-  return button;
+  const title = `${event.title} · ${event.boardName} / ${event.columnName} · ${digits(event.date)} ${event.time ? digits(event.time) : t('All day')}`;
+  const due = event.time ? dates.wallTime(event.date, event.time) : NaN;
+  const timeLabel = event.time ? digits(event.time) : t('All day');
+  const overdue = isOverdue(event);
+  return h('button', {
+    key: JSON.stringify([event.boardId, event.id, event.date]),
+    type: 'button', class: [kind, { completed: event.completed, overdue }],
+    style: { '--board-color': event.color }, title, 'aria-label': t('Open {item}', { item: title }),
+    onClick: () => openCard(event),
+  }, kind === 'calendar-event' ? [
+    event.time ? h('span', { class: 'event-time' }, digits(event.time)) : null,
+    h('span', { class: 'event-title' }, event.title),
+  ] : [
+    kind === 'day-task' ? h('span', { class: 'board-dot' }) :
+      h('time', { datetime: Number.isFinite(due) ? new Date(due).toISOString() : event.date }, timeLabel),
+    h('div', null, [h('strong', null, event.title), h('small', null, `${event.boardName} · ${kind === 'day-task' ? timeLabel : event.columnName}`)]),
+    kind === 'schedule-task' ? h('span', { class: 'task-status' }, t(event.completed ? 'Completed' : overdue ? 'Overdue' : 'Due')) : null,
+  ]);
 }
 function selectDay(date, showSchedule = false) {
   const previousMonth = dateKey(month);
@@ -105,54 +115,75 @@ function selectDay(date, showSchedule = false) {
 }
 function renderBoardFilters() {
   const focusedBoard = document.activeElement?.dataset.boardId;
-  const container = $('boardFilters'); container.replaceChildren();
-  boards.forEach(board => {
-    const label = document.createElement('label'); label.className = 'board-filter'; label.style.setProperty('--board-color', boardColor(board.id));
-    const check = document.createElement('input'); check.type = 'checkbox'; check.checked = enabledBoards.get(board.id);
-    check.dataset.boardId = board.id;
-    const text = document.createElement('span'); text.textContent = board.name;
-    check.addEventListener('change', () => { enabledBoards.set(board.id, check.checked); render(); });
-    label.append(check, text); container.append(label);
-    if (focusedBoard === String(board.id)) check.focus();
-  });
-  if (!boards.length) container.textContent = t('Your Kanban boards will appear here.');
+  children('boardFilters', boards.length ? boards.map(board => h('label', {
+    key: board.id, class: 'board-filter', style: { '--board-color': boardColor(board.id) },
+  }, [
+    h('input', { type: 'checkbox', checked: enabledBoards.get(board.id), 'data-board-id': board.id,
+      onChange: event => { enabledBoards.set(board.id, event.currentTarget.checked); render(); },
+    }),
+    h('span', null, board.name),
+  ])) : [t('Your Kanban boards will appear here.')]);
+  if (focusedBoard) for (const checkbox of $('boardFilters').querySelectorAll('[data-board-id]')) {
+    if (checkbox.dataset.boardId === focusedBoard && checkbox !== document.activeElement) checkbox.focus();
+  }
 }
 function renderDays(filtered) {
-  const grid = $('monthGrid'); const mini = $('miniDays'); grid.replaceChildren(); mini.replaceChildren();
   const byDate = new Map();
   filtered.forEach(event => { if (!byDate.has(event.date)) byDate.set(event.date, []); byDate.get(event.date).push(event); });
   const first = gridStart();
+  const mini = [], grid = [];
   for (let index = 0; index < 42; index++) {
     const date = addDays(first, index);
-    const key = dateKey(date); const outside = +monthStart(date) !== +month;
-    const label = displayDate(date, {weekday: 'long', month: 'long', day: 'numeric', year: 'numeric'});
-    const miniButton = document.createElement('button'); miniButton.type = 'button'; miniButton.textContent = formatNumber(calendarDay(date)); miniButton.className = `${outside ? 'outside' : ''} ${key === today ? 'today' : ''} ${key === selectedDay ? 'selected' : ''}`; miniButton.setAttribute('aria-label', label); miniButton.setAttribute('aria-pressed', String(key === selectedDay)); miniButton.addEventListener('click', () => selectDay(date)); mini.append(miniButton);
-    const cell = document.createElement('div'); cell.className = `month-cell ${outside ? 'outside' : ''} ${key === selectedDay ? 'selected' : ''}`;
-    const number = document.createElement('button'); number.type = 'button'; number.className = `day-number ${key === today ? 'today' : ''}`; number.textContent = formatNumber(calendarDay(date)); number.setAttribute('aria-label', t('Show tasks for {date}', { date: label })); if (key === today) number.setAttribute('aria-current', 'date'); number.addEventListener('click', () => selectDay(date, true)); cell.append(number);
+    const key = dateKey(date);
+    const outside = +monthStart(date) !== +month;
+    const label = displayDate(date, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
+    const text = formatNumber(calendarDay(date));
+    mini.push(h('button', {
+      key, type: 'button', class: { outside, today: key === today, selected: key === selectedDay },
+      'aria-label': label, 'aria-pressed': String(key === selectedDay), onClick: () => selectDay(date),
+    }, text));
     const dayEvents = byDate.get(key) || [];
-    dayEvents.slice(0, 3).forEach(event => cell.append(taskButton(event, 'calendar-event')));
-    if (dayEvents.length > 3) { const more = document.createElement('button'); more.className = 'more-events'; more.textContent = t('+{count} more', { count: formatNumber(dayEvents.length - 3) }); more.setAttribute('aria-label', t('Show all {count} tasks for {date}', { count: formatNumber(dayEvents.length), date: label })); more.addEventListener('click', () => selectDay(date, true)); cell.append(more); }
-    grid.append(cell);
+    grid.push(h('div', { key, class: ['month-cell', { outside, selected: key === selectedDay }] }, [
+      h('button', { type: 'button', class: ['day-number', { today: key === today }],
+        'aria-label': t('Show tasks for {date}', { date: label }), 'aria-current': key === today ? 'date' : null,
+        onClick: () => selectDay(date, true),
+      }, text),
+      ...dayEvents.slice(0, 3).map(event => taskButton(event, 'calendar-event')),
+      dayEvents.length > 3 ? h('button', { type: 'button', class: 'more-events',
+        'aria-label': t('Show all {count} tasks for {date}', { count: formatNumber(dayEvents.length), date: label }),
+        onClick: () => selectDay(date, true),
+      }, t('+{count} more', { count: formatNumber(dayEvents.length - 3) })) : null,
+    ]));
   }
+  children('miniDays', mini);
+  children('monthGrid', grid);
 }
 function emptyState(title, text) {
-  const empty = document.createElement('div'); empty.className = 'calendar-empty';
-  empty.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4M17 3v4M3 11h18M8 15h2M14 15h2"/></svg>';
-  const heading = document.createElement('strong'); heading.textContent = title;
-  const description = document.createElement('p'); description.textContent = text; empty.append(heading, description); return empty;
+  return h('div', { class: 'calendar-empty' }, [
+    h('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true' }, [
+      h('rect', { x: 3, y: 5, width: 18, height: 16, rx: 3 }),
+      h('path', { d: 'M7 3v4M17 3v4M3 11h18M8 15h2M14 15h2' }),
+    ]),
+    h('strong', null, title),
+    h('p', null, text),
+  ]);
 }
 function renderSchedule(filtered) {
-  const container = $('scheduleView'); container.replaceChildren();
   const list = filtered.filter(event => overdueOnly ? isOverdue(event) : dayOnly ? event.date === selectedDay : true);
   const grouped = new Map(); list.forEach(event => { if (!grouped.has(event.date)) grouped.set(event.date, []); grouped.get(event.date).push(event); });
-  grouped.forEach((tasks, key) => {
-    const group = document.createElement('section'); group.className = 'schedule-day';
-    const date = parseDate(key); const heading = document.createElement('div'); heading.className = 'schedule-date';
-    const number = document.createElement('strong'); number.textContent = formatNumber(calendarDay(date));
-    const labels = document.createElement('div'); const weekday = document.createElement('span'); weekday.textContent = displayDate(date, {weekday: 'short'}).toUpperCase(); const monthLabel = document.createElement('span'); monthLabel.textContent = displayDate(date, {month: 'short', year: 'numeric'}); labels.append(weekday, monthLabel); heading.append(number, labels);
-    const cards = document.createElement('div'); tasks.forEach(event => cards.append(taskButton(event, 'schedule-task'))); group.append(heading, cards); container.append(group);
-  });
-  if (!list.length) container.append(emptyState(t(overdueOnly ? 'All caught up' : query ? 'No matching items' : 'A little room to breathe'), t(overdueOnly ? 'No overdue items in the selected calendars.' : query ? 'Try another title, board name, or list name.' : 'No items are due here. Add a Kanban due date or a Finance payment plan.')));
+  children('scheduleView', list.length ? [...grouped].map(([key, tasks]) => {
+    const date = parseDate(key);
+    return h('section', { key, class: 'schedule-day' }, [
+      h('div', { class: 'schedule-date' }, [
+        h('strong', null, formatNumber(calendarDay(date))),
+        h('div', null, [
+          h('span', null, displayDate(date, { weekday: 'short' }).toUpperCase()),
+          h('span', null, displayDate(date, { month: 'short', year: 'numeric' })),
+        ]),
+      ]),
+      h('div', null, tasks.map(event => taskButton(event, 'schedule-task'))),
+    ]);
+  }) : [emptyState(t(overdueOnly ? 'All caught up' : query ? 'No matching items' : 'A little room to breathe'), t(overdueOnly ? 'No overdue items in the selected calendars.' : query ? 'Try another title, board name, or list name.' : 'No items are due here. Add a Kanban due date or a Finance payment plan.'))]);
 }
 function render() {
   currentTime = clock(); today = currentTime.date;
@@ -170,8 +201,7 @@ function render() {
   $('selectedDayTitle').textContent = displayDate(parseDate(selectedDay), {month: 'short', day: 'numeric', weekday: 'short'});
   const dayTasks = filtered.filter(event => event.date === selectedDay);
   $('selectedDayCount').textContent = formatNumber(dayTasks.length);
-  $('dayTasks').replaceChildren(...dayTasks.map(event => taskButton(event, 'day-task')));
-  if (!dayTasks.length) { const empty = document.createElement('p'); empty.className = 'day-empty'; empty.textContent = t('No tasks or financial dues on this day.'); $('dayTasks').append(empty); }
+  children('dayTasks', dayTasks.length ? dayTasks.map(event => taskButton(event, 'day-task')) : [h('p', {class:'day-empty'}, t('No tasks or financial dues on this day.'))]);
   $('calendarNote').textContent = `${t('{count} dated items, including {finance} financial dues in the loaded range and earlier unpaid dues.', { count: formatNumber(events.length), finance: formatNumber(financialEvents.length) })}${undated ? ' ' + t('{count} cards have no due date.', { count: formatNumber(undated) }) : ''} ${financialError}`;
   const inMonth = filtered.some(event => event.date >= dateKey(month) && event.date < dateKey(shiftMonth(month, 1)));
   $('calendarStatus').textContent = financialError || (!schedule && !inMonth ? t('No items due this month. Choose another month or add a Kanban date or Finance payment plan.') : '');
@@ -224,3 +254,4 @@ try {
   document.documentElement.dataset.theme = appStorage.getItem('edi_os_theme') || 'dark';
   lastStorageRaw = appStorage.getItem(KEY); readBoards(lastStorageRaw); render(); await refresh();
 } catch { $('calendarStatus').textContent = t('Unable to load board tasks. Check your connection and refresh.'); }
+}

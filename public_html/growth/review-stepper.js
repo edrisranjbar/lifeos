@@ -1,6 +1,4 @@
-import '../assets/html-escape.js?v=issue19-1';
-import {dimensionIcon} from '../assets/growth-model.js?v=workspace-dates-1';
-const escape = globalThis.lifeOsHtml.escapeHtml;
+import { h, patch, children, icon } from './view.js?v=vue-1';
 const { t, number } = window.lifeOsI18n;
 const pct = value => value === null ? t('Not measured') : t('{value}%', { value: number(value) });
 
@@ -25,10 +23,18 @@ export function createReviewStepper(dialog, dimensions) {
     capture();
     const count = dimensions.filter(hasNote).length;
     find('reviewSummaryCount').textContent = t('{count} of {total} dimensions have a reflection or next step', { count: number(count), total: number(dimensions.length) });
-    find('reviewSummary').innerHTML = dimensions.map((dimension, index) => {
+    children(find('reviewSummary'), dimensions.map((dimension, index) => {
       const notes = draft[dimension.id] || {};
-      return `<article class="review-recap" style="--review-tone:${dimension.color}"><header><span class="review-recap-icon" aria-hidden="true">${dimensionIcon(dimension.id)}</span><h4>${escape(dimension.name)}</h4><button type="button" data-review-step="${index + 1}" aria-label="${escape(t('Edit {name}', { name: dimension.name }))}">${escape(t('Edit'))}</button></header>${notes.reflection?.trim() ? `<p dir="auto">${escape(notes.reflection)}</p>` : `<p class="review-quiet">${escape(t('No reflection added.'))}</p>`}${notes.next?.trim() ? `<div class="review-recap-next"><span>${escape(t('NEXT STEP'))}</span><p dir="auto">${escape(notes.next)}</p></div>` : `<small class="review-quiet">${escape(t('No next step added.'))}</small>`}</article>`;
-    }).join('');
+      return h('article', {key:dimension.id,class:'review-recap',style:{'--review-tone':dimension.color}}, [
+        h('header',null,[
+          h('span',{class:'review-recap-icon','aria-hidden':'true'},[icon(dimension.id)]),
+          h('h4',null,dimension.name),
+          h('button',{type:'button','data-review-step':index+1,'aria-label':t('Edit {name}',{name:dimension.name})},t('Edit')),
+        ]),
+        notes.reflection?.trim()?h('p',{dir:'auto'},notes.reflection):h('p',{class:'review-quiet'},t('No reflection added.')),
+        notes.next?.trim()?h('div',{class:'review-recap-next'},[h('span',null,t('NEXT STEP')),h('p',{dir:'auto'},notes.next)]):h('small',{class:'review-quiet'},t('No next step added.')),
+      ]);
+    }));
     find('reviewSummaryCadence').textContent = t('{cadence} review', { cadence: t(find('cadence').value) });
   }
 
@@ -77,17 +83,39 @@ export function createReviewStepper(dialog, dimensions) {
     open(nextContext) {
       context = nextContext;
       find('cadence').value = context.cadence;
-      find('reviewStepNav').innerHTML = steps().map((title, index) => `<button type="button" data-review-step="${index}" aria-label="${escape(t('Step {number}: {name}', { number: number(index + 1), name: title }))}"><span class="review-step-number">${number(index + 1)}</span><span>${escape(title)}</span></button>`).join('');
-      find('reviewCadences').innerHTML = [['weekly', t('Weekly'), t('A small reset'), t('Every 7 days')], ['monthly', t('Monthly'), t('See the bigger picture'), t('Every 30 days')], ['quarterly', t('Quarterly'), t('Reconnect with your direction'), t('Every 90 days')]].map(([value, title, description, interval]) => `<label class="review-cadence-choice"><input type="radio" name="reviewCadenceChoice" value="${value}" ${value === context.cadence ? 'checked' : ''}><span><strong>${escape(title)}</strong><small>${escape(description)}</small><em>${escape(interval)}</em></span></label>`).join('');
+      for (const id of ['reviewStepNav','reviewCadences','reviewFields']) patch(null,find(id));
+      children(find('reviewStepNav'),steps().map((title,index)=>h('button',{
+        key:index,type:'button','data-review-step':index,'aria-label':t('Step {number}: {name}',{number:number(index+1),name:title}),
+      },[h('span',{class:'review-step-number'},String(number(index+1))),h('span',null,title)])));
+      children(find('reviewCadences'),[
+        ['weekly',t('Weekly'),t('A small reset'),t('Every 7 days')],
+        ['monthly',t('Monthly'),t('See the bigger picture'),t('Every 30 days')],
+        ['quarterly',t('Quarterly'),t('Reconnect with your direction'),t('Every 90 days')],
+      ].map(([value,title,description,interval])=>h('label',{key:value,class:'review-cadence-choice'},[
+        h('input',{type:'radio',name:'reviewCadenceChoice',value,checked:value===context.cadence}),
+        h('span',null,[h('strong',null,title),h('small',null,description),h('em',null,interval)]),
+      ])));
       find('reviewLastDate').textContent = context.lastDate ? t('Last review · {date}', { date: context.lastDate }) : t('Your first review starts here');
-      find('reviewFields').innerHTML = dimensions.map((dimension, index) => {
-        const stats = context.stats[dimension.id];
-        const notes = draft[dimension.id] || {};
-        const previous = context.previous[dimension.id];
-        return `<section class="review-dimension-panel" data-review-panel="${index + 1}" style="--review-tone:${dimension.color}" hidden><div class="review-dimension-heading"><span class="review-dimension-icon" aria-hidden="true">${dimensionIcon(dimension.id)}</span><div><span class="review-kicker">${escape(t('A MOMENT FOR {name}', { name: dimension.name.toUpperCase() }))}</span><h3 tabindex="-1">${escape(dimension.name)}</h3><p>${escape(dimension.hint)}</p></div></div><div class="review-evidence"><div><span>SMART goals</span><strong>${pct(stats.goalPct)}</strong><small>${escape(t('{count} connected goals', { count: number(stats.goals.length) }))}</small></div><div><span>Habits · 7 days</span><strong>${context.habitAvailable ? pct(stats.habitPct) : escape(t('Unavailable'))}</strong><small>Daily consistency</small></div></div>${previous ? `<aside class="review-previous"><span>YOUR PREVIOUS NEXT STEP</span><p dir="auto">${escape(previous)}</p></aside>` : '<p class="review-quiet review-first-note">A fresh start. Choose one small step that matters to you.</p>'}<label class="review-prompt" for="review-reflection-${dimension.id}"><span>Pause & reflect</span><small>What went well? What made it difficult? What would you change?</small></label><textarea id="review-reflection-${dimension.id}" name="reflection-${dimension.id}" rows="4" maxlength="3000" dir="auto" placeholder="A small win, an honest observation…">${escape(notes.reflection || '')}</textarea><label class="review-prompt" for="review-next-${dimension.id}"><span>One small next step</span><small>Make it specific enough to act on.</small></label><input id="review-next-${dimension.id}" name="next-${dimension.id}" maxlength="500" dir="auto" placeholder="What will you do next?" value="${escape(notes.next || '')}"></section>`;
-      }).join('');
-      // Static labels in the panels above translate here; notes stay untouched.
-      window.lifeOsI18n.apply(find('reviewFields'));
+      const prompt = (field, title, description) => h('label', {class:'review-prompt',for:field}, [h('span',null,t(title)),h('small',null,t(description))]);
+      children(find('reviewFields'),dimensions.map((dimension,index)=>{
+        const stats=context.stats[dimension.id],notes=draft[dimension.id]||{},previous=context.previous[dimension.id];
+        const reflectionId='review-reflection-'+dimension.id,nextId='review-next-'+dimension.id;
+        return h('section',{key:dimension.id,class:'review-dimension-panel','data-review-panel':index+1,style:{'--review-tone':dimension.color},hidden:true},[
+          h('div',{class:'review-dimension-heading'},[
+            h('span',{class:'review-dimension-icon','aria-hidden':'true'},[icon(dimension.id)]),
+            h('div',null,[h('span',{class:'review-kicker'},t('A MOMENT FOR {name}',{name:dimension.name.toUpperCase()})),h('h3',{tabindex:-1},dimension.name),h('p',null,dimension.hint)]),
+          ]),
+          h('div',{class:'review-evidence'},[
+            h('div',null,[h('span',null,t('SMART goals')),h('strong',null,pct(stats.goalPct)),h('small',null,t('{count} connected goals',{count:number(stats.goals.length)}))]),
+            h('div',null,[h('span',null,t('Habits · 7 days')),h('strong',null,context.habitAvailable?pct(stats.habitPct):t('Unavailable')),h('small',null,t('Daily consistency'))]),
+          ]),
+          previous?h('aside',{class:'review-previous'},[h('span',null,t('YOUR PREVIOUS NEXT STEP')),h('p',{dir:'auto'},previous)]):h('p',{class:'review-quiet review-first-note'},t('A fresh start. Choose one small step that matters to you.')),
+          prompt(reflectionId,'Pause & reflect','What went well? What made it difficult? What would you change?'),
+          h('textarea',{id:reflectionId,name:'reflection-'+dimension.id,rows:4,maxlength:3000,dir:'auto',placeholder:t('A small win, an honest observation…'),value:notes.reflection||''}),
+          prompt(nextId,'One small next step','Make it specific enough to act on.'),
+          h('input',{id:nextId,name:'next-'+dimension.id,maxlength:500,dir:'auto',placeholder:t('What will you do next?'),value:notes.next||''}),
+        ]);
+      }));
       find('reviewError').textContent = '';
       dialog.showModal();
       show(dimensions.some(hasNote) ? step : 0);

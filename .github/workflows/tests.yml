@@ -38,12 +38,20 @@ jobs:
             mcp/package-lock.json
             frontend/package-lock.json
 
-      - name: Test and build the opt-in Vue chat
+      - name: Test and build the Vue workspace
         run: |
           npm ci --prefix frontend
           npm test --prefix frontend
+          node frontend/scripts/sync-workspace-fallback.mjs --check
           npm run build --prefix frontend
+          test -s public_html/assets/vue/workspace-views.js
           test -s public_html/assets/vue/assistant-chat-pilot.mjs
+
+      - name: Browser workspace regressions
+        run: |
+          npm install --prefix "$RUNNER_TEMP/lifeos-browser" --no-audit --no-fund playwright-core@1.65.2
+          node "$RUNNER_TEMP/lifeos-browser/node_modules/playwright-core/cli.js" install --with-deps chromium
+          LIFEOS_PLAYWRIGHT_MODULE="$RUNNER_TEMP/lifeos-browser/node_modules/playwright-core/index.mjs" node frontend/e2e/workspace-browser.mjs
 
       - name: Run all Node tests
         run: node --test tests/*.test.mjs

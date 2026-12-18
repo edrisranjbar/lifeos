@@ -67,8 +67,17 @@ export function createChat(
       if (!apply) return (await post('cancel', { id: proposal.id })).reply
 
       let confirmedReply: string | undefined
+      let applyRequested = false
       try {
+        // A Todo/Goals iframe may have saved since this shell read its copy.
+        // Pull the committed revision *before* entering the mutation queue:
+        // sync protects pending/conflicted local edits, and inside the queue
+        // it would skip this very document. The server still checks the
+        // original revision captured on the proposal, so a change made after
+        // the proposal was prepared cannot be silently rebased or overwritten.
+        await store.sync()
         await store.mutateItems([proposal.key], async ({csrf, revisions}) => {
+          applyRequested = true
           const result = await post('apply', { id: proposal.id, revision: revisions[proposal.key] ?? null }, csrf)
           const changed = object(result.changed)
           if (changed?.key !== proposal.key || typeof changed.value !== 'string' ||
@@ -81,7 +90,7 @@ export function createChat(
       } catch (error) {
         // Keep the existing appStorage queue and conflict protection. If the
         // reply was lost, sync before the user considers submitting again.
-        if (!(error instanceof ChatResponseError) || ![401, 403, 422].includes(error.status)) {
+        if (applyRequested && (!(error instanceof ChatResponseError) || ![401, 403, 422].includes(error.status))) {
           void Promise.resolve().then(() => store.sync()).catch(() => {})
         }
         throw error

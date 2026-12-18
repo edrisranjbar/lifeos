@@ -12,17 +12,18 @@ function setup() {
   const request = vi.fn<typeof fetch>()
   const publish = vi.fn()
   const sync = vi.fn(async () => {})
+  let currentRevision = revision
   const store: BrowserStore = {
     csrfToken: vi.fn(async () => 'browser-token'),
     sync,
     async mutateItems(keys, operation) {
       expect(keys).toHaveLength(1)
-      const patch = await operation({csrf: 'queued-token', revisions: {[keys[0]]: revision}})
+      const patch = await operation({csrf: 'queued-token', revisions: {[keys[0]]: currentRevision}})
       publish(patch.updates)
     },
   }
   const refresh = vi.fn()
-  return { request, publish, sync, store, refresh, chat: createChat(store, x => x, request, refresh) }
+  return { request, publish, sync, store, refresh, setRevision(value: string) { currentRevision = value }, chat: createChat(store, x => x, request, refresh) }
 }
 
 describe('Vue chat browser contract', () => {
@@ -55,6 +56,23 @@ describe('Vue chat browser contract', () => {
     expect(refresh).not.toHaveBeenCalled()
   })
 
+  it('reads the committed iframe revision before opening the queued mutation', async () => {
+    const {chat, request, sync, setRevision} = setup()
+    sync.mockImplementationOnce(async () => { setRevision(updated) })
+    request.mockResolvedValue(response({reply: 'Saved', changed: {key: todo.key, revision, value: '{}'}}))
+    await chat.decide(true, todo)
+    expect(sync).toHaveBeenCalledOnce()
+    expect(sync.mock.invocationCallOrder[0]).toBeLessThan(request.mock.invocationCallOrder[0])
+    expect(request.mock.calls[0][1]?.body).toBe(JSON.stringify({id: todo.id, revision: updated}))
+  })
+
+  it('does not send an apply if the revision refresh throws', async () => {
+    const {chat, request, sync} = setup()
+    sync.mockRejectedValueOnce(new Error('Workspace unavailable'))
+    await expect(chat.decide(true, todo)).rejects.toThrow('Workspace unavailable')
+    expect(request).not.toHaveBeenCalled()
+  })
+
   it('refreshes legacy Goals after the typed update has been accepted', async () => {
     const {chat, request, publish, refresh} = setup()
     request.mockResolvedValue(response({reply: 'Updated', changed: {key: goal.key, revision: updated, value: '{}'}}))
@@ -80,7 +98,7 @@ describe('Vue chat browser contract', () => {
     request.mockResolvedValueOnce(response({reply: 'Saved', changed: {key: todo.key, revision: 'no', value: '{}'}}))
     await expect(chat.decide(true, todo)).rejects.toThrow()
     expect(publish).not.toHaveBeenCalled()
-    expect(sync).toHaveBeenCalledOnce()
+    expect(sync).toHaveBeenCalledTimes(2)
   })
 
   it.each([401, 403, 409, 503])('surfaces %s without replaying and keeps the cache unchanged', async status => {
@@ -89,14 +107,14 @@ describe('Vue chat browser contract', () => {
     await expect(chat.decide(true, todo)).rejects.toMatchObject({status, message: 'Not applied'})
     expect(request).toHaveBeenCalledOnce()
     expect(publish).not.toHaveBeenCalled()
-    expect(sync).toHaveBeenCalledTimes(status === 409 || status === 503 ? 1 : 0)
+    expect(sync).toHaveBeenCalledTimes(status === 409 || status === 503 ? 2 : 1)
   })
 
   it('reconciles an ambiguous network error without sending a second apply', async () => {
     const {chat, request, publish, sync} = setup()
     request.mockRejectedValue(new TypeError('Response lost'))
     await expect(chat.decide(true, todo)).rejects.toThrow('Response lost')
-    expect(sync).toHaveBeenCalledOnce()
+    expect(sync).toHaveBeenCalledTimes(2)
     expect(request).toHaveBeenCalledOnce()
     expect(publish).not.toHaveBeenCalled()
   })

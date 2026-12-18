@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en">
   <head>
-    <script src="/assets/storage.js?v=workspace-dates-1"></script><script src="/assets/dates.js?v=workspace-dates-1"></script><script src="/assets/i18n.js?v=workspace-dates-1"></script>
+    <script src="/assets/storage.js?v=workspace-dates-1"></script><script src="/assets/dates.js?v=workspace-dates-1"></script><script src="/assets/i18n.js?v=workspace-vue-1"></script>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta
@@ -27,7 +27,8 @@
   <script src="/assets/html-escape.js?v=issue19-1"></script>
 </head>
   <body>
-    <div class="aurora" aria-hidden="true">
+<div data-lifeos-vue-view="kanban" style="display:contents">
+<div class="aurora" aria-hidden="true">
       <span></span><span></span><span></span>
     </div>
 
@@ -214,12 +215,14 @@
       </form>
     </dialog>
     <div class="toast" id="toast"></div>
-    <script src="assets/scripts/state.js?v=workspace-dates-1" defer></script>
+</div>
+<script src="/assets/vue/workspace-views.js?v=workspace-vue-1"></script>
+<script src="assets/scripts/state.js?v=workspace-dates-1" defer></script>
 <script src="assets/scripts/inline-editor.js?v=persian-1" defer></script>
-<script src="assets/scripts/board-tabs.js?v=all-projects-i18n-1" defer></script>
+<script src="assets/scripts/board-tabs.js?v=workspace-vue-1" defer></script>
 <script src="assets/scripts/column-drag.js?v=persian-1" defer></script>
-<script src="assets/scripts/board-view.js?v=workspace-dates-1" defer></script>
-<script src="assets/scripts/all-projects-view.js?v=all-projects-i18n-1" defer></script>
+<script src="assets/scripts/board-view.js?v=workspace-vue-1" defer></script>
+<script src="assets/scripts/all-projects-view.js?v=workspace-vue-1" defer></script>
 <script src="assets/scripts/board-modal.js?v=all-projects-i18n-1" defer></script>
 <script src="assets/scripts/card-drag.js?v=all-projects-i18n-1" defer></script>
 <script src="assets/scripts/utilities.js?v=persian-1" defer></script>

@@ -214,7 +214,45 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
   $('noteSearch').addEventListener('input', filterNotes);
   const renderTabs = () => {
-    tabs.innerHTML = orderedNotes().map((note, index, notes) => `
+    const notes = orderedNotes();
+    const vue = globalThis.lifeOsVue;
+    if (vue) {
+      const { h, render, Fragment } = vue;
+      render(h(Fragment, notes.map((note, index) => {
+        const name = displayTitle(note);
+        const active = note.id === data.activeId;
+        return h('li', {
+          key: note.id,
+          class: ['note-tab', { active }],
+          'data-note-id': note.id,
+          draggable: String(data.sort === 'manual'),
+        }, [
+          h('button', {
+            type: 'button', class: 'note-tab-open', 'data-open-note': note.id,
+            'aria-current': active ? 'page' : 'false', title: name,
+          }, [
+            h('span', { class: 'note-tab-name', dir: noteDirection(name) }, name),
+            h('span', { class: 'note-tab-preview', dir: noteDirection(note.body) }, previewLine(note)),
+            h('span', { class: 'note-tab-meta' }, editedAgo(note.updatedAt)),
+          ]),
+          h('span', { class: 'note-tab-actions' }, [
+            h('button', {
+              type: 'button', 'data-move-note': 'up', 'data-note-id': note.id,
+              'aria-label': t('Move {name} up', { name }), disabled: data.sort !== 'manual' || index === 0,
+            }, '↑'),
+            h('button', {
+              type: 'button', 'data-move-note': 'down', 'data-note-id': note.id,
+              'aria-label': t('Move {name} down', { name }), disabled: data.sort !== 'manual' || index === notes.length - 1,
+            }, '↓'),
+            h('button', {
+              type: 'button', 'data-delete-note': note.id,
+              'aria-label': t('Delete {name}', { name }), disabled: data.notes.length === 1,
+            }, '×'),
+          ]),
+        ]);
+      })), tabs);
+    } else {
+      tabs.innerHTML = notes.map((note, index, notes) => `
       <li class="note-tab ${note.id === data.activeId ? 'active' : ''}" data-note-id="${escapeHtml(note.id)}" draggable="${data.sort === 'manual'}">
         <button type="button" class="note-tab-open" data-open-note="${escapeHtml(note.id)}" aria-current="${note.id === data.activeId ? 'page' : 'false'}" title="${escapeHtml(displayTitle(note))}">
           <span class="note-tab-name" dir="${noteDirection(displayTitle(note))}">${escapeHtml(displayTitle(note))}</span><span class="note-tab-preview" dir="${noteDirection(note.body)}">${escapeHtml(previewLine(note))}</span><span class="note-tab-meta">${escapeHtml(editedAgo(note.updatedAt))}</span>
@@ -225,6 +263,7 @@ document.addEventListener('DOMContentLoaded', async () => {
           <button type="button" data-delete-note="${escapeHtml(note.id)}" aria-label="${escapeHtml(t('Delete {name}', { name: displayTitle(note) }))}" ${data.notes.length === 1 ? 'disabled' : ''}>×</button>
         </span>
       </li>`).join('');
+    }
     filterNotes();
   };
   const openNote = id => {
@@ -351,11 +390,14 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (moveButton) { reorderNote(moveButton.dataset.noteId, moveButton.dataset.moveNote === 'up' ? -1 : 1); return; }
     const deleteButton = event.target.closest('[data-delete-note]');
     if (deleteButton && data.notes.length > 1 && confirm(t('Delete this note? This cannot be undone.'))) {
+      if (!checkSnapshot()) return;
       const index = data.notes.findIndex(note => note.id === deleteButton.dataset.deleteNote);
+      if (index < 0) return;
       data.notes.splice(index, 1);
       if (data.activeId === deleteButton.dataset.deleteNote) {
-        data.activeId = data.notes[Math.max(0, index - 1)].id;
-        openNote(data.activeId);
+        // Leave activeId pointing at the removed note until openNote loads the next one.
+        // Otherwise it copies the deleted note's editor text over the surviving note.
+        openNote(data.notes[Math.max(0, index - 1)].id);
       } else { renderTabs(); save(); }
     }
   });
@@ -383,6 +425,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     const [note] = data.notes.splice(from, 1);
     data.notes.splice(to, 0, note);
     draggedId = null;
+    // The keyed Vue list moves the existing rows, so discard transient drag classes.
+    tabs.querySelectorAll('.dragging, .drag-over').forEach(item => item.classList.remove('dragging', 'drag-over'));
     renderTabs();
     save();
   });

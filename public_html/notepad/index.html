@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en">
 <head>
-  <script src="/assets/storage.js?v=workspace-dates-1"></script><script src="/assets/dates.js?v=workspace-dates-1"></script><script src="/assets/i18n.js?v=workspace-dates-1"></script>
+  <script src="/assets/storage.js?v=workspace-dates-1"></script><script src="/assets/dates.js?v=workspace-dates-1"></script><script src="/assets/i18n.js?v=workspace-vue-1"></script>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="A focused Markdown notepad with live preview.">
@@ -13,7 +13,8 @@
 <script src="/assets/html-escape.js?v=issue19-1"></script>
 </head>
 <body>
-  <main class="app">
+<div data-lifeos-vue-view="notepad" style="display:contents">
+<main class="app">
     <header class="page-header">
       <div class="page-title">
         <button type="button" id="toggleNotes" class="sidebar-toggle" aria-controls="notesSidebar" aria-expanded="true" aria-label="Close notes sidebar" title="Close notes sidebar"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/></svg></button>
@@ -84,8 +85,10 @@
       </div>
     </section>
   </main>
-  <script src="../assets/voice-input.js" defer></script>
+</div>
+<script src="/assets/vue/workspace-views.js?v=workspace-vue-1"></script>
+<script src="../assets/voice-input.js" defer></script>
   <script src="static/history.js?v=workspace-dates-1" defer></script>
-  <script src="static/app.js?v=workspace-dates-1" defer></script>
+  <script src="static/app.js?v=workspace-vue-1" defer></script>
 </body>
 </html>

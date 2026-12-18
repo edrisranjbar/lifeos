@@ -2,9 +2,25 @@
   const $ = id => document.getElementById(id);
   const { t } = window.lifeOsI18n;
   const {timezoneKey, calendarKey, defaultTimezone, timezone} = window.lifeOsDates;
-  for (const zone of new Set(['UTC', ...(Intl.supportedValuesOf?.('timeZone') ?? [])])) {
-    $('timezones').append(new Option(zone, zone));
+  const settingsVue = window.lifeOsVue;
+  const settingsSlots = new WeakSet();
+  function renderSettingsSlot(id, nodes) {
+    const target = $(id);
+    if (!settingsSlots.has(target)) {
+      target.replaceChildren();
+      settingsSlots.add(target);
+    }
+    settingsVue.render(settingsVue.h(settingsVue.Fragment, null, nodes), target);
   }
+  function showOptions(id, choices) {
+    if (settingsVue) {
+      renderSettingsSlot(id, choices.map(([value, name]) =>
+        settingsVue.h('option', {key:value, value}, name)));
+    } else {
+      $(id).replaceChildren(...choices.map(([value, name]) => new Option(name, value)));
+    }
+  }
+  showOptions('timezones', [...new Set(['UTC', ...(Intl.supportedValuesOf?.('timeZone') ?? [])])].map(zone => [zone, zone]));
   function showDatePreferences() {
     const saved = appStorage.getItem(timezoneKey);
     $('timezone').value = saved && saved !== 'system' ? saved : '';
@@ -76,22 +92,46 @@
     try {
       const data = await request('/users.php');
       csrf = data.csrf; currentUserId = data.current_user_id;
-      $('usersList').replaceChildren(); $('accountCount').textContent = window.lifeOsI18n.number(data.users.length);
-      for (const user of data.users) {
-        const row = document.createElement('div'); row.className = `user-row${user.active ? '' : ' inactive'}`;
-        const avatar = document.createElement('span'); avatar.className='avatar'; avatar.setAttribute('aria-hidden','true'); avatar.textContent=initials(user.username);
-        const info = document.createElement('div'); info.className='user-info';
-        const name = document.createElement('div'); name.className='user-name'; name.textContent=user.username;
-        if (user.id === currentUserId) name.append(pill(t('You'),'you'));
-        const meta = document.createElement('div'); meta.className='user-meta';
-        meta.append(pill(roleName(user.role), user.role === 'admin' ? 'admin' : 'member'), pill(t(user.active ? 'Active' : 'Inactive'), user.active ? 'active' : 'inactive'));
-        const since = joined(user.created_at);
-        if (since) { const date = document.createElement('span'); date.className='user-joined'; date.textContent=since; meta.append(date); }
-        info.append(name,meta); row.append(avatar,info);
-        if (user.id !== currentUserId) {
-          const edit = document.createElement('button'); edit.type='button'; edit.className='secondary'; edit.textContent=t('Manage'); edit.setAttribute('aria-label',t('Manage {name}',{name:user.username})); edit.addEventListener('click',()=>openUser(user)); row.append(edit);
+      $('accountCount').textContent = window.lifeOsI18n.number(data.users.length);
+      if (settingsVue) {
+        const { h } = settingsVue;
+        const badge = (text, kind) => h('span', {class:'pill '+kind}, text);
+        renderSettingsSlot('usersList', data.users.map(user => {
+          const mine = user.id === currentUserId;
+          const since = joined(user.created_at);
+          return h('div', {key:user.id, class:user.active ? 'user-row' : 'user-row inactive'}, [
+            h('span', {class:'avatar', 'aria-hidden':'true'}, initials(user.username)),
+            h('div', {class:'user-info'}, [
+              h('div', {class:'user-name'}, [String(user.username), mine ? badge(t('You'), 'you') : null]),
+              h('div', {class:'user-meta'}, [
+                badge(roleName(user.role), user.role === 'admin' ? 'admin' : 'member'),
+                badge(t(user.active ? 'Active' : 'Inactive'), user.active ? 'active' : 'inactive'),
+                since ? h('span', {class:'user-joined'}, since) : null,
+              ]),
+            ]),
+            mine ? null : h('button', {
+              type:'button', class:'secondary', 'aria-label':t('Manage {name}', {name:user.username}), onClick:()=>openUser(user),
+            }, t('Manage')),
+          ]);
+        }));
+      } else {
+        $('usersList').replaceChildren();
+        for (const user of data.users) {
+          const row = document.createElement('div'); row.className = `user-row${user.active ? '' : ' inactive'}`;
+          const avatar = document.createElement('span'); avatar.className='avatar'; avatar.setAttribute('aria-hidden','true'); avatar.textContent=initials(user.username);
+          const info = document.createElement('div'); info.className='user-info';
+          const name = document.createElement('div'); name.className='user-name'; name.textContent=user.username;
+          if (user.id === currentUserId) name.append(pill(t('You'),'you'));
+          const meta = document.createElement('div'); meta.className='user-meta';
+          meta.append(pill(roleName(user.role), user.role === 'admin' ? 'admin' : 'member'), pill(t(user.active ? 'Active' : 'Inactive'), user.active ? 'active' : 'inactive'));
+          const since = joined(user.created_at);
+          if (since) { const date = document.createElement('span'); date.className='user-joined'; date.textContent=since; meta.append(date); }
+          info.append(name,meta); row.append(avatar,info);
+          if (user.id !== currentUserId) {
+            const edit = document.createElement('button'); edit.type='button'; edit.className='secondary'; edit.textContent=t('Manage'); edit.setAttribute('aria-label',t('Manage {name}',{name:user.username})); edit.addEventListener('click',()=>openUser(user)); row.append(edit);
+          }
+          $('usersList').append(row);
         }
-        $('usersList').append(row);
       }
       $('addUser').disabled = false;
     } catch (error) { status('usersMessage',error.message,'error'); $('retryUsers').hidden=false; }
@@ -127,14 +167,13 @@
   const themeButtons=[...document.querySelectorAll('[data-theme-choice]')];
   const updateThemeButtons=()=>themeButtons.forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.themeChoice===document.documentElement.dataset.theme)));
   // Language names stay in their own script so everyone can find theirs.
-  for (const language of window.lifeOsI18n.languages) $('language').append(new Option(language.name,language.code));
+  showOptions('language', window.lifeOsI18n.languages.map(language => [language.code, language.name]));
   window.appStorageReady.then(()=>{
-    for (const currency of lifeOsCurrency.list) $('currency').append(new Option(`${t(currency.name)} (${t(currency.unit)})`,currency.code));
+    const choices = lifeOsCurrency.list.map(currency => [currency.code, `${t(currency.name)} (${t(currency.unit)})`]);
     document.documentElement.dataset.theme=appStorage.getItem('edi_os_theme') || 'dark'; updateThemeButtons();
     const currentCurrency = lifeOsCurrency.current().code;
-    if (!lifeOsCurrency.list.some(currency => currency.code === currentCurrency)) {
-      $('currency').append(new Option(currentCurrency, currentCurrency));
-    }
+    if (!choices.some(([code]) => code === currentCurrency)) choices.push([currentCurrency, currentCurrency]);
+    showOptions('currency', choices);
     $('currency').value=currentCurrency; $('currency').disabled=false; themeButtons.forEach(button=>button.disabled=false);
     showDatePreferences(); $('calendar').disabled=false; $('timezone').disabled=false;
     $('language').value=window.lifeOsI18n.lang(); $('language').disabled=false;
@@ -241,19 +280,19 @@
   async function loadMail() {
     try {
       mailSettings = await mailRequest();
-      for (const provider of mailSettings.providers) $('aiProvider').append(new Option(provider.name, provider.id));
+      showOptions('aiProvider', [['', t('No AI summary')], ...mailSettings.providers.map(provider => [provider.id, provider.name])]);
       $('imapHost').value = mailSettings.imap.host; $('imapUser').value = mailSettings.imap.user;
       $('aiProvider').value = mailSettings.ai.provider; $('aiModel').value = mailSettings.ai.model; $('aiBaseUrl').value = mailSettings.ai.baseUrl;
       renderMail(); setMailBusy(false);
     } catch (error) { status('mailMessage', error.message, 'error'); }
   }
-  $('aiProvider').addEventListener('change', () => { $('aiModel').value = ''; $('aiModels').replaceChildren(); renderMail(); });
+  $('aiProvider').addEventListener('change', () => { $('aiModel').value = ''; showOptions('aiModels', []); renderMail(); });
   $('loadModels').addEventListener('click', async () => {
     if (mailBusy) return;
     setMailBusy(true); status('mailMessage', 'Loading models…');
     try {
       const {models} = await mailRequest({action:'models', ai_provider:$('aiProvider').value, ai_base_url:$('aiBaseUrl').value.trim(), ai_key:$('aiKey').value.trim()});
-      $('aiModels').replaceChildren(...models.map(model => new Option(model.name === model.id ? model.id : model.name, model.id)));
+      showOptions('aiModels', models.map(model => [model.id, model.name === model.id ? model.id : model.name]));
       status('mailMessage', models.length ? t('{count} models available. Pick one from the Model field.', {count:window.lifeOsI18n.number(models.length)}) : 'This provider listed no models; type a model ID instead.', models.length ? 'success' : '');
       $('aiModel').focus();
     } catch (error) { status('mailMessage', error.message, 'error'); }
