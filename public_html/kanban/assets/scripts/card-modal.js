@@ -474,6 +474,7 @@ function openCardModal({ boardId, columnId, cardId }) {
   const meta = column.name + (card.updatedAt ? ' · updated ' + new Date(card.updatedAt).toLocaleDateString() : '');
   $('cardFormMeta').textContent = meta;
   $('cardModal').showModal();
+  appStorage.kanbanEditorOpened?.(boardId, cardId);
   setTimeout(() => $('cardTitle').focus(), 60);
 }
 
@@ -510,6 +511,12 @@ function handleCardFormSubmit(e) {
   const card = column.cards.find(c => c.id === cardId);
   if (!card) return;
 
+  // The SPA can receive a new board snapshot while a retained draft is open.
+  // Leave editor inputs untouched and do not close the modal on this conflict.
+  if (appStorage.kanbanSnapshotIsCurrent && !appStorage.kanbanSnapshotIsCurrent()) {
+    setCardFormError(window.lifeOsI18n.t('This document changed elsewhere. Copy your edits and reload.'));
+    return;
+  }
   const title = $('cardTitle').value.trim();
   if (!title) {
     setCardFormError('Give the card a title.');

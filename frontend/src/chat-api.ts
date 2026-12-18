@@ -6,6 +6,7 @@ type Mutation = {
   revisions: Partial<Record<ChatKey, string | null>>
 }
 export interface BrowserStore {
+  flush?(): Promise<unknown>
   csrfToken(): Promise<string>
   mutateItems(keys: ChatKey[], operation: (mutation: Mutation) => Promise<{
     updates: Partial<Record<ChatKey, Change>>

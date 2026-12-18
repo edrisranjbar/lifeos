@@ -58,6 +58,12 @@ async function installView(route: 'todo' | 'goals') {
   const body = source.match(/<body[^>]*>([\s\S]*)<\/body>/i)?.[1] || ''
   const markup = body.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, '')
   document.body.innerHTML = markup
+  if (route === 'todo') {
+    const { mountTodo } = await import('../../public_html/todo/static/todo-controller.mjs')
+    const controller = await mountTodo(document)
+    if (controller) listeners.push(controller.dispose)
+    return
+  }
   if (route === 'goals') {
     new Function(read('assets/goal-progress.js'))()
     vi.stubGlobal('LifeGoalProgress', (window as unknown as {LifeGoalProgress: unknown}).LifeGoalProgress)
@@ -66,24 +72,47 @@ async function installView(route: 'todo' | 'goals') {
       dialog.close = () => { dialog.open = false }
     }
   }
-  let init: (() => Promise<void>) | undefined
-  const docListen = document.addEventListener.bind(document)
-  const winListen = window.addEventListener.bind(window)
-  vi.spyOn(document, 'addEventListener').mockImplementation((type, handler, options) => {
-    if (type === 'DOMContentLoaded') { init = handler as unknown as (() => Promise<void>); return }
-    docListen(type, handler, options)
-    listeners.push(() => document.removeEventListener(type, handler, options))
-  })
-  vi.spyOn(window, 'addEventListener').mockImplementation((type, handler, options) => {
-    winListen(type, handler, options)
-    listeners.push(() => window.removeEventListener(type, handler, options))
-  })
-  new Function(read(route === 'todo' ? 'todo/static/app.js' : 'goals/assets/scripts/app.js'))()
-  if (!init) throw new Error(`Missing ${route} initializer`)
-  await init()
+  const { mountGoals } = await import('../../public_html/goals/assets/scripts/goals-controller.mjs')
+  const controller = await mountGoals(document)
+  if (controller) listeners.push(controller.dispose)
 }
 
 describe('Vue-owned LifeOS Todo view', () => {
+  it('pins the displayed revision, keeps the pending input across route switches and never retries a conflict', async () => {
+    const source = read('todo/index.html')
+    const root = document.createElement('div')
+    root.innerHTML = source.match(/<body[^>]*>([\s\S]*)<\/body>/i)?.[1]?.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, '') || ''
+    document.body.append(root)
+    const key = 'edi_todos_v1'
+    const setRecord = (title: string) => setItem(key, { tasks:[{id:'one',title,listId: null}] })
+    setRecord('Original')
+    let revision = 'old'
+    let active = true
+    const writeChecked = vi.fn(async () => { throw Object.assign(new Error('conflict'), {stateConflict:true}) })
+    vi.stubGlobal('appStorage', { getItem: (key:string) => saved.get(key), getRevision: () => revision, writeChecked })
+    const { mountTodo } = await import('../../public_html/todo/static/todo-controller.mjs')
+    const mounted = await mountTodo(root, { native: true, active: () => active, taskId: 'one' })
+    listeners.push(mounted!.dispose)
+    const notes = element<HTMLTextAreaElement>('#detailNotes')
+    notes.value = 'Draft'
+    notes.dispatchEvent(new Event('input',{bubbles:true}))
+    active = false
+    mounted!.deactivate()
+    revision = 'changed'
+    setRecord('Remote change')
+    window.dispatchEvent(new Event('app-storage-change'))
+    active = true
+    mounted!.activate()
+    expect(notes.value).toBe('Draft')
+    expect(element<HTMLTextAreaElement>('#detailTitle').value).toBe('Original')
+    notes.dispatchEvent(new Event('blur'))
+    await vi.waitFor(() => expect(element('#saveStatus').textContent).toContain('Save conflict'))
+    expect(writeChecked).toHaveBeenCalledWith(key, expect.stringContaining('Draft'), 'old')
+    element<HTMLButtonElement>('#saveStatus').click()
+    expect(writeChecked).toHaveBeenCalledTimes(1)
+    expect(notes.value).toBe('Draft')
+  })
+
   it('creates, completes and restores canonical task records without rendering markup from titles', async () => {
     await installView('todo')
     const unsafeTitle = 'Review <img src=x onerror=alert(1)>'
@@ -109,6 +138,43 @@ describe('Vue-owned LifeOS Todo view', () => {
 })
 
 describe('Vue-owned LifeOS Goals view', () => {
+  it('keeps an open goal on route switches and preserves the local edit after a stale save', async () => {
+    const key = 'edi_goals_v1'
+    setItem(key, {goals: [{id:'g1', title:'Existing goal', category:'Study', tasks:[], measures:[]}]})
+    let revision = 'shown'
+    let active = true
+    const writeChecked = vi.fn(async () => { throw Object.assign(new Error('stale'), {stateConflict:true}) })
+    vi.stubGlobal('appStorage', { getItem:(id:string) => saved.get(id), getRevision:() => revision, writeChecked, sync:async () => {} })
+    const { mountGoals } = await import('../../public_html/goals/assets/scripts/goals-controller.mjs')
+    const source = read('goals/index.html')
+    const root = document.createElement('div')
+    root.innerHTML = source.match(/<body[^>]*>([\s\S]*)<\/body>/i)?.[1]?.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, '') || ''
+    document.body.append(root)
+    new Function(read('assets/goal-progress.js'))()
+    vi.stubGlobal('LifeGoalProgress', (window as unknown as {LifeGoalProgress: unknown}).LifeGoalProgress)
+    for (const dialog of root.querySelectorAll('dialog')) {
+      dialog.showModal = () => { dialog.open = true }
+      dialog.close = () => { dialog.open = false }
+    }
+    const controller = await mountGoals(root, {native:true, active:() => active, goalId:'g1'})
+    listeners.push(controller!.dispose)
+    const detail = element<HTMLDialogElement>('#detailModal')
+    expect(detail.open).toBe(true)
+    active = false
+    controller!.deactivate()
+    expect(detail.open).toBe(false)
+    active = true
+    controller!.activate()
+    expect(detail.open).toBe(true)
+    const notes = element<HTMLTextAreaElement>('#goalNotes')
+    revision = 'changed'
+    notes.value = 'Local unsaved notes'
+    notes.dispatchEvent(new Event('input',{bubbles:true}))
+    await vi.waitFor(() => expect(root.querySelector('[role=alert]')?.textContent).toContain('changed in another client'))
+    expect(writeChecked).toHaveBeenCalledWith(key, expect.stringContaining(notes.value), 'shown')
+    expect(notes.value).toBe('Local unsaved notes')
+  })
+
   it('keeps keyed checklist edits and completion in sync with cards and storage', async () => {
     const key = 'edi_goals_v1'
     setItem(key, {goals: [

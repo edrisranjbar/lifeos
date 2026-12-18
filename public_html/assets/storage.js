@@ -34,6 +34,7 @@
       dispatchEvent(new Event('app-storage-change'));
       return;
     }
+    if (window.lifeOsSpa && data?.key === 'edi_todos_v1') return;
     if (keys.includes(data?.key) && typeof data.value === 'string') {
       cache.set(data.key, data.value);
       dispatchEvent(new Event('app-storage-change'));
@@ -51,6 +52,20 @@
     else addEventListener('DOMContentLoaded', () => document.body.append(message), {once:true});
   }
 
+  function clearSession() {
+    channel?.close();
+    cache.clear();
+    revisions.clear();
+    csrf = '';
+    if (window.lifeOsSpa) {
+      // Remove old account data from the view before the reload can yield.
+      dispatchEvent(new Event('lifeos-session-invalidated'));
+      document.querySelector('[data-lifeos-vue-view="workspace"]')?.replaceChildren();
+      document.querySelector('#workspace-assistant')?.remove();
+    }
+    window.top.location.reload();
+  }
+
   async function save(key, value) {
     if (conflicts.has(key)) throw new Error('Reload before saving this document again.');
     const response = await fetch('/state.php', {
@@ -64,6 +79,9 @@
     if (!response.ok || !result.ok) throw new Error(`MySQL save failed (${response.status})`);
     revisions.set(key, result.revision);
     failedWrites.delete(key);
+    if (key === 'edi_todos_v1' && /^[a-f0-9]{64}$/.test(result.revision || '')) {
+      channel?.postMessage({updates:{[key]:{value,revision:result.revision}}});
+    }
   }
 
   window.appStorage = {
@@ -84,6 +102,37 @@
       channel?.postMessage({key, value:text});
       dispatchEvent(new Event('app-storage-change'));
       writes = writes.then(() => save(key, text)).catch(error => { failedWrites.add(key); console.error(error); showError(); }).finally(() => track(key, -1));
+    },
+    getRevision(key) { return revisions.get(key) ?? null; },
+    // Native editors pin the revision they actually edited, not the newest
+    // revision after a sync. They own the draft until a write is confirmed.
+    writeChecked(key, value, expectedRevision) {
+      if (!keys.includes(key)) throw new Error('Unknown storage key');
+      const text = String(value);
+      track(key, 1);
+      const conflict = () => Object.assign(new Error('State conflict: save stopped.'), {stateConflict:true});
+      const operation = writes.then(async () => {
+        if (conflicts.has(key) || (revisions.get(key) ?? null) !== expectedRevision) throw conflict();
+        const response = await fetch('/state.php', {
+          method:'PUT', redirect:'error',
+          headers:{'Content-Type':'application/json','X-CSRF-Token':csrf},
+          body:JSON.stringify({key,value:text,revision:expectedRevision}),
+        });
+        if (response.status === 401 || response.status === 419) { clearSession(); throw new Error('Session expired'); }
+        if (response.status === 409) { conflicts.add(key); throw conflict(); }
+        if (!response.ok) throw new Error(`Save failed (${response.status})`);
+        const result = await response.json();
+        if (!result.ok || !/^[a-f0-9]{64}$/.test(result.revision || '')) throw new Error('Invalid save response');
+        cache.set(key, text);
+        revisions.set(key, result.revision);
+        edits.set(key, (edits.get(key) || 0) + 1);
+        failedWrites.delete(key);
+        channel?.postMessage({updates:{[key]:{value:text,revision:result.revision}}});
+        dispatchEvent(new Event('app-storage-change'));
+        return result.revision;
+      });
+      writes = operation.catch(() => {}).finally(() => track(key, -1));
+      return operation;
     },
     mutateItem(key, operation) {
       if (!keys.includes(key)) throw new Error('Unknown storage key');
@@ -133,9 +182,10 @@
         await window.appStorageReady;
         const before = new Map(edits);
         const response = await fetch('/state.php', {headers:{Accept:'application/json'}, cache:'no-store', redirect:'error'});
+        if (window.lifeOsSpa && response.status === 401) { clearSession(); return; }
         if (!response.ok) return;
         const payload = await response.json();
-        if (payload.user_id !== userId) { channel?.close(); cache.clear(); window.top.location.reload(); throw new Error('Account changed. Reload before editing.'); }
+        if (payload.user_id !== userId) { clearSession(); return; }
         let changed = typeof payload.default_timezone === 'string' && payload.default_timezone !== defaultTimezone;
         if (changed) defaultTimezone = payload.default_timezone;
         for (const [key, value] of Object.entries(payload.data || {})) {

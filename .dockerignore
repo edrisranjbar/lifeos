@@ -23,6 +23,7 @@ laravel/bootstrap/cache/
 laravel/**/.env*
 
 public_html/assets/vue/
+public_html/assets/vue-spa/
 !frontend/
 frontend/*
 !frontend/package.json
@@ -30,4 +31,6 @@ frontend/*
 !frontend/tsconfig.json
 !frontend/vite.config.ts
 !frontend/workspace.vite.config.ts
+!frontend/spa.vite.config.ts
+!frontend/kanban-controller-plugin.mjs
 !frontend/src/

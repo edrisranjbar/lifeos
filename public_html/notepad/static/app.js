@@ -1,7 +1,4 @@
-const KEY = 'edi_notepad_v1';
-const { t, number } = window.lifeOsI18n;
-const $ = id => document.getElementById(id);
-
+(() => {
 const escapeHtml = globalThis.lifeOsHtml.escapeHtml;
 
 // Ignore code and link destinations when choosing the note's main writing direction.
@@ -25,7 +22,7 @@ function inline(value) {
     .replace(/\u0000(\d+)\u0000/g, (_, index) => tokens[Number(index)]);
 }
 
-function markdown(source) {
+function markdown(source, t = window.lifeOsI18n.t) {
   if (!source.trim()) return `<p class="empty">${escapeHtml(t('Your rendered Markdown will appear here.'))}</p>`;
   const out = []; let list = ''; let code = false; let codeLines = [];
   const closeList = () => { if (list) { out.push(`</${list}>`); list = ''; } };
@@ -65,8 +62,22 @@ function markdown(source) {
   return out.join('');
 }
 
-document.addEventListener('DOMContentLoaded', async () => {
+
+// A fresh controller per route root; the same implementation also boots direct URLs.
+async function mountLifeOsNotepad(root = document, { signal, active: isActive = () => true } = {}) {
+const native = root !== document;
+const listen = (target, type, callback, options) => {
+  if (!native) return target.addEventListener(type, callback, options);
+  target.addEventListener(type, event => {
+    if (isActive() || type === 'fullscreenchange') callback(event);
+  }, { ...(typeof options === 'boolean' ? { capture: options } : options), signal });
+};
+const KEY = 'edi_notepad_v1';
+const { t, number } = window.lifeOsI18n;
+const $ = id => root === document ? document.getElementById(id) : root.querySelector('#' + id);
+
   await window.appStorageReady;
+  if (signal?.aborted) return;
   let saved;
   try {
     saved = JSON.parse(appStorage.getItem(KEY));
@@ -87,7 +98,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     const html = $('noteFormat').value === 'html';
     preview.hidden = html;
     $('htmlPreview').hidden = !html;
-    document.querySelector('.md-toolbar').hidden = html;
+    root.querySelector('.md-toolbar').hidden = html;
     if (html) {
       // HTML/CSS preview is isolated from LifeOS storage, scripts and forms.
       const policy = "default-src 'none'; script-src 'none'; style-src 'unsafe-inline'; img-src https: data:; font-src data:; form-action 'none'; base-uri 'none'";
@@ -100,15 +111,17 @@ document.addEventListener('DOMContentLoaded', async () => {
     $('downloadNote').title = html ? t('Download this note as HTML') : t('Download this note as Markdown');
   };
   const data = saved && Array.isArray(saved.notes) ? saved : {notes: [], sort: 'manual'};
-  data.notes = data.notes.filter(note => note && typeof note.id === 'string');
-  if (!data.notes.length) data.notes.push({id: crypto.randomUUID(), title: t('My note'), body: '', updatedAt: Date.now()});
-  data.notes = data.notes.map(note => ({
-    id: note.id,
-    title: typeof note.title === 'string' ? note.title : t('Untitled note'),
-    body: typeof note.body === 'string' ? note.body : '',
-    format: note.format === 'html' ? 'html' : 'markdown',
-    updatedAt: Number(note.updatedAt) || Date.now(),
-  }));
+  function normalizeNotes(notes) {
+    const valid = notes.filter(note => note && typeof note.id === 'string').map(note => ({
+      id: note.id,
+      title: typeof note.title === 'string' ? note.title : t('Untitled note'),
+      body: typeof note.body === 'string' ? note.body : '',
+      format: note.format === 'html' ? 'html' : 'markdown',
+      updatedAt: Number(note.updatedAt) || Date.now(),
+    }));
+    return valid.length ? valid : [{id: crypto.randomUUID(), title:t('My note'), body:'', format:'markdown', updatedAt:Date.now()}];
+  }
+  data.notes = normalizeNotes(data.notes);
   data.sort = ['manual', 'title', 'recent'].includes(data.sort) ? data.sort : 'manual';
   data.activeId = data.notes.some(note => note.id === data.activeId) ? data.activeId : data.notes[0].id;
   let saveTimer;
@@ -124,8 +137,10 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
   const activeNote = () => data.notes.find(note => note.id === data.activeId);
   let knownSnapshot = appStorage.getItem(KEY);
+  let acknowledged = native ? appStorage.getRevision(KEY) : null;
+  let nativeWrites = Promise.resolve(true), conflict = false, writesPending = 0, unsaved = false;
   function checkSnapshot() {
-    if (appStorage.getItem(KEY) !== knownSnapshot) {
+    if (native ? conflict : appStorage.getItem(KEY) !== knownSnapshot) {
       status.textContent = t('This document changed elsewhere. Copy your edits and reload.');
       status.dataset.state = 'failed'; return false;
     }
@@ -138,6 +153,33 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (note) note.body = input.value;
     try {
       const snapshot = JSON.stringify(data);
+      if (native) {
+        unsaved = true;
+        root.dataset.lifeosDraft = 'true';
+        writesPending++;
+        nativeWrites = nativeWrites.then(async () => {
+          if (conflict) return false;
+          if (snapshot === knownSnapshot) return true;
+          try {
+            acknowledged = await appStorage.writeChecked(KEY, snapshot, acknowledged);
+            knownSnapshot = snapshot;
+            return true;
+          } catch (error) {
+            conflict = !!error?.stateConflict;
+            status.textContent = t(conflict ? 'This document changed elsewhere. Copy your edits and reload.' : 'Save failed');
+            status.dataset.state = 'failed';
+            return false;
+          }
+        });
+        let saved;
+        try { saved = await nativeWrites; } finally { writesPending--; }
+        if (!saved) return false;
+        unsaved = JSON.stringify(data) !== snapshot || (activeNote()?.body ?? '') !== input.value;
+        if (unsaved || writesPending) return true;
+        delete root.dataset.lifeosDraft;
+        status.textContent = t('Saved'); status.dataset.state = 'saved';
+        return true;
+      }
       appStorage.setItem(KEY, snapshot);
       knownSnapshot = snapshot;
       await appStorage.flush();
@@ -149,6 +191,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
   };
   const queueSave = () => {
+    if (native) { unsaved = true; root.dataset.lifeosDraft = 'true'; }
     status.textContent = t('Saving…'); status.dataset.state = 'saving';
     clearTimeout(saveTimer);
     saveTimer = setTimeout(save, 220);
@@ -174,7 +217,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (seconds < 604800) return relative.format(-Math.round(seconds / 86400), 'day');
     return new Date(Number(timestamp)).toLocaleDateString(window.lifeOsI18n.locale(), {month: 'short', day: 'numeric'});
   };
-  const app = document.querySelector('.app'), sidebar = $('notesSidebar'), toggle = $('toggleNotes');
+  const app = root.querySelector('.app'), sidebar = $('notesSidebar'), toggle = $('toggleNotes');
   const mobileNotes = matchMedia('(max-width:760px)');
   let sidebarPreference = true;
   try { sidebarPreference = localStorage.getItem('lifeos-notepad-sidebar') !== 'closed'; } catch {}
@@ -182,7 +225,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     sidebar.hidden = !open;
     app.classList.toggle('sidebar-closed', !open);
     $('notesBackdrop').hidden = !(open && mobileNotes.matches);
-    document.querySelector('.note-work-area').inert = open && mobileNotes.matches;
+    root.querySelector('.note-work-area').inert = open && mobileNotes.matches;
     toggle.setAttribute('aria-expanded', String(open));
     const label = t(open ? 'Close notes sidebar' : 'Open notes sidebar');
     toggle.setAttribute('aria-label', label); toggle.title = label;
@@ -193,15 +236,15 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
   toggle.addEventListener('click', () => setSidebar(sidebar.hidden, true));
   $('notesBackdrop').addEventListener('click', () => { setSidebar(false); toggle.focus(); });
-  document.addEventListener('keydown', event => {
+  listen(document, 'keydown', event => {
     if (event.key === 'Escape' && !sidebar.hidden && mobileNotes.matches) { setSidebar(false); toggle.focus(); }
   });
-  mobileNotes.addEventListener('change', () => setSidebar(!mobileNotes.matches && sidebarPreference));
+  listen(mobileNotes, 'change', () => setSidebar(!mobileNotes.matches && sidebarPreference));
   setSidebar(!mobileNotes.matches && sidebarPreference);
   const headerObserver = new ResizeObserver(entries => {
     app.style.setProperty('--notepad-header-height', `${entries[0].target.getBoundingClientRect().height}px`);
   });
-  headerObserver.observe(document.querySelector('.page-header'));
+  headerObserver.observe(root.querySelector('.page-header'));
   function filterNotes() {
     const query = $('noteSearch').value.trim().toLocaleLowerCase();
     let visible = 0;
@@ -301,17 +344,29 @@ document.addEventListener('DOMContentLoaded', async () => {
   $('fullscreenNote').addEventListener('click', async () => {
     try {
       if (document.fullscreenElement) await document.exitFullscreen();
-      else await document.documentElement.requestFullscreen();
+      else await (native ? root : document.documentElement).requestFullscreen();
     } catch { status.textContent = t('Fullscreen unavailable in this browser.'); }
   });
-  document.addEventListener('fullscreenchange', () => {
+  listen(document, 'fullscreenchange', () => {
     const full = !!document.fullscreenElement;
     $('fullscreenNote').textContent = t(full ? 'Exit fullscreen' : 'Fullscreen');
     $('fullscreenNote').setAttribute('aria-pressed', String(full));
   });
   const voiceButton = window.addVoiceInputButton(input, 'notepad-voice-input');
-  window.mountNotepadHistory({ activeNote, save, checkSnapshot });
-  document.querySelector('.write-pane').append(voiceButton);
+  const history = window.mountNotepadHistory({ activeNote, save, root, active: isActive,
+    checkSnapshot: () => checkSnapshot() && (!native || appStorage.getRevision(KEY) === acknowledged),
+    expectedRevision: native ? () => acknowledged : undefined,
+    onRestored: native ? () => {
+      knownSnapshot = appStorage.getItem(KEY);
+      acknowledged = appStorage.getRevision(KEY);
+      Object.assign(data, JSON.parse(knownSnapshot));
+      const note = activeNote() || data.notes[0];
+      if (!note) return;
+      data.activeId = note.id; titleInput.value = note.title; input.value = note.body;
+      $('noteFormat').value = note.format || 'markdown'; renderPreview(); updateWritingStats(); renderTabs();
+    } : undefined,
+  });
+  root.querySelector('.write-pane').append(voiceButton);
   sortInput.value = data.sort;
   $('noteFormat').value = activeNote().format || 'markdown';
   input.value = activeNote().body;
@@ -434,9 +489,9 @@ document.addEventListener('DOMContentLoaded', async () => {
     draggedId = null;
     tabs.querySelectorAll('.dragging, .drag-over').forEach(item => item.classList.remove('dragging', 'drag-over'));
   });
-  document.querySelectorAll('[data-view]').forEach(button => button.addEventListener('click', () => {
+  root.querySelectorAll('[data-view]').forEach(button => button.addEventListener('click', () => {
     shell.dataset.view = button.dataset.view;
-    document.querySelectorAll('[data-view]').forEach(item => item.setAttribute('aria-pressed', String(item === button)));
+    root.querySelectorAll('[data-view]').forEach(item => item.setAttribute('aria-pressed', String(item === button)));
     if (button.dataset.view !== 'preview') input.focus();
   }));
 
@@ -487,7 +542,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     input.setSelectionRange(selA, selB);
   }
 
-  document.querySelectorAll('[data-md]').forEach(button => {
+  root.querySelectorAll('[data-md]').forEach(button => {
     button.addEventListener('mousedown', event => event.preventDefault());
     button.addEventListener('click', () => applyMdFormat(button.dataset.md));
   });
@@ -519,4 +574,37 @@ document.addEventListener('DOMContentLoaded', async () => {
       }
     }
   });
-});
+
+function adoptNotepad() {
+  if (!native || signal?.aborted || !isActive() || unsaved || writesPending || conflict) return;
+  const revision = appStorage.getRevision(KEY), raw = appStorage.getItem(KEY);
+  if (revision === acknowledged || !raw) return;
+  let next;
+  try { next = JSON.parse(raw); } catch { return; }
+  if (!Array.isArray(next?.notes)) return;
+  const selected = data.activeId;
+  data.notes = normalizeNotes(next.notes);
+  data.sort = ['manual', 'title', 'recent'].includes(next.sort) ? next.sort : 'manual';
+  const note = data.notes.find(item => item.id === selected) ||
+    data.notes.find(item => item.id === next.activeId) || data.notes[0];
+  data.activeId = note.id; titleInput.value = note.title; input.value = note.body;
+  sortInput.value = data.sort;
+  $('noteFormat').value = note.format || 'markdown'; renderPreview(); updateWritingStats(); renderTabs();
+  knownSnapshot = raw;
+  acknowledged = revision;
+}
+if (native) listen(window, 'app-storage-change', adoptNotepad);
+return { activate() { if (native) void Promise.resolve(appStorage.sync()).then(adoptNotepad); }, deactivate() {
+    history?.close?.();
+    root.querySelectorAll('.voice-input').forEach(button => button.stopVoiceInput?.());
+    if (document.fullscreenElement === root) void document.exitFullscreen();
+  }, dispose() { clearTimeout(saveTimer); headerObserver.disconnect?.(); history?.dispose?.(); } };
+}
+window.mountLifeOsNotepad = mountLifeOsNotepad;
+if (!document.querySelector('[data-lifeos-vue-view="workspace"]')) {
+  document.addEventListener('DOMContentLoaded', function startStandaloneNotepad() {
+    void mountLifeOsNotepad();
+  }, { once: true });
+}
+window.lifeOsNotepadText = Object.freeze({ noteDirection, markdown });
+})();

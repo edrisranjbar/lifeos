@@ -31,7 +31,7 @@ export function mountMobileNavigation() {
   const close = () => { if (dialog.open) dialog.close(); };
   const updatePageName = () => {
     const names = { dashboard: 'Overview', growth: 'Growth', focus: 'Focus', finance: 'Finance', habittify: 'Habittify', todo: 'Todo', kanban: 'Kanban', calendar: 'Calendar', goals: 'Goals', notepad: 'Notepad', notes: 'Notes', settings: 'Settings' };
-    pageName.textContent = window.lifeOsI18n.t(names[location.hash.slice(1)] || 'Overview');
+    pageName.textContent = window.lifeOsI18n.t(names[document.documentElement.dataset.workspacePage || location.hash.replace(/^#\/?/, '').split('?')[0]] || 'Overview');
   };
   const syncLayout = () => {
     close();
@@ -58,7 +58,7 @@ export function mountMobileNavigation() {
     document.documentElement.style.overflow = previousOverflow;
     toggle.setAttribute('aria-expanded', 'false');
   });
-  window.addEventListener('hashchange', () => { close(); updatePageName(); });
+  window.addEventListener('lifeos-route-changed', () => { close(); updatePageName(); });
   mobile.addEventListener('change', syncLayout);
   syncLayout();
   updatePageName();

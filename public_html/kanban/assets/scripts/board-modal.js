@@ -25,6 +25,10 @@ function openBoardModal(boardId = null) {
 
 function handleBoardSubmit(e) {
   e.preventDefault();
+  if (appStorage.kanbanSnapshotIsCurrent && !appStorage.kanbanSnapshotIsCurrent()) {
+    showToast(window.lifeOsI18n.t('This document changed elsewhere. Copy your edits and reload.'), 'error');
+    return;
+  }
   const boardId = $('boardId').value;
   const name = $('boardName').value.trim();
   const description = $('boardDescriptionInput').value.trim();

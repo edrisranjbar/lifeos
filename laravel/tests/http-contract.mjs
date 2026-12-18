@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 const base = new URL(process.env.LIFEOS_TEST_URL || 'http://127.0.0.1:39181');
@@ -66,9 +66,22 @@ for (const removed of ['config.php', 'server.php', 'auth.php', 'api_auth.php', '
 await request('/assets/i18n/fa.json', auth);
 await request('/assets/dates.js', {...auth, json:false});
 if (process.env.LIFEOS_TEST_VUE_ASSETS === '1') {
-    for (const asset of ['assets/vue/workspace-views.js', 'assets/vue/assistant-chat-pilot.mjs']) {
+    const loginPage = await request('/login.php', {json:false});
+    assert.match(loginPage.text, /src="\/assets\/vue\/login\.mjs"/);
+    const loginBundle = await request('/assets/vue/login.mjs', {json:false});
+    assert.match(loginBundle.response.headers.get('content-type'), /^(?:application|text)\/javascript(?:;|$)/i);
+    assert.equal(loginBundle.response.headers.get('set-cookie'), null);
+    assert.equal(loginBundle.text, readFileSync(new URL('../../public_html/assets/vue/login.mjs', import.meta.url), 'utf8'));
+    await request('/assets/vue-spa/entry.js', {want:401});
+
+    const chunks = readdirSync(new URL('../../public_html/assets/vue-spa/chunks/', import.meta.url))
+        .filter(name => /\.(?:js|css)$/.test(name))
+        .map(name => 'assets/vue-spa/chunks/' + name);
+    assert.ok(chunks.length >= 2, 'missing split SPA assets');
+    for (const asset of ['assets/vue/workspace-views.js', 'assets/vue/assistant-chat-pilot.mjs',
+        'assets/workspace-boot.mjs', 'assets/vue-spa/entry.js', ...chunks]) {
         const bundle = await request('/' + asset + '?v=1', {...auth, json:false});
-        assert.match(bundle.response.headers.get('content-type'), /^(?:application|text)\/javascript(?:;|$)/i);
+        assert.match(bundle.response.headers.get('content-type'), asset.endsWith('.css') ? /^text\/css(?:;|$)/i : /^(?:application|text)\/javascript(?:;|$)/i);
         assert.equal(bundle.text, readFileSync(new URL('../../public_html/' + asset, import.meta.url), 'utf8'));
     }
 }

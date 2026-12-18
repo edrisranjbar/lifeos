@@ -1,7 +1,7 @@
 /**
  * Optional browser integration for the disposable Laravel HTTP contract
- * harness. Run while laravel/tests/run-http-contract.sh's fixture server is
- * alive, after the Node contract. Refuses non-fixture and non-loopback origins.
+ * harness. The shell provisions a fresh fixture, separate from the Node
+ * contract that mutates credentials. Refuses non-fixture and non-loopback origins.
  */
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
@@ -22,15 +22,37 @@ try {
     new URL(route.request().url()).origin === base.origin ? route.continue() : route.abort())
   const errors = []
   page.on('pageerror', err => errors.push(err.message))
-  page.setDefaultTimeout(10000)
-  await page.goto(new URL('/login.php',base).href)
-  await page.locator('#username').fill('migration-fixture')
-  await page.locator('#password').fill('fixture-password-only')
-  await page.getByRole('button',{name:'Sign in',exact:true}).click()
+  page.setDefaultTimeout(30000)
+  const loginURL = new URL('/login.php?redirect=%2F%3Ftest%3Dvue-login',base).href
+  // A served but unavailable JS build must not prevent Laravel's native sign-in.
+  const fallbackContext = await browser.newContext({javaScriptEnabled:false})
+  const fallback = await fallbackContext.newPage()
+  await fallback.goto(loginURL)
+  assert.equal(await fallback.locator('[data-lifeos-login="vue"]').count(),0)
+  await fallback.locator('#username').fill('migration-fixture')
+  await fallback.locator('#password').fill('fixture-password-only')
+  await fallback.getByRole('button',{name:'Sign in',exact:true}).click()
+  await fallback.waitForURL(url => url.pathname === '/' && url.searchParams.get('test') === 'vue-login')
+  await fallbackContext.close()
+
+  await page.goto(loginURL)
+  const login = page.locator('[data-lifeos-login="vue"]')
+  await login.locator('#username').fill('migration-fixture')
+  await login.locator('#password').fill('discard-this-wrong-password')
+  await login.getByRole('button',{name:'Sign in',exact:true}).click()
+  await login.getByRole('alert').getByText('Incorrect username or password.').waitFor()
+  assert.equal(await login.locator('#password').inputValue(),'')
+  await login.locator('#username').fill('migration-fixture')
+  await login.locator('#password').fill('fixture-password-only')
+  await login.getByRole('button',{name:'Sign in',exact:true}).click()
+  await page.waitForURL(url => url.pathname === '/' && url.searchParams.get('test') === 'vue-login')
   await page.locator('html[data-lifeos-renderer="vue"] #dashboard .dash-score').waitFor()
   await page.locator('[data-lifeos-chat="vue"] .ac-launch').waitFor()
   await page.locator('nav a[href="#todo"]').click()
   const todo = page.frameLocator('#todo')
+  // Static and Vue markup can be visible before storage boot installs the
+  // framed controller. Its populated navigation is the ready signal.
+  await todo.locator('#viewList button[data-view="inbox"]').waitFor({state:'attached'})
   const target = todo.locator('html[data-lifeos-renderer="vue"] #quickTitle')
   const title = 'Signed-in Browser fixture ' + randomUUID()
   await target.fill(title)
@@ -40,8 +62,23 @@ try {
   await frame.evaluate(() => window.appStorage.flush())
   await page.reload()
   await page.frameLocator('#todo').getByText(title,{exact:true}).first().waitFor()
+  await page.goto(new URL('/?shell=spa#/todo',base).href)
+  await page.locator('html[data-lifeos-shell="spa"] .lifeos-spa-todo #quickTitle').waitFor()
+  assert.equal(await page.locator('iframe#todo').count(),0)
+  await page.locator('.lifeos-spa-todo #viewList button[data-view="inbox"]').waitFor({state:'attached'})
+  const nativeTodo = page.locator('.lifeos-spa-todo')
+  await nativeTodo.getByText(title,{exact:true}).first().waitFor()
+  const nativeTitle = 'Native signed-in browser fixture ' + randomUUID()
+  const nativeTarget = nativeTodo.locator('#quickTitle')
+  await nativeTarget.fill(nativeTitle)
+  await nativeTarget.press('Enter')
+  await nativeTodo.getByText(nativeTitle,{exact:true}).first().waitFor()
+  await page.evaluate(() => window.appStorage.flush())
+  await page.reload()
+  await nativeTodo.getByText(nativeTitle,{exact:true}).first().waitFor()
+  assert.equal(await page.locator('iframe#todo').count(),0)
   assert.deepEqual(errors,[])
-  console.log('Authenticated Laravel browser: native login, Vue shell and chat, Todo mutation persisted after reload.')
+  console.log('Authenticated Laravel browser: Vue and no-JavaScript login, error and redirect, and framed and SPA Todo persistence.')
 } finally {
   await browser.close()
 }

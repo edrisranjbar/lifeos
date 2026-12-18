@@ -38,3 +38,62 @@ The generated fallback is checked in so rollback does not require the Vue bundle
 The [browser test guide](../frontend/e2e/README.md) covers browser fixtures and the optional real Laravel fixture. Check both fallback modes, direct links, frame navigation, small-screen Persian RTL, focus restoration, add/complete tasks, two-stage confirmed chat updates, time-log mutations, and linked Calendar destinations. Unit/component tests separately exercise Goals, Habits, Growth review, settings and Finance fields, Notes/Notepad and Kanban.
 
 Before deployment on staging, also run the workflows that depend on local providers or real user files: XLSX import/export and ledger printing; voice and audio devices; uploads, downloads and rich-text/file attachments; and cross-device editing with two authenticated sessions. These need explicit staging QA, not simulated production data.
+
+## Single-document Vue workspace
+
+The existing framed Vue workspace is still the default during rollout. Build
+the frontend and open `/?shell=spa#/dashboard` on your authenticated local or
+staging instance. Overview, Focus and all ten workspace tools mount in one Vue
+document. Each tool's Vue component and scoped CSS load when first visited, and the tool
+stays mounted while parked so its local edits and selection survive. The only
+planned remaining content frame is the isolated Notepad HTML preview. It is
+not a navigation frame, and the preview's sandbox and content policy are kept.
+
+Old hashes (for example `#todo`), directly-addressable documents, and the
+independent chat fallback still work. Remove `shell=spa` to restore framed Vue;
+`?ui=legacy` selects static templates. A missing SPA entry falls back before
+starting shell controllers. An unavailable route chunk retains the original
+frame only for that route. `VITE_LIFEOS_SPA_NATIVE=todo,goals` builds an opt-in
+allowlist; set the value to an empty string for a framed-only opt-in check.
+
+### Verify locally
+
+```sh
+npm ci --prefix frontend --no-audit --no-fund
+npm run build --prefix frontend
+npm test --prefix frontend
+node frontend/scripts/sync-workspace-fallback.mjs --check
+node --test tests/*.test.mjs
+```
+
+See `frontend/e2e/README.md` for Chromium and signed-in Laravel/MySQL fixtures.
+Begin a Focus session, type a Todo and a Notepad draft, visit Finance, then
+return to each tool. The drafts and timer should remain. Check Calendar opens
+the intended Kanban card, confirm a Todo save, then reload to verify it.
+Exercise conflicts only in disposable accounts. A failed checked save keeps
+the editor's draft instead of silently replaying behind a newer revision.
+
+### Release and remaining gates
+
+Laravel authentication, document contracts, attachments and database schema
+stay as they are. Native routes reuse the existing application APIs and shared
+storage queue. Workspace presentation and interaction state are Vue-owned; existing
+framework-neutral data helpers and browser services are reused. The legacy shell
+and direct-page controllers remain available only in the explicit rollout or
+rollback paths. New route code belongs in `frontend/src/spa`; add navigation
+targets in `targets.ts`, and do not load route CSS or listeners at shell boot.
+
+Publish hashed chunks under `public_html/assets/vue-spa/` alongside the framed
+`assets/vue/` fallback. Publish dependencies before entry HTML and retain
+old hashed chunks for open tabs. Run the authenticated browser and HTTP gates
+on a disposable account before staging. A normal-use pilot, production
+performance/resource measurement, and two stable releases with rollback
+remain cutover gates. Do not remove the direct or framed fallbacks or switch
+the production default merely because the loopback tests pass.
+
+Language changes still reload the workspace to apply direction and translate
+every tool. The SPA refuses to reload while a retained editor has an unsubmitted,
+pending, or conflicted draft, and it rechecks after the shared write queue drains.
+Return to the editor and finish or close the draft before trying again.
+
+See the [Vue migration parity matrix](vue-migration-parity.md) for staging coverage.

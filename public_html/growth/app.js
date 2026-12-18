@@ -3,21 +3,35 @@ import {KEY, dimensions, array, documentState, sources, habitData, summary, goal
 import {createReviewStepper} from './review-stepper.js?v=vue-1';
 import {shareReviewImage} from './share-image.js?v=issue19-1';
 import {h, patch, children, icon} from './view.js?v=vue-1';
+export function mountGrowth(root, { native = false, active = () => true, signal, dimension } = {}) {
+const $=id=>root.querySelector('#' + id);
 if (!globalThis.lifeOsVue && !globalThis.lifeOsPlanningDom) {
-  const status = document.getElementById('status');
+  const status = $('status');
   if (status) status.textContent = window.lifeOsI18n?.t('Unable to load your workspace. Reload to retry.');
   for (const id of ['addPlan','reviewBtn','refresh']) {
-    const control = document.getElementById(id);
+    const control = $(id);
     if (control) control.disabled = true;
   }
-} else {
-const $=id=>document.getElementById(id);
+  return { activate() {}, selectDimension() {} };
+}
+const alive = () => !signal?.aborted;
+const listening = options => signal ? {...options, signal} : options;
 const draw = (id, nodes) => children($(id), nodes);
 // Status text and its optional action share one renderer to keep Vue's root in sync.
 const status = (message, action = null) => draw('status', action ? [message, ' ', action] : [message]);
 const {t,number}=window.lifeOsI18n;
 const prettyDate=value=>value && !Number.isNaN(new Date(value+'T12:00:00Z').getTime())?window.lifeOsI18n.date(new Date(value+'T12:00:00Z'),{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'},'en-GB'):t('No target date');
-let selected=dimensions.some(d=>d.id===location.hash.slice(1))?location.hash.slice(1):'spirituality';
+const first = native ? dimension : location.hash.slice(1);
+let selected=dimensions.some(d=>d.id===first)?first:'spirituality';
+function selectDimension(value, route = false) {
+  if (!alive() || !dimensions.some(item => item.id === value)) return;
+  selected = value;
+  if (route) {
+    if (native) window.lifeOsSpa?.navigate('growth', {dimension:value});
+    else location.hash = value;
+  }
+  if (doc) render();
+}
 let doc, source, habit=null, editing=null, baseline=null, refreshSequence=0, refreshing=false;
 let reviewSaving=false;
 const reviewStepper=createReviewStepper($('reviewDialog'),dimensions);
@@ -25,6 +39,7 @@ for (const id of ['addPlan','reviewBtn','refresh']) $(id).disabled=true;
 const activePlans=id=>doc.plans.filter(p=>p.dimensionId===id && p.status!=='archived');
 const snapshot=s=>({goalPct:s.goalPct,habitPct:s.habitPct,habitAvailable:!!habit,goals:s.goals.length,habits:s.habits.length,completed:s.completed,eligible:s.eligible});
 function navigate(page, item={}) {
+  if (native) { window.lifeOsSpa?.navigate(page, item); return; }
   const message={type:'growth-open',page,goalId:item.goalId,boardId:item.boardId,cardId:item.cardId};
   if (parent!==window) parent.postMessage(message,location.origin);
   else {
@@ -58,6 +73,7 @@ function group(title, action, rows, empty) {
   ]);
 }
 function render() {
+  if (!alive()) return;
   try {doc=documentState();source=sources();} catch(error){status(error.message);$('addPlan').disabled=true;$('reviewBtn').disabled=true;return;}
   $('addPlan').disabled=false;$('reviewBtn').disabled=false;
   draw('cadences',['weekly','monthly','quarterly'].map(c=>{
@@ -119,10 +135,12 @@ function render() {
   }):[sectionEmpty('No reviews yet.','Your first review captures wins, obstacles and one practical next step for each dimension.')]);
 }
 async function refresh() {
+  if (!alive() || !active() || refreshing) return;
   const sequence=++refreshSequence;refreshing=true;$('refresh').disabled=true;
-  try {await appStorage.sync();render();const next=await habitData();if(sequence!==refreshSequence)return;habit=next;status('');}
-  catch(error){if(sequence!==refreshSequence)return;habit=null;status(t(error.message||'Unable to refresh. Please retry.'));}
-  finally{if(sequence===refreshSequence){refreshing=false;$('refresh').disabled=false;render();}}
+  const current = () => alive() && sequence===refreshSequence;
+  try {await appStorage.sync();if (!current()) return;render();const next=await habitData();if(!current())return;habit=next;status('');}
+  catch(error){if(!current())return;habit=null;status(t(error.message||'Unable to refresh. Please retry.'));}
+  finally{if(current()){refreshing=false;$('refresh').disabled=false;render();}}
 }
 function picker(name,title,items,selectedIds,disabled=false) {
   const ids=new Set(array(selectedIds).map(String));
@@ -179,7 +197,7 @@ $('planForm').onsubmit=async event=>{
     const {taskKeys:_droppedTasks,...kept}=editing||{};
     const plan={...kept,id:editing?.id||globalThis.lifeOsRecordUuid(),dimensionId:$('planDimension').value,title:$('planTitle').value.trim(),why:$('planWhy').value.trim(),targetDate:$('planDate').value||null,status:$('planState').value,goalIds:form.getAll('goalIds'),habitIds:habit?form.getAll('habitIds'):array(editing?.habitIds),createdAt:editing?.createdAt||now,updatedAt:now};
     const next={...current,plans:editing?current.plans.map(p=>p.id===editing.id?plan:p):[...current.plans,plan]};
-    await persist(next);selected=plan.dimensionId;location.hash=selected;render();$('planDialog').close();
+    await persist(next);selectDimension(plan.dimensionId, active());$('planDialog').close();
   }catch(error){$('planError').textContent=error.message;}finally{$('savePlan').disabled=false;}
 };
 $('reviewForm').onsubmit=async event=>{
@@ -199,23 +217,32 @@ $('reviewForm').onsubmit=async event=>{
     if(saved)status(t('Review saved.'),h('button',{type:'button',class:'text-link status-share','data-share':saved.id},t('Share it as an image →')));
   }catch(error){$('reviewError').textContent=error.message;}finally{reviewSaving=false;$('saveReview').disabled=false;reviewStepper.setBusy(false);}
 };
-document.addEventListener('click',event=>{
+root.addEventListener('click',event=>{
   const button=event.target.closest('button');if(!button)return;
-  if(button.hasAttribute('data-close')&&!(button.closest('dialog').id==='reviewDialog'?reviewSaving:$('savePlan').disabled))button.closest('dialog').close();
-  if(button.dataset.dimension){selected=button.dataset.dimension;location.hash=selected;render();}
+  const dialog = button.closest('dialog');
+  if(button.hasAttribute('data-close')&&dialog&&!(dialog.id==='reviewDialog'?reviewSaving:$('savePlan').disabled))dialog.close();
+  if(button.dataset.dimension)selectDimension(button.dataset.dimension, true);
   if(button.dataset.share){shareReview(button.dataset.share,button);return;}
   if(button.dataset.review)openReview(button.dataset.review);
   if(button.dataset.edit)openPlan(button.dataset.edit);
   if(button.dataset.page)navigate(button.dataset.page);
   if(button.dataset.goal)navigate('goals',{goalId:button.dataset.goal});
 });
-document.addEventListener('input',event=>{if(!event.target.matches('.picker-search'))return;const q=event.target.value.toLowerCase();for(const row of event.target.closest('fieldset').querySelectorAll('[data-search]'))row.hidden=!row.dataset.search.includes(q);});
+root.addEventListener('input',event=>{if(!event.target.matches('.picker-search'))return;const q=event.target.value.toLowerCase();for(const row of event.target.closest('fieldset').querySelectorAll('[data-search]'))row.hidden=!row.dataset.search.includes(q);});
 for (const dialog of [$('planDialog'),$('reviewDialog')]) dialog.addEventListener('cancel',event=>{if(dialog.id==='reviewDialog'?reviewSaving:$('savePlan').disabled)event.preventDefault();});
 $('addPlan').onclick=()=>openPlan();$('reviewBtn').onclick=()=>openReview();$('refresh').onclick=refresh;
-addEventListener('hashchange',()=>{if(dimensions.some(d=>d.id===location.hash.slice(1))){selected=location.hash.slice(1);render();}});
-addEventListener('app-storage-change',render);
-addEventListener('message',e=>{if(e.origin===location.origin&&e.source===parent&&e.data?.type==='growth-refresh'&&!refreshing)refresh();});
-document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!refreshing)refresh();});
-try {await window.appStorageReady;render();await refresh();}
-catch(error){status(t('Unable to load your workspace. Reload to retry.'));for(const id of ['addPlan','reviewBtn','refresh'])$(id).disabled=true;}
+if (!native) {
+  addEventListener('hashchange',()=>selectDimension(location.hash.slice(1)), listening());
+  addEventListener('message',e=>{if(e.origin===location.origin&&e.source===parent&&e.data?.type==='growth-refresh')refresh();}, listening());
 }
+addEventListener('app-storage-change',()=>{if(active())render();}, listening());
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh();}, listening());
+const initialized = (async () => {
+  try {await window.appStorageReady;if(!alive())return;render();await refresh();}
+  catch(error){if(!alive())return;status(t('Unable to load your workspace. Reload to retry.'));for(const id of ['addPlan','reviewBtn','refresh'])$(id).disabled=true;}
+})();
+return { ready:initialized, activate:()=>{render();void refresh();}, selectDimension };
+}
+
+const standalone = document.querySelector('[data-lifeos-vue-view="growth"]');
+if (standalone) await mountGrowth(standalone).ready;

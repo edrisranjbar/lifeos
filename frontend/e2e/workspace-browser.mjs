@@ -13,6 +13,8 @@ import { fileURLToPath } from 'node:url'
 const { chromium } = await import(process.env.LIFEOS_PLAYWRIGHT_MODULE || 'playwright-core')
 const assetRoot = process.env.LIFEOS_BROWSER_ASSET_ROOT || fileURLToPath(new URL('../../public_html/', import.meta.url))
 const baseline = process.env.LIFEOS_BROWSER_BASELINE === '1'
+const spaOnly = process.env.LIFEOS_TEST_SPA_ONLY === '1'
+const homeQuery = baseline ? '?ui-chat=vue' : ''
 const fixtureCsrf = 'local-browser-test-csrf-token'
 const revision = value => createHash('sha256').update(value).digest('hex')
 const day = new Intl.DateTimeFormat('sv-SE',{year:'numeric', month:'2-digit', day:'2-digit',timeZone:'Asia/Tehran'}).format(new Date())
@@ -57,6 +59,13 @@ const workspace = () => ({
   revisions: Object.fromEntries([...state].map(([key, val]) => [key, revision(val)])),
 })
 const timeLog = () => ({ timezone:'Asia/Tehran', categories:[{id:'work',label:'Work'}], active, entries })
+const historicalPeriod = 'Payment fixture archive'
+const paidFixture = {
+  id:'fixture-paid-payment', planId:'fixture-linked-plan', direction:'debt',
+  date:day, type:'once', title:'Paid fixture obligation', payee:'Fixture payee',
+  amount:90, status:'paid', decision:{status:'paid',paymentDate:day,period:historicalPeriod,expenseId:'archived-payment-expense'},
+}
+let linkedPaymentFixture = false
 const moneyTotals = () => ({ scheduled:0, committed:0, paid:0, remaining:0, skipped:0, overdue:0, carryOver:0, later:0, openEnded:0 })
 
 const server = createServer(async (req, res) => {
@@ -89,7 +98,7 @@ const server = createServer(async (req, res) => {
       if (name === '/mail.php') return json(res,{ connected:false, providers:[], imap:{host:'',user:'',hasPassword:false}, ai:{provider:'',model:'',baseUrl:'',hasKey:false} })
       if (name === '/finance-obligations.php') return json(res,{data:{
         start:url.searchParams.get('start'),end:url.searchParams.get('end'),today:new Date().toISOString().slice(0,10),
-        totals:moneyTotals(),creditTotals:moneyTotals(),plans:[],occurrences:[],upcoming:[],history:[],
+        totals:moneyTotals(),creditTotals:moneyTotals(),plans:[],occurrences:linkedPaymentFixture?[paidFixture]:[],upcoming:[],history:[],
       }})
       if (name === '/habittify/api.php') {
         const key = url.searchParams.get('route')
@@ -180,6 +189,9 @@ async function fixturePage(opts = {}) {
     if (url.hostname === 'cdn.jsdelivr.net' && /^\/npm\/chart\.js(?:@[^/]+)?(?:\/|$)/.test(url.pathname)) {
       return route.fulfill({ contentType:'text/javascript',body:'window.Chart=class { constructor() {} destroy() {} update() {} resize() {} };' })
     }
+    if (url.hostname === 'cdn.jsdelivr.net' && url.pathname === '/npm/xlsx@0.18.5/dist/xlsx.full.min.js') {
+      return route.fulfill({ contentType:'text/javascript',body:'window.XLSX={};' })
+    }
     // External weather/fonts/plugins are intentionally not exercised live.
     return route.fulfill({status:200,body:'',contentType:'.css' === path.extname(url.pathname) ? 'text/css' : 'text/plain'})
   })
@@ -197,8 +209,8 @@ const assertNoErrors = (list, label) => assert.deepEqual(list,[],label)
 const appReady = async frame => frame.evaluate(async () => { await window.appStorageReady })
 
 try {
+  if (!spaOnly) {
   const {context,page,errors} = await fixturePage({viewport:{width:1366,height:900}})
-  const homeQuery = baseline ? '?ui-chat=vue' : ''
   await page.goto(base+'/'+homeQuery+'#dashboard')
   await page.locator('#dashboard .dash-score').waitFor()
   if (!baseline) await page.locator('html[data-lifeos-renderer="vue"] [data-lifeos-vue-view]').waitFor({state:'attached'})
@@ -403,6 +415,300 @@ try {
     await legacy.context.close()
     report('Explicit legacy opt out reaches the workspace shell, child frame and direct route')
   }
+  } // framed baseline
+  if (!baseline && process.env.LIFEOS_TEST_SPA !== '0') {
+    const periods = JSON.parse(state.get('daramd_periods_v1'))
+    periods[historicalPeriod] = {
+      categories:[{id:'fruits',label:'Fruit',target:1000}], incomes:[],
+      expenses:[{id:'archived-payment-expense',categoryId:'fruits',desc:'Archived linked fixture',amount:90,dateISO:day}],
+    }
+    state.set('daramd_periods_v1',JSON.stringify(periods))
+    state.set('daramd_active_period_v1','Current')
+    linkedPaymentFixture = true
+    const pilot = await fixturePage({viewport:{width:1366,height:900}})
+    const p = pilot.page
+    const requestedLegacyUI = []
+    p.on('request', request => {
+      const url = new URL(request.url())
+      if (url.origin === new URL(base).origin &&
+          (/^\/assets\/(?:os|dashboard|due-alerts|mobile-nav|focus-audio|weather|mail-card|growth-overview)\.js$/.test(url.pathname) ||
+           /^\/assets\/(?:overview-planner|time-log|assistant-chat)\.mjs$/.test(url.pathname) ||
+           /^\/(?:growth|finance|habittify|todo|kanban|calendar|goals|notes|notepad|settings)\/.*(?:app|controller)\.[mj]s$/.test(url.pathname))) requestedLegacyUI.push(url.pathname)
+    })
+    const nav = id => p.locator(`.os-nav nav a[href="#${id}"]`)
+    const selected = id => p.locator(`html[data-workspace-page="${id}"]`)
+    const native = id => p.locator(`[data-lifeos-native-route="${id}"]`)
+    await p.goto(base+'/?shell=spa#focus')
+    await p.locator('html[data-lifeos-shell="spa"] #start').waitFor()
+    assert.equal(new URL(p.url()).hash,'#/focus')
+    await p.locator('#start').click()
+    await p.locator('#start').getByText('Pause',{exact:true}).waitFor()
+    const vueTime = p.locator('dialog.log-dialog')
+    const priorTime = entries.length
+    await p.locator('.log-nav').click()
+    await vueTime.getByRole('button',{name:'Start logging',exact:true}).click()
+    await vueTime.getByRole('button',{name:'Stop',exact:true}).click()
+    await vueTime.getByRole('button',{name:'Start logging',exact:true}).waitFor()
+    assert.equal(entries.length,priorTime+1)
+    await vueTime.getByRole('button',{name:'Close',exact:true}).click()
+    await nav('todo').click()
+    const todo = p.locator('.lifeos-spa-todo')
+    await todo.locator('#quickTitle').waitFor()
+    assert.equal(await p.locator('iframe#todo').count(),0)
+    await todo.locator('#quickTitle').fill('Single-document fixture')
+    await nav('finance').click()
+    await native('finance').locator('#metricBalance').waitFor()
+    await p.goBack()
+    await selected('todo').waitFor({state:'attached'})
+    assert.equal(await todo.locator('#quickTitle').inputValue(),'Single-document fixture')
+    await p.goForward()
+    await selected('finance').waitFor({state:'attached'})
+    await nav('todo').click()
+    const before = requests.filter(r=>r.name==='/state.php' && r.method==='PUT' && r.body.key==='edi_todos_v1').length
+    await todo.locator('#quickTitle').press('Enter')
+    await todo.locator('#saveStatus[data-state="saved"]').waitFor()
+    const task = JSON.parse(state.get('edi_todos_v1')).tasks.find(x=>x.title==='Single-document fixture')
+    assert.ok(task)
+    assert.equal(requests.filter(r=>r.name==='/state.php' && r.method==='PUT' && r.body.key==='edi_todos_v1').length,before+1)
+    await nav('focus').click()
+    await p.locator('#start').getByText('Pause',{exact:true}).waitFor()
+    await p.locator('#start').click()
+    await p.goto(base+'/?shell=spa#/todo?taskId='+encodeURIComponent(task.id))
+    await p.locator('.lifeos-spa-todo #detailTitle').waitFor()
+    assert.equal(await p.locator('#detailTitle').inputValue(),task.title)
+    const canonical = JSON.parse(state.get('edi_todos_v1'))
+    canonical.sort = canonical.sort === 'priority' ? 'smart' : 'priority'
+    const incoming = JSON.stringify(canonical)
+    state.set('edi_todos_v1',incoming)
+    await p.locator('#detailNotes').fill('Preserve unsaved text on a conflict')
+    await p.locator('#saveStatus[data-state="failed"]').getByText(/conflict/i).waitFor()
+    await nav('dashboard').click()
+    await nav('todo').click()
+    assert.equal(await p.locator('#detailNotes').inputValue(),'Preserve unsaved text on a conflict')
+    assert.equal(state.get('edi_todos_v1'),incoming)
+    assert.equal(await p.locator('.ac-launch').count(),1)
+
+    // The conflict is terminal for that editor session. Start a clean session
+    // before testing independent Finance writes with the shared queue.
+    await p.reload()
+    await p.locator('html[data-lifeos-shell="spa"]').waitFor({state:'attached'})
+
+    const frames = Object.keys(routes).map(id => 'iframe#' + id).join(',')
+    const documentIdentity = await p.evaluate(() => performance.timeOrigin)
+    for (const [id, selector] of Object.entries(routes)) {
+      await nav(id).click()
+      await native(id).locator(selector).waitFor()
+      assert.equal(await p.locator(frames).count(),0, `workspace navigation frame on ${id}`)
+    }
+    assert.equal(await p.evaluate(() => performance.timeOrigin),documentIdentity)
+    report('All ten Vue tools switch in one document with zero workspace navigation frames')
+
+    await nav('growth').click()
+    const growth = native('growth')
+    await growth.locator('[data-dimension="spirituality"][aria-pressed="true"]').waitFor()
+    await growth.locator('[data-dimension="health"]').click()
+    await p.waitForURL(url => url.hash === '#/growth?dimension=health')
+    await growth.locator('[data-dimension="health"][aria-pressed="true"]').waitFor()
+    await p.goBack()
+    await p.waitForURL(url => url.hash === '#/growth')
+    await growth.locator('[data-dimension="spirituality"][aria-pressed="true"]').waitFor()
+    report('Growth Back restores the default dimension without a reload')
+
+    await nav('kanban').click()
+    const boards = native('kanban')
+    await boards.locator('.board-add-tab').click()
+    const boardEditor = boards.locator('dialog#boardModal')
+    await boardEditor.locator('#boardName').fill('Vue-owned board')
+    await boardEditor.locator('#boardDescriptionInput').fill('Vue form fixture')
+    await boardEditor.locator('[name="boardBackground"][value="mint"]').check()
+    await boardEditor.getByRole('button',{name:'Save',exact:true}).click()
+    await boards.getByRole('button',{name:'Vue-owned board',exact:true}).waitFor()
+    await p.evaluate(() => window.appStorage.flush())
+    const created = JSON.parse(state.get('kanban_boards_v1')).boards.find(b=>b.name==='Vue-owned board')
+    assert.equal(created.description,'Vue form fixture')
+    assert.equal(created.background,'mint')
+    assert.equal(created.columns.length,5)
+    await boards.getByRole('button',{name:'Settings for Vue-owned board',exact:true}).click()
+    assert.equal(await boardEditor.locator('#boardName').inputValue(),'Vue-owned board')
+    await boardEditor.locator('#boardName').fill('Renamed Vue board')
+    await boardEditor.getByRole('button',{name:'Save',exact:true}).click()
+    await boards.getByRole('button',{name:'Renamed Vue board',exact:true}).waitFor()
+    await p.evaluate(() => window.appStorage.flush())
+    assert.equal(JSON.parse(state.get('kanban_boards_v1')).boards.find(b=>b.id===created.id).name,'Renamed Vue board')
+    await boards.getByRole('button',{name:'Settings for Renamed Vue board',exact:true}).click()
+    p.once('dialog', dialog => dialog.accept())
+    await boardEditor.getByRole('button',{name:'Delete Board',exact:true}).click()
+    await boards.getByRole('button',{name:'Renamed Vue board',exact:true}).waitFor({state:'detached'})
+    await p.evaluate(() => window.appStorage.flush())
+    assert.equal(JSON.parse(state.get('kanban_boards_v1')).boards.some(b=>b.id===created.id),false)
+    report('Vue-owned Kanban board dialog creates, edits and deletes through canonical storage')
+
+
+    await nav('habittify').click()
+    const toggle = native('habittify').locator('button[data-toggle-today="17"]')
+    const doneBefore = habitDone
+    await toggle.click()
+    await native('habittify').locator(`button[data-toggle-today="17"][aria-pressed="${!doneBefore}"]`).waitFor()
+    assert.equal(habitDone,!doneBefore)
+    await toggle.click()
+    await native('habittify').locator(`button[data-toggle-today="17"][aria-pressed="${doneBefore}"]`).waitFor()
+    assert.equal(habitDone,doneBefore)
+
+    await nav('finance').click()
+    const ledger = native('finance')
+    const priorBalance = Number((await ledger.locator('#metricBalance').textContent()).replace(/[^0-9-]/g,''))
+    await ledger.getByRole('button',{name:'Add expense',exact:true}).click()
+    const nativeExpense = ledger.locator('#modalOverlay')
+    await nativeExpense.locator('#expenseAmount').fill('40')
+    await nativeExpense.locator('#expenseDesc').fill('Native fixture expense')
+    await nativeExpense.locator('#expenseCategory-trigger').click()
+    const choice = nativeExpense.getByRole('combobox',{name:'Search categories…'})
+    await choice.fill('fruit')
+    await choice.press('ArrowDown')
+    await choice.press('Enter')
+    await nav('settings').click()
+    await nav('finance').click()
+    assert.equal(await nativeExpense.locator('#expenseDesc').inputValue(),'Native fixture expense')
+    await nativeExpense.getByRole('button',{name:'Add expense',exact:true}).click()
+    await ledger.locator('#txBody').getByText('Native fixture expense',{exact:true}).waitFor()
+    await p.evaluate(() => window.appStorage.flush())
+    assert.equal(Number((await ledger.locator('#metricBalance').textContent()).replace(/[^0-9-]/g,'')),priorBalance-40)
+    assert.ok(JSON.parse(state.get('daramd_periods_v1')).Current.expenses.some(x=>x.desc==='Native fixture expense'&&x.amount===40))
+    report('Native Habittify toggles once per click; Finance restores the draft and saves the exact balance')
+    assert.equal(await ledger.locator('#periodSelect').inputValue(),'Current')
+    await ledger.locator('#obFilterPaid').click()
+    await ledger.locator('summary[aria-label="More actions for Paid fixture obligation"]').click()
+    await ledger.getByRole('button',{name:'View in ledger',exact:true}).click()
+    assert.equal(await ledger.locator('#periodSelect').inputValue(),historicalPeriod)
+    await ledger.locator('[data-expense-id="archived-payment-expense"].ob-expense-highlight').waitFor()
+    assert.equal(await p.evaluate(() => typeof window.switchPeriod),'undefined')
+    await ledger.locator('#periodSelect').selectOption({label:'Current'})
+    await p.evaluate(() => window.appStorage.flush())
+    report('Native Finance history opens and highlights an expense in another ledger period')
+
+
+    await nav('calendar').click()
+    await native('calendar').locator('#dayTasks').getByRole('button',{name:/Calendar fixture card/}).click()
+    await native('kanban').locator('#cardModal[open]').waitFor()
+    assert.equal(await native('kanban').locator('#cardTitle').inputValue(),'Calendar fixture card')
+    await native('kanban').locator('#closeCardModal').click()
+    await p.goBack()
+    await native('calendar').locator('#monthGrid').waitFor()
+
+    await nav('kanban').click()
+    await p.evaluate(() => window.lifeOsSpa.navigate('kanban',{board:'fixture-board',card:'fixture-card'}))
+    const routeCard = native('kanban').locator('#cardModal')
+    await routeCard.waitFor()
+    await routeCard.locator('#cardTitle').fill('Unsubmitted card draft')
+    await p.goBack()
+    await p.waitForURL(/#\/kanban$/)
+    await routeCard.waitFor({state:'hidden'})
+    await p.goForward()
+    await routeCard.waitFor()
+    assert.equal(await routeCard.locator('#cardTitle').inputValue(),'Unsubmitted card draft')
+    await routeCard.locator('#closeCardModal').click()
+    report('Kanban Back closes the route-owned card, and Forward restores its draft')
+
+    await nav('settings').click()
+    await native('settings').locator('#addUser').click()
+    await native('settings').locator('#userDialog[open]').waitFor()
+    await p.keyboard.press('Escape')
+    await native('settings').locator('#userDialog[open]').waitFor({state:'hidden'})
+
+    await nav('notepad').click()
+    const pad = native('notepad')
+    await pad.locator('#noteFormat').selectOption('html')
+    await pad.locator('#notepadInput').fill('<h1 id="isolated-preview-marker">Private fixture preview</h1>')
+    const preview = pad.locator('iframe#htmlPreview')
+    assert.equal(await preview.getAttribute('sandbox'),'')
+    await pad.frameLocator('iframe#htmlPreview').locator('#isolated-preview-marker').waitFor({state:'attached'})
+    assert.equal(await p.locator('#isolated-preview-marker').count(),0)
+    await nav('goals').click()
+    const goals = native('goals')
+    await goals.locator('#newGoalBtn').click()
+    await goals.locator('#gTitle').fill('Vue SMART browser fixture')
+    await goals.locator('#gTitle').press('Enter')
+    await goals.locator('#gProgressSource').selectOption('measure')
+    await goals.locator('#wizardMeasures [data-measure="metric"]').fill('Study hours')
+    await goals.locator('#wizardMeasures [data-measure="target"]').fill('10')
+    for (let index = 0; index < 3; index++) await goals.locator('#nextStepBtn').click()
+    await goals.locator('#wizardSubmit').click()
+    await goals.getByRole('button',{name:'Open goal: Vue SMART browser fixture'}).press('Enter')
+    await goals.getByRole('spinbutton',{name:'Current value for Study hours'}).fill('5')
+    const finishedGoal = p.waitForResponse(response => {
+      if (!response.url().endsWith('/state.php') || response.request().method() !== 'PUT') return false
+      const {key,value} = response.request().postDataJSON()
+      return key === 'edi_goals_v1' && JSON.parse(value).goals.some(goal =>
+        goal.title === 'Vue SMART browser fixture' && goal.measures?.[0]?.current === 5)
+    })
+    await goals.getByRole('spinbutton',{name:'Current value for Study hours'}).press('Tab')
+    await goals.getByText('50%',{exact:true}).last().waitFor()
+    assert.ok((await finishedGoal).ok())
+    const completedMeasure = JSON.parse(state.get('edi_goals_v1')).goals.find(goal => goal.title === 'Vue SMART browser fixture')
+    assert.equal(completedMeasure.measures[0].current,5)
+    await goals.locator('#closeDetail').click()
+    report('Native Goals SMART wizard, keyboard access, and numerical progress persist')
+    await nav('notepad').click()
+    assert.match(await pad.locator('#notepadInput').inputValue(),/Private fixture preview/)
+    assert.equal(await p.locator(frames).count(),0)
+    report('Native calendar deep link, Settings dialog, parked note draft, and isolated HTML preview pass')
+    assert.deepEqual(requestedLegacyUI,[],'the Vue SPA requested a rollback UI script')
+    assertNoErrors(pilot.errors,'SPA pilot')
+    await pilot.context.close()
+    report('SPA: no Todo frame, alias + Back/Forward, retained draft, one save, kept Focus, stale write stops')
+
+    const nativeMobile = await fixturePage({viewport:{width:390,height:844},isMobile:true,hasTouch:true})
+    language = 'fa'
+    await nativeMobile.page.goto(base+'/?shell=spa#/dashboard')
+    await wait(() => document.documentElement.lang === 'fa' && document.documentElement.dir === 'rtl',null,nativeMobile.page)
+    await nativeMobile.page.locator('.mobile-menu-toggle').click()
+    await nativeMobile.page.locator('#mobile-navigation a[href="#todo"]').click()
+    await nativeMobile.page.locator('#mobile-navigation').waitFor({state:'hidden'})
+    await nativeMobile.page.locator('[data-lifeos-native-route="todo"] #quickTitle[placeholder="یک کار بنویسید… برای ذخیره اینتر بزنید"]').waitFor()
+    assert.equal(await nativeMobile.page.locator(frames).count(),0)
+    assertNoErrors(nativeMobile.errors,'mobile native workspace')
+    await nativeMobile.context.close()
+    language = 'en'
+    report('The native mobile shell closes the navigation drawer and mounts a localized Todo at 390px')
+
+    const locale = await fixturePage({viewport:{width:1366,height:900}})
+    const localePage = locale.page
+    await localePage.goto(base+'/?shell=spa#/todo')
+    const quick = localePage.locator('.lifeos-spa-todo #quickTitle')
+    await quick.fill('Unsubmitted locale fixture')
+    const localeIdentity = await localePage.evaluate(() => performance.timeOrigin)
+    const languageWrites = () => requests.filter(r=>r.name==='/state.php' && r.method==='PUT' && r.body.key==='edi_language_v1').length
+    const beforeLocale = languageWrites()
+    await localePage.locator('.os-nav nav a[href="#settings"]').click()
+    const languageSelect = localePage.locator('[data-lifeos-native-route="settings"] #language')
+    await languageSelect.selectOption('fa')
+    await localePage.getByText('Finish or save your open edits before changing language.',{exact:true}).waitFor()
+    assert.equal(languageWrites(),beforeLocale)
+    assert.equal(await localePage.evaluate(() => performance.timeOrigin),localeIdentity)
+    await localePage.locator('.os-nav nav a[href="#todo"]').click()
+    assert.equal(await quick.inputValue(),'Unsubmitted locale fixture')
+    await quick.fill('')
+    await localePage.locator('.os-nav nav a[href="#settings"]').click()
+    await languageSelect.selectOption('fa')
+    await wait(old=>performance.timeOrigin!==old && document.documentElement.lang==='fa',localeIdentity,localePage)
+    assert.equal(languageWrites(),beforeLocale+1)
+    assertNoErrors(locale.errors,'locale reload guard')
+    await locale.context.close()
+    state.delete('edi_language_v1')
+    report('Language changes are blocked while a draft is parked and succeed after it is cleared')
+
+    const rollback = await fixturePage({viewport:{width:1366,height:900}})
+    await rollback.context.route('**/assets/vue-spa/entry.js*', route=>route.fulfill({status:404,body:''}))
+    await rollback.page.goto(base+'/?shell=spa#/todo')
+    await rollback.page.locator('html[data-lifeos-spa-fallback="true"]').waitFor({state:'attached'})
+    await rollback.page.frameLocator('iframe#todo').locator('#quickTitle').waitFor()
+    await rollback.page.locator('.ac-launch').waitFor()
+    assert.equal(await rollback.page.locator('.ac-launch').count(),1)
+    await rollback.context.close()
+    report('Missing SPA entry falls back to one framed shell')
+  }
+
+  if (!spaOnly) {
   blockBundle = true
   const fallback = await fixturePage({viewport:{width:1366,height:900}})
   await fallback.page.goto(base+'/'+homeQuery+'#todo')
@@ -420,6 +726,7 @@ try {
   await fallback.context.close()
   report('Missing Vue assets retain usable shell, Todo and exactly one fallback chat')
 
+  } // legacy missing-bundle coverage
   assert.deepEqual(failures.map(x=>x.message),[],'fixture contract violations')
   console.log('LifeOS workspace browser regression passed.')
 } finally {

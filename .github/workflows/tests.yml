@@ -45,6 +45,7 @@ jobs:
           node frontend/scripts/sync-workspace-fallback.mjs --check
           npm run build --prefix frontend
           test -s public_html/assets/vue/workspace-views.js
+          test -s public_html/assets/vue-spa/entry.js
           test -s public_html/assets/vue/assistant-chat-pilot.mjs
 
       - name: Browser workspace regressions

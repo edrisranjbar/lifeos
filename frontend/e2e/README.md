@@ -35,9 +35,19 @@ application asset serving, and API routes. Use a disposable loopback database
 only; see `laravel/tests/run-http-contract.sh` and the
 `.github/workflows/laravel-preview.yml` workflow.
 
-For a real browser check of the signed-in Laravel path, run
-`node frontend/e2e/workspace-laravel.mjs` inside the disposable contract shell
-after its Node HTTP contract, while its web server is still running. Set the
-same Playwright environment shown above. This optional check exercises the Blade
-sign-in page, authenticated assets, Vue mounting, and Todo persistence across a
-reload. It refuses to run without the fixture's randomized database name.
+For a real browser check of Laravel sign-in and the workspace, run
+`bash laravel/tests/run-http-contract.sh --browser-only` with the disposable
+MySQL and Playwright settings above. The browser covers Vue sign-in, the
+server-rendered form with JavaScript disabled, invalid credentials, an
+accepted same-origin redirect, authenticated assets, and Todo persistence
+across a reload. The browser fixture uses a separate database because the HTTP
+contract renames its owner and tests lockouts. It refuses to run without the
+fixture's randomized database name.
+
+The same loopback suite also covers the single-document workspace: all ten
+routes, zero navigation frames, shared state and Focus across route changes,
+Calendar card targets, Finance balances, the mobile drawer, and HTML preview
+isolation. For only this part, set `LIFEOS_TEST_SPA_ONLY=1`. Set
+`LIFEOS_TEST_BROWSER=1` when invoking `laravel/tests/run-http-contract.sh` to
+run both checks in independent disposable fixtures; the Laravel HTTP
+contract workflow enables it.

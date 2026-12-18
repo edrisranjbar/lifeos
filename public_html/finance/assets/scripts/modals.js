@@ -5,8 +5,8 @@ function openModal(html, wide) {
   const overlay = document.createElement("div");
   overlay.id = "modalOverlay";
   overlay.className = "modal-overlay";
-  overlay.innerHTML = `<div class="modal-box${wide ? " wide" : ""}" onclick="event.stopPropagation()">${html}</div>`;
-  overlay.onclick = closeModal;
+  overlay.innerHTML = `<div class="modal-box${wide ? " wide" : ""}">${html}</div>`;
+  overlay.onclick = event => { if (event.target === overlay) closeModal(); };
   document.body.appendChild(overlay);
   overlay.querySelectorAll('#expenseCategory, #editExpenseCategory').forEach(enhanceCategorySelect);
 }

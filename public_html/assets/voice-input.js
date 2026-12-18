@@ -73,6 +73,7 @@
         }
       };
 
+      button.stopVoiceInput = () => { if (recording) { stop(); try { recognition.abort(); } catch {} } };
       button.addEventListener('click', () => {
         if (recording) {
           recording = false;

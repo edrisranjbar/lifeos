@@ -2,10 +2,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
+import { toISODate, jalaliFromDate, normalizeMonth, getMonthDays } from '../public_html/habittify/static/calendar-math.mjs';
 
 function calendar(saved) {
   const values = new Map(saved ? [['edi_calendar_v1', saved]] : []);
   const ctx = vm.createContext({
+    toISODate, jalaliFromDate, normalizeMonth, getMonthDays,
     window: {lifeOsI18n: {
       t: (s, vars = {}) => s.replace(/\{(\w+)\}/g, (_, key) => String(vars[key])),
       number: (n, opts) => new Intl.NumberFormat('en-US', opts).format(n),
@@ -13,8 +15,8 @@ function calendar(saved) {
     appStorage: {getItem: key => values.get(key) ?? null},
   });
   vm.runInContext(fs.readFileSync(new URL('../public_html/assets/html-escape.js', import.meta.url), 'utf8'), ctx);
-  const source = fs.readFileSync(new URL('../public_html/habittify/static/app.js', import.meta.url), 'utf8');
-  vm.runInContext(source.slice(0, source.lastIndexOf('window.appStorageReady')), ctx);
+  const source = fs.readFileSync(new URL('../public_html/habittify/static/habittify-controller.mjs', import.meta.url), 'utf8');
+  vm.runInContext(source.slice(source.indexOf('const { h: habitEl'), source.indexOf('await window.appStorageReady;')), ctx);
   vm.runInContext('state.calendar = readCalendar()', ctx);
   return expression => JSON.parse(JSON.stringify(vm.runInContext(expression, ctx)));
 }
