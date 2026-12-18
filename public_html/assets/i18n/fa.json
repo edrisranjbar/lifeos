@@ -1845,5 +1845,7 @@
   "No all-day items": "بدون مورد تمام‌روز",
   "Nothing in your inbox": "صندوق ورودی خالی است",
   "Try another search.": "عبارت دیگری جست‌وجو کنید.",
-  "Unscheduled Todo items will appear here.": "کارهای بدون زمان‌بندی اینجا نمایش داده می‌شوند."
+  "Unscheduled Todo items will appear here.": "کارهای بدون زمان‌بندی اینجا نمایش داده می‌شوند.",
+  "Scheduled items: {count}": "موارد برنامه‌ریزی‌شده: {count}",
+  "Current time: {time}": "ساعت فعلی: {time}"
 }

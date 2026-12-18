@@ -1,7 +1,7 @@
 import { mountFocusAudio } from './focus-audio.js?v=issue19-1';
 import { remainingSeconds, nextMode } from './timer.mjs';
 import { mountDashboard, refreshDashboard } from './dashboard.js?v=workspace-vue-1';
-import { mountOverviewPlanner } from './overview-planner.mjs?v=1';
+import { mountOverviewPlanner } from './overview-planner.mjs?v=theme-2';
 import { mountMobileNavigation } from './mobile-nav.js?v=sidebar-1';
 import { mountDueAlerts } from './due-alerts.js?v=workspace-dates-1';
 import { mountTimeLog } from './time-log.mjs?v=workspace-vue-1';

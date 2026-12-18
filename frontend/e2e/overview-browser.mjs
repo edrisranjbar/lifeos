@@ -11,7 +11,7 @@ const assetRoot = fileURLToPath(new URL('../../public_html/',import.meta.url))
 const shotDir = process.env.LIFEOS_OVERVIEW_SCREENSHOTS
 if (shotDir) await mkdir(shotDir,{recursive:true})
 const zone = 'Asia/Tehran'
-const clock = new Date('2026-10-29T04:30:00Z')
+const clock = new Date('2026-10-29T05:42:00Z')
 const dayAt = offset => new Intl.DateTimeFormat('sv-SE',{
   timeZone:zone,year:'numeric', month:'2-digit', day:'2-digit',
 }).format(new Date(clock.getTime()+offset*86400000))
@@ -164,7 +164,25 @@ try {
   const [sidebarBox, dayBox, inboxBox] = await Promise.all([
     page.locator('.os-nav').boundingBox(), planner(page).boundingBox(),inbox(page).boundingBox(),
   ])
-  await screenshots(page,'overview-desktop-en')
+  const schedulePanel = page.locator('.plan-schedule')
+  const theme = page.locator('#theme')
+  const sidebarFill = await page.locator('.os-nav').evaluate(node => getComputedStyle(node).backgroundColor)
+  const panelColor = node => getComputedStyle(node).backgroundColor
+  await page.locator('html[data-theme="dark"]').waitFor()
+  assert.equal(await schedulePanel.evaluate(panelColor),'rgb(23, 25, 30)')
+  assert.equal(await page.locator('.plan-inbox').evaluate(panelColor),'rgb(23, 25, 30)')
+  assert.equal(await column(page,0).locator('.plan-current-time').getAttribute('datetime'),'09:12')
+  assert.equal(await column(page,1).locator('.plan-current-time').count(),0)
+  assert.ok(Number(await column(page,0).locator('.plan-day-load').innerText()) >= 2)
+  await screenshots(page,'overview-dark-desktop-en')
+  await theme.click()
+  await page.locator('html[data-theme="light"]').waitFor()
+  assert.equal(await schedulePanel.evaluate(panelColor),'rgb(255, 254, 250)')
+  assert.equal(await page.locator('.os-nav').evaluate(panelColor),sidebarFill)
+  await screenshots(page,'overview-light-desktop-en')
+  await theme.click()
+  await page.locator('html[data-theme="dark"]').waitFor()
+  report('Calendar and Inbox follow the active theme, sidebar remains unchanged, and the workspace-time indicator appears on Today')
   assert.ok(sidebarBox && dayBox && inboxBox && sidebarBox.x < dayBox.x && dayBox.x < inboxBox.x,
     `desktop sidebar, planner, inbox geometry: ${JSON.stringify({sidebarBox,dayBox,inboxBox})}`)
   assert.ok(await widthOverflow(page) <= 1)
@@ -179,6 +197,7 @@ try {
   await search.fill('')
   await page.locator('#overview-next').click()
   await column(page,3).getByText('Plan December roadmap',{exact:true}).waitFor()
+  assert.equal(await page.locator('.plan-current-time').count(),0,'Current-time line belongs only to the visible current day')
   await page.locator('#overview-prev').click()
   await column(page,0).getByText('Review the storefront',{exact:true}).waitFor()
   await page.locator('#overview-next').click()

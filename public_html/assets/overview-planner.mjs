@@ -4,6 +4,7 @@ import './vue-dom-fallback.js?v=1';
 const array = value => Array.isArray(value) ? value : [];
 const id = value => (typeof value === 'string' && value !== '' && !['null','undefined'].includes(value)) || Number.isFinite(value);
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
+const TIME = /^([01]\d|2[0-3]):([0-5]\d)$/;
 
 export function isPlannerDay(value) {
   if (typeof value !== 'string' || !DAY.test(value)) return false;
@@ -46,7 +47,7 @@ export function mountOverviewPlanner({ openItem }) {
   const runtime = window.lifeOsVue || window.lifeOsPlanningDom;
   if (!planner || !runtime) return;
   const { h, render, Fragment } = runtime;
-  const { t, date, digits, number } = window.lifeOsI18n;
+  const { t, date, digits, number, locale } = window.lifeOsI18n;
   const dates = window.lifeOsDates;
   const search = $('overview-search');
   const daysOutlet = $('overview-days');
@@ -111,6 +112,10 @@ export function mountOverviewPlanner({ openItem }) {
       currency: window.lifeOsCurrency?.unit(),
     });
     const text = query();
+    const clock = dates.clock();
+    const currentTime = TIME.exec(clock.time || '');
+    const currentHour = currentTime ? Number(currentTime[1]) : -1;
+    const currentPosition = currentTime ? Number(currentTime[2]) / 60 * 100 : 0;
     const last = addDays(first, 2);
     const groups = dayCounts(schedule.filter(item => item.date >= first && item.date <= last && plannerMatches(item, text)));
     const datesToShow = [first, addDays(first, 1), last];
@@ -133,23 +138,42 @@ export function mountOverviewPlanner({ openItem }) {
     const columns = datesToShow.map(key => {
       const day = groups.get(key);
       const isToday = key === today;
+      const count = day ? day.allDay.length + [...day.hours.values()].reduce((sum, items) => sum + items.length, 0) : 0;
       return h('section', { key, class: ['plan-day', { 'is-today': isToday }], 'data-day': key, 'aria-label': pretty(key, { weekday: 'long', month: 'long', day: 'numeric' }) }, [
         h('header', { class: 'plan-day-heading' }, [
-          h('span', { class: 'plan-weekday' }, pretty(key, { weekday: 'short' })),
-          h('time', { datetime: key, 'aria-current': isToday ? 'date' : null }, pretty(key, { day: 'numeric' })),
+          h('span', { class: 'plan-day-date' }, [
+            h('span', { class: 'plan-weekday' }, pretty(key, { weekday: 'short' })),
+            h('time', { datetime: key, 'aria-current': isToday ? 'date' : null }, pretty(key, { day: 'numeric' })),
+          ]),
+          count ? h('span', {
+            class: 'plan-day-load',
+            'aria-label': t('Scheduled items: {count}', { count: number(count) }),
+          }, number(count)) : null,
         ]),
         h('div', { class: 'plan-allday', 'aria-label': t('All day') }, day?.allDay.length
           ? day.allDay.map(item => card(item))
           : [h('p', { class: 'plan-empty-day' }, t(day?.hours.size ? 'No all-day items' : text ? 'No matching items' : 'No items due'))]),
         ...hours.map(hour => {
           const items = day?.hours.get(hour) || [];
-          return h('div', { key: hour, class: ['plan-hour', { 'has-items': items.length }], style: { minHeight: heightFor(hour) } }, items.map(item => card(item)));
+          const now = clock.date === key && currentHour === hour;
+          return h('div', { key: hour, class: ['plan-hour', { 'has-items': items.length }], style: { minHeight: heightFor(hour) } }, [
+            now ? h('time', {
+              class: 'plan-current-time',
+              datetime: clock.time,
+              style: { '--plan-current-position': currentPosition + '%' },
+              'aria-label': t('Current time: {time}', { time: digits(clock.time) }),
+            }, [h('span', null, digits(clock.time))]) : null,
+            ...items.map(item => card(item)),
+          ]);
         }),
       ]);
     });
     children(daysOutlet, [rail, ...columns]);
     const short = { month: 'short', day: 'numeric' };
-    const displayed = pretty(first, short) + ' – ' + pretty(last, { ...short, year: 'numeric' });
+    const rangeFormatter = new Intl.DateTimeFormat(locale(), { ...short, year: 'numeric', calendar: dates.calendar(), timeZone: 'UTC' });
+    const displayed = typeof rangeFormatter.formatRange === 'function'
+      ? rangeFormatter.formatRange(dates.utcDate(first), dates.utcDate(last))
+      : pretty(first, short) + ' – ' + pretty(last, { ...short, year: 'numeric' });
     if ($('overview-range').textContent !== displayed) $('overview-range').textContent = displayed;
     const visibleInbox = inbox.filter(item => plannerMatches(item, text));
     const overdue = schedule.filter(item =>
