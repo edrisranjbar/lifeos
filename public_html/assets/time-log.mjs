@@ -65,7 +65,7 @@ export function mountTimeLog() {
   const report = now => dailyTime([...state.entries.filter(entry => entry.id !== state.active?.id), ...(state.active ? [state.active] : [])], dayKeys(now), now);
   async function api(path, method = 'GET', body) {
     const headers = {Accept:'application/json'};
-    if (body) Object.assign(headers, {'Content-Type':'application/json','X-CSRF-Token':await window.appStorage.csrfToken()});
+    if (method !== 'GET') Object.assign(headers, {'Content-Type':'application/json','X-CSRF-Token':await window.appStorage.csrfToken()});
     const response = await fetch('/time-logs.php' + path, {method, headers, cache:'no-store', ...(body ? {body:JSON.stringify(body)} : {})});
     if (!response.ok) {
       const message = response.status === 409 ? 'The timer changed on another device. Please try again.' : response.status === 422 ? 'Check the title, category and time range.' : 'Time logging is unavailable. Try again.';
@@ -77,7 +77,7 @@ export function mountTimeLog() {
 
   const style = node('link');
   style.rel = 'stylesheet';
-  style.href = '/assets/time-log.css?v=1';
+  style.href = '/assets/time-log.css?v=2';
   document.head.append(style);
   const nav = button('Time log', () => open());
   nav.className = 'log-nav';
@@ -144,6 +144,17 @@ export function mountTimeLog() {
       busy = false;
     }
   }
+  function deleteButton(entry) {
+    return button('Delete', event => {
+      const question = entry.ended_at
+        ? 'Delete this entire time entry? This cannot be undone.'
+        : 'Discard the running timer? This cannot be undone.';
+      if (window.confirm(t(question) + '\n' + label(entry))) {
+        void mutate('/' + encodeURIComponent(entry.id), 'DELETE', undefined, event.currentTarget);
+      }
+    }, 'log-delete');
+  }
+
   function launch(data, trigger) {
     const id = state?.active?.id;
     return mutate(id ? '/switch' : '/start', 'POST', id ? {...data,id} : data, trigger);
@@ -293,7 +304,7 @@ export function mountTimeLog() {
       clock.setAttribute('data-log-clock','');
       summary.append(node('span',label(entry)),clock);
       content.append(summary);
-      actions.append(button('Stop',ev => mutate('/stop','POST',{id:entry.id},ev.currentTarget),'log-primary'),button('Switch activity',() => editForm(null,true)),button('Edit activity',() => editForm(entry)));
+      actions.append(button('Stop',ev => mutate('/stop','POST',{id:entry.id},ev.currentTarget),'log-primary'),button('Switch activity',() => editForm(null,true)),button('Edit activity',() => editForm(entry)),deleteButton(entry));
     } else {
       actions.append(button('Start logging',ev => launch({},ev.currentTarget),'log-primary'));
     }
@@ -332,7 +343,10 @@ export function mountTimeLog() {
           const end = item.ended_at ? date(new Date(item.ended_at),{timeZone:zone(),hour:'2-digit',minute:'2-digit'}) : t('Running');
           const info = node('div');
           info.append(node('strong',label(item)),node('small',`${categoryName(item.category)} · ${start} → ${end} · ${human(item.sessionDuration)}`));
-          li.append(info,button('Edit',() => editForm(item)));
+          const controls = node('div', undefined, 'log-actions');
+          controls.append(button('Edit',() => editForm(item)));
+          if (item.ended_at) controls.append(deleteButton(item));
+          li.append(info,controls);
           list.append(li);
         }
         group.append(list);

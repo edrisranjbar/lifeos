@@ -3,7 +3,7 @@ import { remainingSeconds, nextMode } from './timer.mjs';
 import { mountDashboard, refreshDashboard } from './dashboard.js?v=workspace-dates-1';
 import { mountMobileNavigation } from './mobile-nav.js?v=sidebar-1';
 import { mountDueAlerts } from './due-alerts.js?v=workspace-dates-1';
-import { mountTimeLog } from './time-log.mjs?v=3';
+import { mountTimeLog } from './time-log.mjs?v=4';
 import { mountAssistantChat } from './assistant-chat.mjs?v=1';
 await window.appStorageReady;
 const {t,number,digits}=window.lifeOsI18n;

@@ -1778,6 +1778,8 @@
   "Excel": "اکسل",
   "Open": "باز",
   "Time log": "ثبت زمان",
+  "Delete this entire time entry? This cannot be undone.": "کل این بازهٔ زمانی حذف شود؟ این کار برگشت‌پذیر نیست.",
+  "Discard the running timer? This cannot be undone.": "زمان‌سنج فعال و زمان ثبت‌شدهٔ آن حذف شوند؟ این کار برگشت‌پذیر نیست.",
   "Time today": "زمان امروز",
   "View time log": "دیدن گزارش زمان",
   "Track what you actually spend time on, without setting a target.": "بدون تعیین زمان هدف، ثبت کن وقتت صرف چه کاری می‌شه.",

@@ -19,6 +19,9 @@
 .log-panel .log-totals,.log-totals,.log-rows{list-style:none;padding:0;margin:.45rem 0 0}
 .log-panel .log-totals{display:flex;flex-wrap:wrap;gap:.35rem 1.25rem}
 .log-totals li,.log-rows li{padding:.25rem 0}
+.log-actions .log-delete{color:var(--danger,#dc5555)}
+.log-rows .log-actions{justify-content:flex-end;flex-shrink:0}
+@media(max-width:480px){.log-rows li{flex-wrap:wrap}}
 .log-rows small{display:block}
 .log-rows li div,.log-running span{min-width:0;overflow-wrap:anywhere}
 .log-form{display:grid;gap:.6rem;margin-block-start:.6rem}

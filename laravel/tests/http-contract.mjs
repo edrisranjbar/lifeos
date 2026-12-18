@@ -242,6 +242,16 @@ const corrected = await request(logPath+'/'+initialTimer, {...auth, method:'PATC
     body:{started_at:old.toISOString(),ended_at:oldEnd.toISOString()}});
 assert(!corrected.data.entries.some(row=>row.id===initialTimer));
 assert.equal(corrected.data.timezone,'America/New_York');
+const deletePath = logPath+'/'+switched.data.active.id;
+await request(deletePath, {session:'owner', method:'DELETE', want:403});
+await request(deletePath, {session:'other', csrf:second.csrf, method:'DELETE', want:404});
+const running = (await request(logPath+'/start', {...auth, method:'POST', body:{}})).data.active;
+const remaining = (await request(deletePath, {...auth, method:'DELETE'})).data;
+assert.equal(remaining.active.id, running.id);
+assert.equal(remaining.entries.length, 0);
+await request(deletePath, {...auth, method:'DELETE', want:404});
+await request(logPath+'/'+running.id, {...auth, method:'DELETE'});
+assert.equal((await request(logPath, auth)).data.active, null);
 
 const attachment = await request('/attachments.php?id='+id, {...auth, json:false});
 assert.equal(attachment.text,'attachment fixture');

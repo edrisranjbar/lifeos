@@ -42,11 +42,17 @@ final class TimeLogsController extends BrowserEndpoint
                 return $this->failure(403, 'invalid_csrf', 'Invalid request token.');
             }
 
-            $body = $this->body($request);
+            $body = $request->isMethod('DELETE') ? [] : $this->body($request);
             $result = $store->mutate([self::STATE_KEY => []], function (array &$documents) use ($request, $body, $timezone): array {
                 $logs = &$documents[self::STATE_KEY];
                 $now = new DateTimeImmutable('now', new DateTimeZone('UTC'));
-                if ($request->isMethod('PATCH')) {
+                if ($request->isMethod('DELETE')) {
+                    $index = array_search($request->route('entry'), array_column($logs, 'id'), true);
+                    if ($index === false) {
+                        throw new ApiException(404, 'not_found', 'Time log not found.');
+                    }
+                    array_splice($logs, $index, 1);
+                } elseif ($request->isMethod('PATCH')) {
                     $this->edit($logs, (string) $request->route('entry'), $body, $now);
                 } else {
                     $this->transition($logs, (string) $request->route('action'), $body, $now);
