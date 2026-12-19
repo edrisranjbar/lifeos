@@ -18,12 +18,10 @@ download is unavailable. A `playwright-core` installed in `frontend/node_modules
 resolves without `LIFEOS_PLAYWRIGHT_MODULE`. Use a separate dependency target
 or CI cache rather than modifying the project's lockfile.
 
-Verified in the browser fixture: Overview, lazy hash navigation, all ten direct
-modules, Calendar→Kanban card navigation, habit completion, Finance entry and
-exact totals, Settings dialog, Focus timer controls, Time Log start/stop and
-completed row, Goals wizard, Todo entry, Vue chat confirmation
-with a fresh iframe revision, stale proposal rejection, mobile Persian RTL,
-Escape and focus, explicit legacy opt-out, and missing-asset recovery. Local
+The browser fixture loads the compiled Vue workspace and checks all ten tools
+in one document. It checks shared navigation styles, deep links, retained
+drafts, Finance saves, Goals progress, habit completion, Persian mobile
+navigation and the startup error shown when the entry is unavailable. Local
 storage mutations enforce fixture CSRF and canonical revisions. External
 services and charts are stubbed; rich editor, drag/drop, attached files,
 charts, export downloads, hardware/browser permission prompts, and

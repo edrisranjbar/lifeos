@@ -55,7 +55,9 @@ test('Vue Calendar renders date and finance events, filters, retains selection a
   const financeButton=[...root.querySelectorAll<HTMLButtonElement>('.day-task')].find(x=>x.textContent?.includes('Fixture payment'))!
   financeButton.click();expect(navigate).toHaveBeenLastCalledWith('finance',{payment:'payment',due:today})
   const checkbox=root.querySelector<HTMLInputElement>('[data-board-id=board]')!
+  checkbox.focus()
   checkbox.click();await nextTick();expect(root.querySelectorAll('.calendar-event')).toHaveLength(1)
+  expect(document.activeElement).toBe(checkbox)
   expect(root.querySelector('[data-board-id=board]')).toBe(checkbox)
   button('#allBoardsBtn').click();await nextTick();expect(root.querySelectorAll('.calendar-event')).toHaveLength(2)
   props.active=false;await nextTick()

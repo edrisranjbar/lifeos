@@ -1,11 +1,10 @@
 # Single-document Vue workspace: verification and rollout
 
-Open `/?shell=spa#/dashboard` in an authenticated development or staging
+Open `/#/dashboard` in an authenticated development or staging
 instance to use the single-document workspace. All ten tools, Overview, Focus,
 time logging, due alerts, mobile navigation, and chat now render and handle
 their interactions in Vue. Sign-in uses Vue with an intentional Blade form
-fallback. The framed workspace and `?ui=legacy` remain rollback paths during
-rollout; the Notepad HTML preview is intentionally isolated in a sandboxed
+fallback. Former module URLs redirect to Vue routes. The Notepad HTML preview is intentionally isolated in a sandboxed
 content iframe.
 
 Do not rewrite pure date/scoring/normalization functions, the shared storage and
@@ -27,14 +26,10 @@ checks this as well as the absence of workspace-navigation iframes.
 | Focus, time logging, Due and settings | Start/pause/complete across navigation, sound playlist, logged totals/CSRF, local notification preference, user/credential actions, language reload guard. |
 | Overview extras | Current metrics, saved Growth summary, temperature/forecast/tide, safe mailbox links and explicit digest generation. |
 
-First run the build, static fallback sync check, frontend and Node tests, and
+First run the build, frontend and Node tests, and
 Chromium fixture. Separately run the authenticated Laravel HTTP and Chromium
 fixture using a disposable database. Do not exercise mutations using real
 accounts or real attachments in automated checks. The Finance ledger’s existing
 multi-client limitation is documented in [Finance compatibility](vue-finance.md).
 
-Production remains on the existing default until staging checks exercise actual
-browser/device permissions, external mail/weather providers, audio, XLSX/print,
-and realistic authenticated multi-device editing. Keep previous hashed chunks
-available through rollout; publish dependencies before the entry. Review staging
-performance and keep rollback at hand before switching production defaults.
+Check device permissions, live mail and weather services, audio, XLSX, printing and concurrent edits in staging. Publish dependencies before the entry and keep previous hashed chunks for open tabs.

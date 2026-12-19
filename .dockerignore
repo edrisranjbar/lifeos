@@ -30,7 +30,6 @@ frontend/*
 !frontend/package-lock.json
 !frontend/tsconfig.json
 !frontend/vite.config.ts
-!frontend/workspace.vite.config.ts
 !frontend/spa.vite.config.ts
 !frontend/kanban-controller-plugin.mjs
 !frontend/src/

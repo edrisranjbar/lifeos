@@ -5,7 +5,7 @@ The signed-in workspace uses Vue 3 by default. The shell (Overview and Focus), c
 ## Boundaries
 
 - The existing Laravel session, CSRF, routes, MySQL data, MCP API, translations, and storage/revision protocol stay in place.
-- Workspace navigation uses Vue Router. Former module URLs redirect to Vue routes. Standalone fixtures live only under frontend/tests and are excluded from production builds.
+- Workspace navigation uses Vue Router. Former module URLs redirect to Vue routes. Component tests mount the production Vue routes. Browser tests exercise the compiled workspace and Laravel handles redirects.
 - Login is still a native Laravel form. Focus audio and third-party widgets, Markdown/isolated HTML previews, freehand canvas drawing, charting, spreadsheet import/export, attachment transfers, and some rich dialogs continue using their existing dedicated controllers.
 - Adding a task in Todo and then applying a chat mutation now syncs canonical revisions before enqueueing the confirmed operation. The server still rejects a proposal if the underlying data changed after it was prepared. There is no automatic replay.
 

@@ -36,7 +36,20 @@ async function open(taskId?:string) {
   wrapper=mount(TodoRoute,{props:{active:true,taskId},attachTo:document.body})
   await flushPromises()
 }
-describe('standalone Vue Todo route',()=>{
+describe('Vue Todo route',()=>{
+  it('moves a task into Completed and restores the same record', async () => {
+    await open()
+    const toggle = '[data-id="one"] [data-toggle]'
+    await wrapper.get(toggle).setValue(true)
+    await flushPromises()
+    expect(data().tasks[0]).toMatchObject({id: 'one', done: true})
+    expect(data().tasks[0].completedAt).toEqual(expect.any(Number))
+    await wrapper.get('#doneSection ' + toggle).setValue(false)
+    await flushPromises()
+    expect(data().tasks).toEqual([expect.objectContaining({id: 'one', done: false, completedAt: null})])
+    expect(write).toHaveBeenCalledTimes(2)
+  })
+
   it('creates a list and task, sorts, opens details, safely renders authored text and edits subtasks',async()=>{
     await open()
     await wrapper.get('#newListBtn').trigger('click')

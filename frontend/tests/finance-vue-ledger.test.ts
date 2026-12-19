@@ -29,7 +29,8 @@ it('renders Vue ledger snapshots as text and invokes the exact edit action for k
   vi.stubGlobal('lifeOsI18n', {t:(s:string)=>s,number:String,date:()=> 'Jan'})
   const ledger = createFinanceLedger()
   const edit = vi.fn(), selectFinancePeriod = vi.fn()
-  ledger.setActions({openEditExpenseModal:edit, selectFinancePeriod})
+  const printLedger = vi.fn()
+  ledger.setActions({openEditExpenseModal:edit, selectFinancePeriod, printLedger})
   const app = createApp({setup(){provide(financeLedgerKey,ledger);return()=>h(FinanceView)}})
   const root = document.createElement('section')
   document.body.append(root)
@@ -47,6 +48,9 @@ it('renders Vue ledger snapshots as text and invokes the exact edit action for k
   await nextTick()
   expect(edit).toHaveBeenCalledWith('b')
   expect(root.querySelector('#activeContextMenu')).toBeNull()
+  root.querySelector<HTMLButtonElement>('[aria-label="Print"]')!.click()
+  expect(printLedger).toHaveBeenCalledOnce()
+  expect(root.querySelector('.print-budget-table')?.textContent).toContain('Fruit')
   const period = root.querySelector<HTMLSelectElement>('#periodSelect')!
   period.value='Archive'
   period.dispatchEvent(new Event('change'))

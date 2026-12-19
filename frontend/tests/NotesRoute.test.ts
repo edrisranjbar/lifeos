@@ -74,6 +74,7 @@ describe('Native Vue Notes board',()=>{
     expect(app.get('.sticky[data-id="one"] .markdown-preview').text()).toBe('Original')
     await app.setProps({active:true})
     await vi.waitFor(()=>expect(app.get('.sticky[data-id="one"] .markdown-preview').text()).toBe('New server text'))
+    expect(write).not.toHaveBeenCalled()
     const card=app.get('.sticky[data-id="one"]')
     await card.trigger('keydown',{key:'Enter'})
     revision='r3'; canonical=JSON.stringify(initial('Concurrent update'))
