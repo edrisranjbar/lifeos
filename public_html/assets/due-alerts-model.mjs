@@ -137,4 +137,3 @@ export function whenText(item, now) {
     : new Date(`${item.date}T12:00:00`).toLocaleDateString(window.lifeOsI18n.locale('en-US'), { month: 'short', day: 'numeric' });
   return item.time ? `${day} · ${window.lifeOsI18n.digits(item.time)}` : day;
 }
-
