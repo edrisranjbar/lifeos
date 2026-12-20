@@ -2,10 +2,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
+import { toISODate, jalaliFromDate, normalizeMonth, getMonthDays } from '../public_html/habittify/static/calendar-math.mjs';
 
 function calendar(saved) {
   const values = new Map(saved ? [['edi_calendar_v1', saved]] : []);
   const ctx = vm.createContext({
+    toISODate, jalaliFromDate, normalizeMonth, getMonthDays,
     window: {lifeOsI18n: {
       t: (s, vars = {}) => s.replace(/\{(\w+)\}/g, (_, key) => String(vars[key])),
       number: (n, opts) => new Intl.NumberFormat('en-US', opts).format(n),
