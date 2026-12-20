@@ -1839,3 +1839,19 @@ html[dir="rtl"] .stream-amount {
     break-inside: avoid;
   }
 }
+
+/* Mobile tool accessibility, period controls and ledger scroll affordance. */
+@media (max-width: 620px) {
+  .page-tools { width: 100%; justify-content: space-between; }
+  .period-nav { flex: 1 1 100%; min-width: 0; justify-content: space-between; }
+  .period-picker { flex: 1; min-width: 0; }
+  .period-picker select { width: 100%; min-width: 0; height: 40px; }
+  .nav-chev { width: 40px; height: 40px; }
+  .tool-group { margin-inline-start: auto; }
+  .tool-btn { width: 40px; height: 40px; }
+  .table-wrap { overflow-x: auto; padding-bottom: 4px; scrollbar-width: thin; scrollbar-color: var(--ink-line) transparent; }
+  .table-wrap::-webkit-scrollbar { height: 6px; }
+  .table-wrap::-webkit-scrollbar-thumb { background: var(--ink-line); border-radius: 99px; }
+  .stream-row { grid-template-columns: minmax(0, 1fr) auto 36px; gap: 8px; }
+  .row-menu { width: 36px; height: 36px; }
+}

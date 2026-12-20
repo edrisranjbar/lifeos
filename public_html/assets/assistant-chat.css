@@ -1,5 +1,6 @@
 .ac-dock{position:fixed;right:max(22px,env(safe-area-inset-right));bottom:max(22px,env(safe-area-inset-bottom));z-index:42}
 .ac-dock.ac-notes{bottom:calc(76px + env(safe-area-inset-bottom))}
+.ac-dock.ac-editor{bottom:calc(68px + env(safe-area-inset-bottom))}
 .ac-launch,.ac-send,.ac-confirm{background:var(--accent);color:var(--bg);border:1px solid transparent}
 .ac-launch,.ac-send,.ac-icon-button{display:grid;place-items:center;padding:0;flex:none}
 .ac-launch{width:53px;height:53px;border-radius:50%;box-shadow:0 6px 24px #0005}
@@ -46,6 +47,7 @@
 @media(max-width:600px){
  .ac-dock{right:max(14px,env(safe-area-inset-right));bottom:calc(14px + env(safe-area-inset-bottom))}
  .ac-dock.ac-notes{bottom:calc(76px + env(safe-area-inset-bottom))}
+ .ac-dock.ac-editor{bottom:calc(66px + env(safe-area-inset-bottom))}
  .ac-dialog{inset:auto 10px calc(10px + env(safe-area-inset-bottom)) 10px;width:auto;height:min(410px,calc(100dvh - 20px - env(safe-area-inset-bottom)));border-radius:17px}
  .ac-dialog.ac-engaged{height:min(540px,calc(100dvh - 20px - env(safe-area-inset-bottom)))}
  .ac-launch{width:47px;height:47px}

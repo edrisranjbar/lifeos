@@ -5,6 +5,13 @@ export const routeNames = [
 export type RouteName = typeof routeNames[number]
 export type RouteTarget = { page: RouteName; params: Record<string, string> }
 
+// Shared page titles for the mobile top bar and document title.
+export const routeLabels: Record<RouteName, string> = {
+  dashboard: 'Overview', focus: 'Focus', growth: 'Growth', finance: 'Finance',
+  habittify: 'Habittify', todo: 'Todo', kanban: 'Kanban', calendar: 'Calendar',
+  goals: 'Goals', notes: 'Notes', notepad: 'Notepad', settings: 'Settings',
+}
+
 const keys: Partial<Record<RouteName, Record<string, string>>> = {
   growth: { dimension: 'dimension' },
   todo: { taskId: 'task', task: 'task' },

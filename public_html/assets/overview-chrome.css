@@ -221,3 +221,12 @@ html[data-theme="light"][data-workspace-page="dashboard"] #dashboard .dash-discl
 html[data-theme="light"][data-workspace-page="dashboard"] #dashboard .dash-disclosure > summary {
   padding-inline: 12px;
 }
+
+/* Keep the weather summary readable on narrow phones. */
+@media (max-width: 560px) {
+  html[data-workspace-page="dashboard"] .dash-topbar { align-items: stretch; }
+  html[data-workspace-page="dashboard"] .weather-peek { inline-size: auto; max-inline-size: none; flex: 1 1 100%; justify-content: flex-start; }
+  html[data-workspace-page="dashboard"] .weather-peek-copy strong { justify-content: flex-start; }
+  html[data-workspace-page="dashboard"] .weather-peek-copy { min-width: 0; }
+  html[data-workspace-page="dashboard"] #weather-peek-condition { white-space: normal; overflow-wrap: anywhere; }
+}

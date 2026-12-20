@@ -1435,3 +1435,21 @@ button:focus-visible, summary:focus-visible, .background-choice:has(input:focus-
 /* All-projects view */
 .all-projects-tab { padding-right: 3px; }
 .card-project { display: inline-block; max-width: 100%; margin: 6px 0 2px; padding: 2px 7px; overflow: hidden; border-radius: 4px; font-size: 11px; font-weight: 600; color: var(--accent); background: var(--accent-soft); text-overflow: ellipsis; white-space: nowrap; }
+
+/* Board tabs: wrap cleanly on narrow screens so every board and "+ New board" stay reachable. */
+.board-toolbar .board-tabs { overscroll-behavior-x: contain; scroll-padding-inline: 24px; }
+@media (max-width: 600px) {
+  .board-toolbar { gap: 10px; padding: 12px 14px; }
+  .board-toolbar .board-tabs {
+    flex: 1 1 100%;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 0;
+    overflow: visible;
+  }
+  .board-tab-group { flex: 0 1 auto; max-width: 100%; min-width: 0; }
+  .board-tab { min-width: 0; padding: 10px 8px; }
+  .board-tab .tab-name { max-width: 150px; }
+  .board-settings { width: 34px; height: 34px; }
+  .board-add-tab { flex: 0 0 auto; padding: 10px 14px; }
+}

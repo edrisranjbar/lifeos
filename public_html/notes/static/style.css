@@ -439,3 +439,20 @@ button svg, .search-field svg, .empty-icon svg { width: 16px; height: 16px; flex
   .map-panel { bottom: 12px; inset-inline-start: 12px; flex-wrap: wrap; gap: 6px; }
   .map-hint { display: none; }
 }
+
+/* Toolbar wrapping and touch-friendly mobile layout. */
+@media (max-width: 980px) {
+  .notes-toolbar { flex-wrap: wrap; gap: 12px; }
+  .toolbar-right { flex: 1 1 460px; min-width: 0; flex-wrap: wrap; justify-content: flex-end; }
+  .search-field { flex: 1 1 180px; width: auto; min-width: 0; }
+}
+@media (max-width: 760px) {
+  .notes-toolbar { align-items: stretch; padding: 12px 0 10px; gap: 10px; }
+  .toolbar-right { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; width: 100%; flex: none; }
+  .toolbar-right .search-field { grid-column: 1 / -1; order: -1; width: 100%; height: 42px; }
+  .toolbar-right .search { font-size: 16px; }
+  .toolbar-right .btn-ghost { width: 100%; height: 42px; justify-content: center; padding: 0 8px; }
+  .toolbar-right #newNoteBtn { grid-column: 1 / -1; width: 100%; height: 42px; justify-content: center; }
+  .canvas-controls { bottom: calc(12px + env(safe-area-inset-bottom)); inset-inline-end: 12px; padding: 4px; }
+  .canvas-controls button { min-height: 38px; padding: 8px 10px; }
+}

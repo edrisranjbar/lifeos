@@ -28,3 +28,16 @@
 .log-form label{display:grid;gap:.25rem}
 .log-form input,.log-form select{min-width:0;padding:.45rem .55rem;border:1px solid var(--border);border-radius:.5rem;background:var(--surface-2);color:var(--text);font:inherit}
 .log-notice:empty{display:none}
+
+/* Compact focus strip: the timer stays the primary object on the page. */
+.log-panel.log-focus{display:flex;flex-wrap:wrap;align-items:center;gap:.3rem .85rem;padding:.65rem .9rem;margin-block-end:1rem;border-radius:.75rem}
+.log-panel.log-focus h2{font-size:.9rem;white-space:nowrap}
+.log-panel.log-focus p{flex:1 1 240px;margin:0;font-size:.78rem;line-height:1.5}
+.log-panel.log-focus .log-actions{margin:0 0 0 auto;flex-wrap:nowrap}
+.log-panel.log-focus .log-actions button{min-height:34px;padding:.3rem .7rem;font-size:.78rem;border-radius:.55rem}
+@media(max-width:640px){
+  .log-panel.log-focus{align-items:flex-start}
+  .log-panel.log-focus p{flex-basis:100%}
+  .log-panel.log-focus .log-actions{margin:0;width:100%}
+  .log-panel.log-focus .log-actions button{flex:1;min-height:38px}
+}

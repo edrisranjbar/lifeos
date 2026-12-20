@@ -202,3 +202,7 @@ iframe{height:calc(100dvh - 64px)}
   iframe{height:calc(100dvh - 64px)}
 }
 
+
+/* Focus keeps its night-sky backdrop in both themes, so its header stays light. */
+.focus-page>.page-heading h1{color:#f4f1ea}
+.focus-page>.page-heading .eyebrow{color:#6fe6c3}

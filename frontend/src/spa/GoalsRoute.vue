@@ -460,7 +460,12 @@ onBeforeUnmount(() => {
           </div>
         </section>
       </main>
-      <p id="emptyState" class="empty-state" :hidden="!enabled || !!goals.length">{{ tr('No goals yet. Press') }} <strong>{{ tr('＋ New goal') }}</strong> {{ tr('to set your first one with the SMART framework.') }}</p>
+      <div id="emptyState" class="empty-state" :hidden="!enabled || !!goals.length">
+        <span class="empty-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5"/></svg></span>
+        <strong>{{ tr('No goals yet') }}</strong>
+        <span>{{ tr('Set your first goal with the SMART framework.') }}</span>
+        <button type="button" class="btn-primary" :disabled="!enabled || stale" @click="startWizard()">{{ tr('＋ New goal') }}</button>
+      </div>
     </div>
 
     <dialog id="wizardModal" ref="wizardDialog" class="wizard-modal" aria-labelledby="wizardTitle" @click.self="dismissWizard" @cancel.prevent="dismissWizard">

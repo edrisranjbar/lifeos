@@ -12,3 +12,10 @@
 #gridAddHabit{font-family:Inter,"Vazirmatn",system-ui,sans-serif;font-size:14px;font-weight:600;line-height:1.4;letter-spacing:normal;gap:8px;min-height:40px}
 #gridAddHabit svg{flex:none;width:16px;height:16px}
 .page-heading h1{margin:0}
+
+/* Mobile header alignment and action sizing. */
+@media(max-width:680px){
+  .page-heading{align-items:center;gap:12px;margin-bottom:20px}
+  .page-heading h1{margin:0;font-size:32px}
+  .page-heading .primary-btn{flex:none;min-height:40px;padding:9px 13px}
+}

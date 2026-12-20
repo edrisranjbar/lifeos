@@ -293,3 +293,16 @@ html,body{height:100%;overflow:hidden}
   .html-preview{margin:12px;width:calc(100% - 24px);height:calc(100% - 24px)}
   .editor-status{padding:8px 12px;flex-wrap:wrap}.md-toolbar{padding-inline:10px}.status-dot{display:none}
 }
+
+/* Mobile formatting toolbar and status bar polish. */
+@media (max-width: 760px) {
+  .page-header { gap: 8px; padding: 10px 12px; }
+  .header-actions { justify-content: flex-start; flex-wrap: wrap; gap: 6px; padding-inline-start: 0; }
+  .save-status { margin-inline-start: 0; }
+  .view-switch { margin-inline-start: auto; }
+  .md-toolbar { flex-wrap: wrap; gap: 4px; min-height: 0; padding: 8px 10px; overflow: visible; }
+  .md-toolbar button { width: 36px; height: 36px; }
+  .md-toolbar-separator { display: none; }
+  .editor-status { padding: 8px 12px; gap: 8px; min-height: 44px; }
+  .editor-status button { min-height: 34px; }
+}

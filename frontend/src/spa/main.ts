@@ -8,7 +8,7 @@ import { buildRouter } from './router'
 import { useShellState } from './shell-state'
 import { featureNames, nativeRegistry } from './native-routes'
 import { safeToReload } from './reload-guard'
-import { isRoute, parseHash, target, type RouteName } from './targets'
+import { isRoute, parseHash, routeLabels, target, type RouteName } from './targets'
 
 const runtime = { createApp, h, render, Fragment, mountVueChat, selectWorkspaceRoute }
 
@@ -68,7 +68,7 @@ export async function mountSpa(): Promise<void> {
     const renderedRoute=(page:RouteName)=>{
       document.documentElement.dataset.workspacePage=page
       const t=(key:string)=>nativeBrowser.lifeOsI18n?.t(key)??key
-      document.title=t('Edi Life OS')+' · '+t(page==='dashboard'?'Overview':page[0].toUpperCase()+page.slice(1))
+      document.title=t('Edi Life OS')+' · '+t(routeLabels[page])
       dispatchEvent(new Event('lifeos-route-changed'))
       if(page==='dashboard'||page==='todo')void nativeBrowser.appStorage.sync()
     }

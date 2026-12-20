@@ -119,12 +119,15 @@ html[dir="rtl"] { --todo-content-direction: rtl; }
 .task-column-head p { margin: 5px 0 0; color: var(--muted); font-size: 12.5px; }
 .column-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
 
-.quick-add { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 14px; padding: 6px 6px 6px 14px; border: 1px solid var(--border); border-radius: 13px; background: var(--surface-2); transition: border-color .15s, box-shadow .15s; }
+.quick-add { display: grid; grid-template-columns: auto minmax(0, 1fr) 126px 106px auto; align-items: center; gap: 8px; margin-bottom: 14px; padding: 6px 6px 6px 12px; border: 1px solid var(--border); border-radius: 13px; background: var(--surface-2); transition: border-color .15s, box-shadow .15s; }
 .quick-add:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
 .quick-add > svg { color: var(--accent); stroke-width: 2.4; }
-.quick-add #quickTitle { flex: 1 1 240px; min-width: 0; height: 36px; border: 0; outline: 0; background: transparent; font-size: 14px; }
+.quick-add #quickTitle { width: 100%; min-width: 0; height: 36px; padding: 0 4px; border: 0; outline: 0; background: transparent; font-size: 14px; }
 .quick-add #quickTitle::placeholder { color: var(--muted); }
 .quick-add #quickTitle:focus-visible { outline: 0; }
+.quick-add #quickDue { width: 100%; min-width: 0; height: 36px; padding: 0 8px; font-size: 12px; }
+.quick-add #quickPriority { width: 100%; min-width: 0; height: 36px; padding: 0 8px; font-size: 12px; }
+.quick-add .btn-primary { height: 36px; padding: 0 14px; border-radius: 9px; }
 
 .task-list { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; }
 .task { position: relative; display: flex; align-items: flex-start; gap: 12px; padding: 12px 14px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface-2); cursor: pointer; transition: border-color .15s, background .15s, transform .15s; }
@@ -251,10 +254,11 @@ html[dir="rtl"] { --todo-content-direction: rtl; }
   .task-column { min-height: 0; padding: 14px 12px 12px; }
   .task-column-head { flex-direction: column; }
   .column-actions { justify-content: flex-start; }
-  .quick-add { flex-wrap: wrap; padding: 6px; }
+  .quick-add { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; gap: 8px; padding: 8px; }
   .quick-add > svg { display: none; }
-  .quick-add #quickTitle { flex: 1 0 100%; padding: 0 8px; }
-  .quick-add #quickDue, .quick-add .select { flex: 1; min-width: 0; }
+  .quick-add #quickTitle { grid-column: 1 / -1; height: 40px; padding: 0 6px; font-size: 16px; }
+  .quick-add #quickDue, .quick-add #quickPriority { width: 100%; min-width: 0; height: 38px; font-size: 12.5px; }
+  .quick-add .btn-primary { height: 38px; }
   .task-detail { inset: auto 0 0 0; width: 100%; max-height: 88vh; border-radius: 18px 18px 0 0; }
   .detail-fields { grid-template-columns: 1fr; }
 }

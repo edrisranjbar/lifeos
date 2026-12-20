@@ -1,29 +1,6 @@
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap');
 
-:root {
-  --bg: #0a0a0b;
-  --surface: #131315;
-  --surface-2: #1a1a1d;
-  --border: #232327;
-  --border-strong: #323236;
-  --text: #e8e8ea;
-  --text-secondary: #9a9aa2;
-  --text-tertiary: #616168;
-  --accent: #5b7cfa;
-  --accent-soft: rgba(91, 124, 250, 0.12);
-  --good: #3bb273;
-  --good-soft: rgba(59, 178, 115, 0.12);
-  --warn: #d6a344;
-  --danger: #e0637a;
-  --danger-soft: rgba(224, 99, 122, 0.1);
-  --radius-lg: 12px;
-  --radius-md: 10px;
-  --radius-sm: 7px;
-  --font-mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
-  color-scheme: dark;
-}
-
-/* EdiFinance design-system alignment */
+/* Edi Finance design tokens (shared across the Life OS shell). */
 :root {
   --bg: #05070a;
   --surface: #111825;
@@ -51,6 +28,8 @@
   --radius-lg: 4px;
   --radius-md: 4px;
   --radius-sm: 3px;
+  --font-mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  color-scheme: dark;
 }
 
 [data-theme="light"] {
@@ -216,8 +195,7 @@ h1 {
   transition: background 120ms ease, color 120ms ease, border-color 120ms ease;
 }
 
-.icon-btn:hover { background: #202024; color: var(--text); border-color: var(--border-strong); }
-.icon-btn:hover { background: var(--card-hover); }
+.icon-btn:hover { background: var(--card-hover); color: var(--text); border-color: var(--border-strong); }
 
 .ghost-btn {
   background: var(--surface-2);
@@ -230,8 +208,7 @@ h1 {
   transition: background 120ms ease, color 120ms ease, border-color 120ms ease;
 }
 
-.ghost-btn:hover { background: #202024; color: var(--text); border-color: var(--border-strong); }
-.ghost-btn:hover { background: var(--card-hover); }
+.ghost-btn:hover { background: var(--card-hover); color: var(--text); border-color: var(--border-strong); }
 
 .today-button { color: var(--text); }
 
@@ -446,7 +423,6 @@ input[type="color"] { padding: 4px; cursor: pointer; }
   background: var(--accent);
   transition: background 120ms ease;
 }
-.primary-btn:hover { background: #4a6cf0; }
 .primary-btn:hover { background: var(--accent-strong); transform: translateY(-1px); box-shadow: 0 3px 10px rgba(57, 230, 173, .22); }
 [data-theme="light"] .primary-btn { color: #f4fbf8; }
 
@@ -757,7 +733,6 @@ input[type="color"] { padding: 4px; cursor: pointer; }
   border: 1px solid var(--border-strong);
   transition: background 120ms ease;
 }
-.floating-add:hover { background: #4a6cf0; }
 .floating-add:hover { background: var(--accent-strong); }
 
 .theme-toggle { color: var(--accent); }

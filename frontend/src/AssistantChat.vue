@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import { ChatResponseError, type Chat, type Proposal, type Translate } from './chat-api'
 
-const props = defineProps<{ chat: Chat; t: Translate }>()
+const props = defineProps<{ chat: Chat; t: Translate; page?: string }>()
 const t = props.t
 const chips = [
   ['Add a task', 'Add task: Call Alex'],
@@ -20,6 +20,7 @@ const input = ref('')
 const busy = ref(false)
 const opened = ref(false)
 const inNotes = ref(false)
+const inEditor = ref(false)
 const status = ref('')
 const retry = shallowRef<(() => Promise<void>) | null>(null)
 const proposal = shallowRef<Proposal | null>(null)
@@ -30,7 +31,12 @@ let previousFocus: HTMLElement | null = null
 let previousOverflow = ''
 let active = true
 
-function positionDock() { inNotes.value = location.hash === '#notes' }
+function positionDock() {
+  const route = (props.page ?? location.hash.replace(/^#\/?/, '').split(/[?&]/)[0]).toLowerCase()
+  inNotes.value = route === 'notes'
+  inEditor.value = route === 'notepad'
+}
+watch(() => props.page, positionDock)
 onMounted(() => {
   positionDock()
   window.addEventListener('hashchange', positionDock)
@@ -145,7 +151,7 @@ async function decide(apply: boolean) {
 </script>
 
 <template>
-  <div class="ac-dock" :class="{'ac-notes': inNotes}">
+  <div class="ac-dock" :class="{'ac-notes': inNotes, 'ac-editor': inEditor}">
     <button ref="launcher" type="button" class="ac-launch" aria-haspopup="dialog"
       :aria-expanded="opened" aria-controls="workspace-assistant"
       :aria-label="t('Open LifeOS chat')" :title="t('Open LifeOS chat')" @click="open">
