@@ -55,7 +55,8 @@ async function persist(){
   saving.value=true;failed.value=false
   try{
     while(pending.value&&!disposed){
-      const state=pending.value,raw=JSON.stringify(state)
+      const state:FocusState=pending.value
+      const raw=JSON.stringify(state)
       revision=await storage.writeChecked(FOCUS_KEY,raw,revision)
       lastConfirmed=raw
       if(pending.value===state)pending.value=undefined
@@ -110,9 +111,11 @@ function setDuration(){
 }
 function sound(settings:AudioSettings){commit({...data.value,soundtrack:settings})}
 onMounted(async()=>{
-  await browser.appStorageReady
+  try{await browser.appStorageReady}
+  catch{if(!disposed)status.value='Unable to load your workspace. Reload to retry.';return}
   const storage=browser.appStorage
-  if(disposed||!storage)return
+  if(disposed)return
+  if(!storage){status.value='Unable to load your workspace. Reload to retry.';return}
   lastConfirmed=storage.getItem(FOCUS_KEY)??''
   data.value=normalizeFocus(lastConfirmed)
   revision=storage.getRevision(FOCUS_KEY)
