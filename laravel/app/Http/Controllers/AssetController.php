@@ -17,6 +17,15 @@ final class AssetController
         'mp3' => 'audio/mpeg', 'm4a' => 'audio/mp4', 'ogg' => 'audio/ogg', 'wav' => 'audio/wav',
     ];
 
+    public function loginBundle(Request $request): Response
+    {
+        $bundle = $this($request, 'assets/vue/login.mjs');
+        // This unversioned URL is shared only for credential-free build output.
+        $bundle->headers->set('Cache-Control', 'public, max-age=0, must-revalidate');
+
+        return $bundle;
+    }
+
     public function __invoke(Request $request, string $path = ''): Response
     {
         $root = realpath(dirname(__DIR__, 4).'/public_html');

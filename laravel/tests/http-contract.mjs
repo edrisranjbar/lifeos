@@ -66,6 +66,14 @@ for (const removed of ['config.php', 'server.php', 'auth.php', 'api_auth.php', '
 await request('/assets/i18n/fa.json', auth);
 await request('/assets/dates.js', {...auth, json:false});
 if (process.env.LIFEOS_TEST_VUE_ASSETS === '1') {
+    const loginPage = await request('/login.php', {json:false});
+    assert.match(loginPage.text, /src="\/assets\/vue\/login\.mjs"/);
+    const loginBundle = await request('/assets/vue/login.mjs', {json:false});
+    assert.match(loginBundle.response.headers.get('content-type'), /^(?:application|text)\/javascript(?:;|$)/i);
+    assert.equal(loginBundle.response.headers.get('set-cookie'), null);
+    assert.equal(loginBundle.text, readFileSync(new URL('../../public_html/assets/vue/login.mjs', import.meta.url), 'utf8'));
+    await request('/assets/vue-spa/entry.js', {want:401});
+
     const chunks = readdirSync(new URL('../../public_html/assets/vue-spa/chunks/', import.meta.url))
         .filter(name => /\.(?:js|css)$/.test(name))
         .map(name => 'assets/vue-spa/chunks/' + name);

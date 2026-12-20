@@ -11,6 +11,7 @@ git archive --format=tar HEAD | tar -xf - -C "$stage"
 npm ci --prefix "$stage/frontend" --no-audit --no-fund
 npm run build --prefix "$stage/frontend"
 test -s "$stage/public_html/assets/vue/assistant-chat-pilot.mjs"
+test -s "$stage/public_html/assets/vue/login.mjs"
 test -s "$stage/public_html/assets/vue-spa/entry.js"
 rm -rf -- "$stage/frontend"
 composer install --working-dir="$stage/laravel" --no-dev --no-interaction --prefer-dist --optimize-autoloader --no-progress

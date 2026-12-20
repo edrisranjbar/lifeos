@@ -20,6 +20,8 @@ use LifeOS\Http\Middleware\BearerAccount;
 use LifeOS\Http\Middleware\BrowserAccount;
 
 Route::any('/api/v1/{path?}', ApiController::class)->where('path', '.*')->withoutMiddleware('web')->middleware(BearerAccount::class);
+// Only the standalone sign-in module is needed before authentication.
+Route::get('/assets/vue/login.mjs', [AssetController::class, 'loginBundle'])->withoutMiddleware('web');
 Route::match(['get', 'post'], '/login.php', [AuthController::class, 'login']);
 Route::any('/logout.php', [AuthController::class, 'logout']);
 Route::middleware(BrowserAccount::class)->group(function (): void {

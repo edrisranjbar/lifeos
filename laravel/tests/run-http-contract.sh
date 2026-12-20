@@ -1,6 +1,15 @@
 #!/usr/bin/env bash
 # Run only against a disposable localhost database service. Never pointed at production.
 set -euo pipefail
+mode=${1:-}
+if [[ -z "$mode" && "${LIFEOS_TEST_BROWSER:-0}" == 1 ]]; then
+    # The HTTP contract renames the owner and tests a lockout. Keep the browser
+    # smoke test independent, with fresh credentials, throttle and records.
+    bash "$0" --http-only
+    bash "$0" --browser-only
+    exit
+fi
+case "$mode" in ''|--http-only|--browser-only) ;; *) exit 2 ;; esac
 repo="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$repo"
 if [[ -e config.php || -L config.php ]]; then
@@ -55,8 +64,8 @@ for i in {1..50}; do
     if ! kill -0 "$proxy_pid"; then cat laravel/storage/logs/proxy-contract.log; exit 1; fi
     sleep .2
 done
-node laravel/tests/http-contract.mjs
-
-if [[ "${LIFEOS_TEST_BROWSER:-0}" == 1 ]]; then
+if [[ "$mode" == --browser-only ]]; then
     node frontend/e2e/workspace-laravel.mjs
+else
+    node laravel/tests/http-contract.mjs
 fi
