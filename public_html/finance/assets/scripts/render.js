@@ -8,6 +8,13 @@ let incomeChart = null,
   spendChart = null;
 
 function render() {
+  // The single-document Vue route consumes snapshots; the standalone HTML
+  // fallback keeps the old independent slot renderer.
+  if (typeof lifeOsNativeLedger !== 'undefined' && lifeOsNativeLedger) {
+    lifeOsNativeLedger.publish({ state: cloneState(state), period: activePeriod, periods: Object.keys(periods), currency: currencyUnit() });
+    try { renderCharts(); } catch (err) { console.error("Chart render failed:", err); }
+    return;
+  }
   renderPeriodSelector();
   const totalIncome = state.incomes.reduce((s, i) => s + i.amount, 0);
   const budgets = financeBudgetTotals();

@@ -1,5 +1,8 @@
+import { nextTick } from 'vue'
+import type { createFinanceLedger } from './finance-ledger'
+
 type Action = (...args: unknown[]) => unknown
-export function moneyScope(root: HTMLElement, active: () => boolean, params: Record<string,string>) {
+export function moneyScope(root: HTMLElement, active: () => boolean, params: Record<string,string>, nativeLedger?: ReturnType<typeof createFinanceLedger>) {
   const life = new AbortController()
   const bus = new EventTarget()
   const timers = new Set<number>()
@@ -50,14 +53,14 @@ export function moneyScope(root: HTMLElement, active: () => boolean, params: Rec
     constructor(fn: MutationCallback) { super(fn); observers.add(this) }
   }
   return {
-    document, MutationObserver:Observer,
+    document, MutationObserver:Observer, nativeLedger, afterRender: nextTick,
     location:{ origin:window.location.origin, search:'?'+new URLSearchParams(params) },
     addEventListener:(name:string,fn:EventListener,opts?: AddEventListenerOptions) => listen(windowListeners.has(name)?window:bus,name,fn,opts),
     dispatchEvent: (e:Event) => bus.dispatchEvent(e),
     setInterval(fn:()=>void,ms:number) { const id=window.setInterval(()=>{if(active())fn()},ms);timers.add(id);return id },
     setTimeout:delay,
     clearTimeout(id:number) { window.clearTimeout(id);timers.delete(id) },
-    register(actions:Record<string,Action>) {handlers=actions; for(const name of ['click','change','input'])listen(root,name,delegate)},
+    register(actions:Record<string,Action>) {handlers=actions;nativeLedger?.setActions(actions); for(const name of ['click','change','input'])listen(root,name,delegate)},
     dispose() { life.abort(); for(const id of timers)window.clearTimeout(id);for(const ob of observers)ob.disconnect() },
   }
 }

@@ -1,14 +1,17 @@
 <script setup lang="ts">
-import { onMounted, onBeforeUnmount, watch, ref, type Component } from 'vue'
+import { onMounted, onBeforeUnmount, watch, ref, provide, type Component } from 'vue'
 import { moneyScope } from './money-scope'
 import { loadClassicScript } from './classic'
+import { createFinanceLedger, financeLedgerKey } from './finance-ledger'
 
 const props = defineProps<{
-  active:boolean; params:Record<string,string>; page:'finance'|'settings'
+  active:boolean; params:Record<string,string>; page:'finance'
   view:Component; css:string; mount:(scope:unknown)=>Promise<void>
 }>()
 const el = ref<HTMLElement>()
 const failed = ref(false)
+const ledger = createFinanceLedger()
+provide(financeLedgerKey, ledger)
 let scope: ReturnType<typeof moneyScope>|undefined
 let style: HTMLStyleElement|undefined
 let themeMonitor: MutationObserver|undefined
@@ -55,26 +58,12 @@ onMounted(async () => {
   try {
     await (window as Window & { appStorageReady: Promise<unknown> }).appStorageReady
     if (disposed) return
-    if (props.page === 'finance') {
-      // Replace parser-inline bindings with the scoped controller's explicit data dispatch.
-      for (const attr of ['onclick','onchange','oninput']) for (const node of root.querySelectorAll('['+attr+']')) {
-        node.setAttribute('data-finance-'+attr.slice(2),node.getAttribute(attr)!)
-        node.removeAttribute(attr)
-      }
-      await Promise.allSettled([
-        loadClassicScript('https://cdn.jsdelivr.net/npm/chart.js'),
-        loadClassicScript('https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js'),
-      ])
-    }
+    await Promise.allSettled([
+      loadClassicScript('https://cdn.jsdelivr.net/npm/chart.js'),
+      loadClassicScript('https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js'),
+    ])
     if (disposed) return
-    if (props.page === 'settings') root.querySelector('.settings-nav')?.addEventListener('click',event => {
-      const link = (event.target as Element).closest('a[href^="#"]')
-      const id = link?.getAttribute('href')?.slice(1)
-      if (!id) return
-      event.preventDefault()
-      root.querySelector('#'+CSS.escape(id))?.scrollIntoView()
-    })
-    scope = moneyScope(root,()=>props.active,props.params)
+    scope = moneyScope(root,()=>props.active,props.params,ledger)
     latest = props.params.payment ?? ''
     await props.mount(scope)
     ;(window.lifeOsI18n as {apply?:(node:HTMLElement)=>void}|undefined)?.apply?.(root)
@@ -85,13 +74,9 @@ onMounted(async () => {
 watch([()=>props.active,()=>props.params], ([active],[wasActive])=>{
   if (!active && wasActive && el.value) {
     opened = [...el.value.querySelectorAll<HTMLDialogElement>('dialog:modal')]
-    if (props.page === 'finance' && opened.length) el.value.dataset.lifeosDraft = 'true'
+    if (opened.length) el.value.dataset.lifeosDraft = 'true'
     for (const dialog of opened) dialog.close()
-    if (props.page === 'settings') {
-      opened=[]
-      // A parked settings view must never retain unsubmitted credentials.
-      for (const input of el.value.querySelectorAll<HTMLInputElement>('input[type="password"]')) input.value=''
-    }
+
   }
   if (active && !wasActive) {
     for (const dialog of opened) if (dialog.isConnected && !dialog.open) dialog.showModal()

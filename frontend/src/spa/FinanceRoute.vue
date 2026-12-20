@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import MoneyRoute from './MoneyRoute.vue'
-import Finance from '../views/finance.vue'
+import Finance from './FinanceView.vue'
 import css from '../../../public_html/finance/assets/styles/style.css?raw'
 import obligations from '../../../public_html/finance/assets/styles/obligations.css?raw'
 import { mountMoney } from 'virtual:lifeos-finance-controller'
