@@ -243,3 +243,15 @@ it retains the overwritten content and changes only the selected document.
 The weather endpoint requires PHP cURL and outbound verified HTTPS access to Open-Meteo.
 
 The optional MCP server runs separately as a Node.js stdio process. It communicates with the application over HTTPS and needs only the application URL and API token. See the [MCP guide](../mcp/README.md).
+
+## Single-document Vue workspace rollout
+
+The release ZIP and Docker image carry both the existing `assets/vue/`
+bundles and the opt-in `assets/vue-spa/` entry and hashed chunks. On a
+shared host, upload the release assets before replacing the workspace entry
+HTML, and leave the previous hashed chunks available for open tabs. Use an
+authenticated staging instance for `/?shell=spa#/dashboard`. Removing the
+query flag restores the framed workspace; `?ui=legacy` restores the static
+fallback. Neither rollback changes database schema or restores old records.
+See [Vue workspace testing and release gates](vue-workspace.md) before any
+default cutover.

@@ -1,10 +1,12 @@
 import { fileURLToPath } from 'node:url'
 import { defineConfig } from 'vite'
 import vue from '@vitejs/plugin-vue'
+import { kanbanControllerPlugin } from './kanban-controller-plugin.mjs'
+import { moneyControllers } from './src/spa/money-controller-plugin'
 
 export default defineConfig({
   base: '/assets/vue-spa/',
-  plugins: [vue({template: {transformAssetUrls: false}})],
+  plugins: [kanbanControllerPlugin(), moneyControllers(), vue({template: {transformAssetUrls: false}})],
   build: {
     target: 'es2022',
     outDir: fileURLToPath(new URL('../public_html/assets/vue-spa/', import.meta.url)),

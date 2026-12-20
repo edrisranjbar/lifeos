@@ -73,6 +73,43 @@ describe('Vue widgets with the production page controllers', () => {
     ])
   })
 
+  it('scopes native Notepad to its own root and preserves stale drafts and the sandbox', async () => {
+    const body = source('notepad/index.html').split('<body>')[1].split('</body>')[0]
+    document.body.innerHTML = '<div data-lifeos-vue-view="workspace"></div><input id="saveStatus"> <section id="feature">' + body + '</section>'
+    const root = $('feature')!
+    const getSaved = () => JSON.stringify({
+      notes: [{id:'one', title:'Document', body:'<p>Preview me</p>',format:'html'}],
+      activeId:'one',sort:'manual'
+    })
+    let revision = 'r1'
+    const write = vi.fn(async (_key, _next, expected) => {
+      if (expected !== revision) throw Object.assign(new Error('stale'), {stateConflict:true})
+      return revision
+    })
+    vi.stubGlobal('appStorage', { getItem:getSaved, getRevision:()=>revision, writeChecked:write })
+    vi.stubGlobal('appStorageReady', Promise.resolve())
+    vi.stubGlobal('addVoiceInputButton', () => document.createElement('button'))
+    vi.stubGlobal('mountNotepadHistory', () => ({}))
+    const lifecycle = new AbortController()
+    const mount = new Function(source('notepad/static/app.js') + '\nreturn window.mountLifeOsNotepad;')()
+    const controller = await mount(root, {signal:lifecycle.signal, active:()=>true})
+    const frame = root.querySelector('iframe')!
+    expect(frame.getAttribute('sandbox')).toBe('')
+    expect(frame.srcdoc).toContain('Content-Security-Policy')
+    expect(root.querySelector('#notepadPreview p')).toBeNull()
+    const editor = root.querySelector<HTMLTextAreaElement>('#notepadInput')!
+    revision = 'r2'
+    editor.value = '<p>Draft survives</p>'
+    editor.dispatchEvent(new Event('input',{bubbles:true}))
+    editor.dispatchEvent(new Event('blur'))
+    await vi.waitFor(() => expect(root.querySelector<HTMLElement>('#saveStatus')?.dataset.state).toBe('failed'))
+    expect(($('saveStatus') as HTMLInputElement).value).toBe('')
+    expect(editor.value).toBe('<p>Draft survives</p>')
+    expect(write.mock.calls[0][2]).toBe('r1')
+    controller.dispose()
+    lifecycle.abort()
+  })
+
   it('uses the Kanban tab, card and column contracts with safe data and shared project navigation', () => {
     document.body.innerHTML = '<div id="boardTabs"></div><main id="boardMain"><h1 id="boardHeading"></h1><p id="boardDescription"></p><p id="boardSummary"></p><div id="columnsContainer"></div></main>'
     const open = vi.fn()
@@ -146,7 +183,7 @@ describe('Vue widgets with the production page controllers', () => {
     expect(document.querySelector('.trello-comment img')).toBeNull()
   })
 
-  it('keeps Notes graph handles as SVG and preserves keyed mind-map nodes during a refresh', () => {
+  it('keeps Notes graph handles as SVG and preserves keyed mind-map nodes during a refresh', async () => {
     document.body.innerHTML = '<div id="canvas"><section id="canvasScene"><svg id="connectionsLayer"></svg><svg id="mindEdges"></svg></section></div><div id="toast"></div>'
     const save = vi.fn()
     vi.stubGlobal('appStorage', { setItem: save })
@@ -154,8 +191,10 @@ describe('Vue widgets with the production page controllers', () => {
     const spy = vi.spyOn(document, 'addEventListener').mockImplementation((type, callback, options) => {
       if (type !== 'DOMContentLoaded') add(type, callback, options)
     })
-    const getGraph = new Function(`${source('notes/static/app.js')}\nreturn {state, renderConnections, renderMind}`)
-    const graph = getGraph()
+    const getGraph = new Function(source('notes/static/app.js')
+      .replace('  await window.appStorageReady;', '  return {state, renderConnections, renderMind};')
+      + '\nreturn window.mountLifeOsNotes();')
+    const graph = await getGraph()
     spy.mockRestore()
     graph.state.notes = [
       { id: 'a', x: 0, y: 0, h: 150, w: 200 },

@@ -2,7 +2,7 @@ import { mountFocusAudio } from './focus-audio.js?v=issue19-1';
 import { remainingSeconds, nextMode } from './timer.mjs';
 import { mountDashboard, refreshDashboard } from './dashboard.js?v=workspace-vue-1';
 import { mountOverviewPlanner } from './overview-planner.mjs?v=type-3';
-import { mountMobileNavigation } from './mobile-nav.js?v=spa-pilot-1';
+import { mountMobileNavigation } from './mobile-nav.js?v=spa-all-1';
 import { mountDueAlerts } from './due-alerts.js?v=workspace-dates-1';
 import { mountTimeLog } from './time-log.mjs?v=workspace-vue-1';
 import { mountWorkspaceChat } from './assistant-chat-pilot.mjs?v=workspace-vue-1';
@@ -96,6 +96,7 @@ const day = window.lifeOsDates.day;
 function applyTheme(theme){document.documentElement.dataset.theme=theme;try{for(const key of ['edi_os_theme','edifinance_theme','habittify_theme','edi_kanban_theme','edi_goals_theme','edi_notes_theme'])if(appStorage.getItem(key)!==theme)appStorage.setItem(key,theme)}catch{}for(const id of ['growth','finance','habittify','todo','kanban','calendar','goals','notes','notepad','settings']){const doc=$(id)?.contentDocument;if(doc)doc.documentElement.dataset.theme=theme}const sunIcon=document.querySelector('.sun-icon'),moonIcon=document.querySelector('.moon-icon');if(sunIcon&&moonIcon){sunIcon.style.display=theme==='dark'?'none':'block';moonIcon.style.display=theme==='dark'?'block':'none'}}
 let theme='dark';try{theme=appStorage.getItem('edi_os_theme')||appStorage.getItem('edifinance_theme')||theme}catch{}applyTheme(theme);
 $('theme').onclick=()=>applyTheme(document.documentElement.dataset.theme==='dark'?'light':'dark');
+if (spa) addEventListener('lifeos-theme-changed', event => { if (['light','dark'].includes(event.detail)) applyTheme(event.detail); });
 const frameObservers = new WeakMap();
 for (const id of appRoutes) {
   // A native pilot route is not an iframe. Its scoped styles inherit shell theme.
@@ -144,6 +145,7 @@ function render(){const seconds=remainingSeconds(data,Date.now());const label=St
 function setMode(mode){data.mode=mode;data.deadline=null;data.remaining=data.lengths[mode]*60;save();render()}
 document.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>{if(data.deadline||data.remaining!==data.lengths[data.mode]*60){if(!confirm(t('Switch intervals and discard progress on this interval?')))return}setMode(b.dataset.mode)});
 $('start').onclick=()=>{if(data.deadline){data.remaining=remainingSeconds(data,Date.now());data.deadline=null}else{data.deadline=Date.now()+data.remaining*1000}save();render()};
+$('start').disabled=false;
 $('reset').onclick=()=>{if(confirm(t('Reset this interval?')))setMode(data.mode)};
 // Only Pomodoro intervals count as focus time, logged on the day they ended (even if the tab was closed then).
 function tick(){if(data.deadline&&remainingSeconds(data,Date.now())===0){const finished=data.mode,minutes=data.lengths.focus;if(finished==='focus'){data.round++;data.history.push({day:day(data.deadline),minutes})}const next=nextMode(finished,data.round);setMode(next);$('status').textContent=finished==='focus'?t('Session complete: {minutes} min added to today. Time for a break.', {minutes:window.lifeOsI18n.number(minutes)}):data.history.some(h=>h.day===day())?t('Break complete. Ready for another session?'):t('Break complete. Breaks don’t count as focus time; start a Pomodoro to log minutes.');}render()}

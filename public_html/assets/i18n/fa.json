@@ -856,6 +856,8 @@
   "Every income stream, expense and budget in \"{period}\" will be wiped and replaced with defaults. This cannot be undone.": "همه منابع درآمد، هزینه‌ها و بودجه‌های «{period}» پاک و با پیش‌فرض‌ها جایگزین می‌شوند. این کار برگشت‌پذیر نیست.",
   "Reset period data": "بازنشانی داده‌های دوره",
   "Couldn't read saved goals": "هدف‌های ذخیره‌شده خوانده نشدند",
+  "Goals changed in another client. Your changes are still in this view; copy them before reloading.": "هدف‌ها در یک نشست دیگر تغییر کردند. ویرایش‌های شما هنوز در این صفحه هستند؛ پیش از بارگذاری دوباره آن‌ها را کپی کنید.",
+  "Unable to save goals. Your changes are still in this view.": "هدف‌ها ذخیره نشدند. ویرایش‌های شما هنوز در این صفحه هستند.",
   "Unable to save goals": "هدف‌ها ذخیره نشدند",
   "Measure {number}": "معیار {number}",
   "Remove measure {number}": "حذف معیار {number}",

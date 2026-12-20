@@ -13,6 +13,8 @@ import { fileURLToPath } from 'node:url'
 const { chromium } = await import(process.env.LIFEOS_PLAYWRIGHT_MODULE || 'playwright-core')
 const assetRoot = process.env.LIFEOS_BROWSER_ASSET_ROOT || fileURLToPath(new URL('../../public_html/', import.meta.url))
 const baseline = process.env.LIFEOS_BROWSER_BASELINE === '1'
+const spaOnly = process.env.LIFEOS_TEST_SPA_ONLY === '1'
+const homeQuery = baseline ? '?ui-chat=vue' : ''
 const fixtureCsrf = 'local-browser-test-csrf-token'
 const revision = value => createHash('sha256').update(value).digest('hex')
 const day = new Intl.DateTimeFormat('sv-SE',{year:'numeric', month:'2-digit', day:'2-digit',timeZone:'Asia/Tehran'}).format(new Date())
@@ -180,6 +182,9 @@ async function fixturePage(opts = {}) {
     if (url.hostname === 'cdn.jsdelivr.net' && /^\/npm\/chart\.js(?:@[^/]+)?(?:\/|$)/.test(url.pathname)) {
       return route.fulfill({ contentType:'text/javascript',body:'window.Chart=class { constructor() {} destroy() {} update() {} resize() {} };' })
     }
+    if (url.hostname === 'cdn.jsdelivr.net' && url.pathname === '/npm/xlsx@0.18.5/dist/xlsx.full.min.js') {
+      return route.fulfill({ contentType:'text/javascript',body:'window.XLSX={};' })
+    }
     // External weather/fonts/plugins are intentionally not exercised live.
     return route.fulfill({status:200,body:'',contentType:'.css' === path.extname(url.pathname) ? 'text/css' : 'text/plain'})
   })
@@ -197,8 +202,8 @@ const assertNoErrors = (list, label) => assert.deepEqual(list,[],label)
 const appReady = async frame => frame.evaluate(async () => { await window.appStorageReady })
 
 try {
+  if (!spaOnly) {
   const {context,page,errors} = await fixturePage({viewport:{width:1366,height:900}})
-  const homeQuery = baseline ? '?ui-chat=vue' : ''
   await page.goto(base+'/'+homeQuery+'#dashboard')
   await page.locator('#dashboard .dash-score').waitFor()
   if (!baseline) await page.locator('html[data-lifeos-renderer="vue"] [data-lifeos-vue-view]').waitFor({state:'attached'})
@@ -403,11 +408,13 @@ try {
     await legacy.context.close()
     report('Explicit legacy opt out reaches the workspace shell, child frame and direct route')
   }
+  } // framed baseline
   if (!baseline && process.env.LIFEOS_TEST_SPA !== '0') {
     const pilot = await fixturePage({viewport:{width:1366,height:900}})
     const p = pilot.page
     const nav = id => p.locator(`.os-nav nav a[href="#${id}"]`)
     const selected = id => p.locator(`html[data-workspace-page="${id}"]`)
+    const native = id => p.locator(`[data-lifeos-native-route="${id}"]`)
     await p.goto(base+'/?shell=spa#focus')
     await p.locator('html[data-lifeos-shell="spa"] #start').waitFor()
     assert.equal(new URL(p.url()).hash,'#/focus')
@@ -419,7 +426,7 @@ try {
     assert.equal(await p.locator('iframe#todo').count(),0)
     await todo.locator('#quickTitle').fill('Single-document fixture')
     await nav('finance').click()
-    await p.frameLocator('iframe#finance').locator('#metricBalance').waitFor()
+    await native('finance').locator('#metricBalance').waitFor()
     await p.goBack()
     await selected('todo').waitFor({state:'attached'})
     assert.equal(await todo.locator('#quickTitle').inputValue(),'Single-document fixture')
@@ -449,9 +456,93 @@ try {
     assert.equal(await p.locator('#detailNotes').inputValue(),'Preserve unsaved text on a conflict')
     assert.equal(state.get('edi_todos_v1'),incoming)
     assert.equal(await p.locator('.ac-launch').count(),1)
+
+    const frames = Object.keys(routes).map(id => 'iframe#' + id).join(',')
+    const documentIdentity = await p.evaluate(() => performance.timeOrigin)
+    for (const [id, selector] of Object.entries(routes)) {
+      await nav(id).click()
+      await native(id).locator(selector).waitFor()
+      assert.equal(await p.locator(frames).count(),0, `workspace navigation frame on ${id}`)
+    }
+    assert.equal(await p.evaluate(() => performance.timeOrigin),documentIdentity)
+    report('All ten Vue tools switch in one document with zero workspace navigation frames')
+
+    await nav('habittify').click()
+    const toggle = native('habittify').locator('button[data-toggle-today="17"]')
+    const doneBefore = habitDone
+    await toggle.click()
+    await native('habittify').locator(`button[data-toggle-today="17"][aria-pressed="${!doneBefore}"]`).waitFor()
+    assert.equal(habitDone,!doneBefore)
+    await toggle.click()
+    await native('habittify').locator(`button[data-toggle-today="17"][aria-pressed="${doneBefore}"]`).waitFor()
+    assert.equal(habitDone,doneBefore)
+
+    await nav('finance').click()
+    const ledger = native('finance')
+    const priorBalance = Number((await ledger.locator('#metricBalance').textContent()).replace(/[^0-9-]/g,''))
+    await ledger.getByRole('button',{name:'Add expense',exact:true}).click()
+    const nativeExpense = ledger.locator('#modalOverlay')
+    await nativeExpense.locator('#expenseAmount').fill('40')
+    await nativeExpense.locator('#expenseDesc').fill('Native fixture expense')
+    await nativeExpense.locator('#expenseCategory-trigger').click()
+    const choice = nativeExpense.getByRole('combobox',{name:'Search categories…'})
+    await choice.fill('fruit')
+    await choice.press('ArrowDown')
+    await choice.press('Enter')
+    await nav('settings').click()
+    await nav('finance').click()
+    assert.equal(await nativeExpense.locator('#expenseDesc').inputValue(),'Native fixture expense')
+    await nativeExpense.getByRole('button',{name:'Add expense',exact:true}).click()
+    await ledger.locator('#txBody').getByText('Native fixture expense',{exact:true}).waitFor()
+    await p.evaluate(() => window.appStorage.flush())
+    assert.equal(Number((await ledger.locator('#metricBalance').textContent()).replace(/[^0-9-]/g,'')),priorBalance-40)
+    assert.ok(JSON.parse(state.get('daramd_periods_v1')).Current.expenses.some(x=>x.desc==='Native fixture expense'&&x.amount===40))
+    report('Native Habittify toggles once per click; Finance restores the draft and saves the exact balance')
+
+    await nav('calendar').click()
+    await native('calendar').locator('#dayTasks').getByRole('button',{name:/Calendar fixture card/}).click()
+    await native('kanban').locator('#cardModal[open]').waitFor()
+    assert.equal(await native('kanban').locator('#cardTitle').inputValue(),'Calendar fixture card')
+    await native('kanban').locator('#closeCardModal').click()
+    await p.goBack()
+    await native('calendar').locator('#monthGrid').waitFor()
+
+    await nav('settings').click()
+    await native('settings').locator('#addUser').click()
+    await native('settings').locator('#userDialog[open]').waitFor()
+    await p.keyboard.press('Escape')
+    await native('settings').locator('#userDialog[open]').waitFor({state:'hidden'})
+
+    await nav('notepad').click()
+    const pad = native('notepad')
+    await pad.locator('#noteFormat').selectOption('html')
+    await pad.locator('#notepadInput').fill('<h1 id="isolated-preview-marker">Private fixture preview</h1>')
+    const preview = pad.locator('iframe#htmlPreview')
+    assert.equal(await preview.getAttribute('sandbox'),'')
+    await pad.frameLocator('iframe#htmlPreview').locator('#isolated-preview-marker').waitFor({state:'attached'})
+    assert.equal(await p.locator('#isolated-preview-marker').count(),0)
+    await nav('goals').click()
+    await nav('notepad').click()
+    assert.match(await pad.locator('#notepadInput').inputValue(),/Private fixture preview/)
+    assert.equal(await p.locator(frames).count(),0)
+    report('Native calendar deep link, Settings dialog, parked note draft, and isolated HTML preview pass')
     assertNoErrors(pilot.errors,'SPA pilot')
     await pilot.context.close()
     report('SPA: no Todo frame, alias + Back/Forward, retained draft, one save, kept Focus, stale write stops')
+
+    const nativeMobile = await fixturePage({viewport:{width:390,height:844},isMobile:true,hasTouch:true})
+    language = 'fa'
+    await nativeMobile.page.goto(base+'/?shell=spa#/dashboard')
+    await wait(() => document.documentElement.lang === 'fa' && document.documentElement.dir === 'rtl',null,nativeMobile.page)
+    await nativeMobile.page.locator('.mobile-menu-toggle').click()
+    await nativeMobile.page.locator('#mobile-navigation a[href="#todo"]').click()
+    await nativeMobile.page.locator('#mobile-navigation').waitFor({state:'hidden'})
+    await nativeMobile.page.locator('[data-lifeos-native-route="todo"] #quickTitle[placeholder="یک کار بنویسید… برای ذخیره اینتر بزنید"]').waitFor()
+    assert.equal(await nativeMobile.page.locator(frames).count(),0)
+    assertNoErrors(nativeMobile.errors,'mobile native workspace')
+    await nativeMobile.context.close()
+    language = 'en'
+    report('The native mobile shell closes the navigation drawer and mounts a localized Todo at 390px')
 
     const rollback = await fixturePage({viewport:{width:1366,height:900}})
     await rollback.context.route('**/assets/vue-spa/entry.js*', route=>route.fulfill({status:404,body:''}))
@@ -464,6 +555,7 @@ try {
     report('Missing SPA entry falls back to one framed shell')
   }
 
+  if (!spaOnly) {
   blockBundle = true
   const fallback = await fixturePage({viewport:{width:1366,height:900}})
   await fallback.page.goto(base+'/'+homeQuery+'#todo')
@@ -481,6 +573,7 @@ try {
   await fallback.context.close()
   report('Missing Vue assets retain usable shell, Todo and exactly one fallback chat')
 
+  } // legacy missing-bundle coverage
   assert.deepEqual(failures.map(x=>x.message),[],'fixture contract violations')
   console.log('LifeOS workspace browser regression passed.')
 } finally {

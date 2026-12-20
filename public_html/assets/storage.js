@@ -59,6 +59,7 @@
     csrf = '';
     if (window.lifeOsSpa) {
       // Remove old account data from the view before the reload can yield.
+      dispatchEvent(new Event('lifeos-session-invalidated'));
       document.querySelector('[data-lifeos-vue-view="workspace"]')?.replaceChildren();
       document.querySelector('#workspace-assistant')?.remove();
     }

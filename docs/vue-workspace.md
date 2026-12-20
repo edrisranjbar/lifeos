@@ -39,17 +39,22 @@ The [browser test guide](../frontend/e2e/README.md) covers browser fixtures and 
 
 Before deployment on staging, also run the workflows that depend on local providers or real user files: XLSX import/export and ledger printing; voice and audio devices; uploads, downloads and rich-text/file attachments; and cross-device editing with two authenticated sessions. These need explicit staging QA, not simulated production data.
 
-## Single-document workspace pilot
+## Single-document Vue workspace
 
-This is the first rollout milestone, not the frame retirement. The existing
-framed workspace is still the default. After a successful frontend build open
-`/?shell=spa#/todo` on your authenticated **local or staging** instance. Overview,
-Focus, and the workspace shell stay mounted; Todo loads as a Vue route in the
-same document. The other nine tools are still lazy frames. Old hashes such as
-`#todo`, direct URLs such as `/todo/index.html`, and the independent chat switch
-still work. Removing `shell=spa` restores the framed workspace; `?ui=legacy` takes
-precedence. A failed SPA entry falls back before starting the shell controllers.
-The Todo route can also be disabled at build time with `VITE_LIFEOS_SPA_TODO=0`.
+The existing framed Vue workspace is still the default during rollout. Build
+the frontend and open `/?shell=spa#/dashboard` on your authenticated local or
+staging instance. Overview, Focus and all ten workspace tools mount in one Vue
+document. Each tool's controller and CSS load when first visited, and the tool
+stays mounted while parked so its local edits and selection survive. The only
+planned remaining content frame is the isolated Notepad HTML preview. It is
+not a navigation frame, and the preview's sandbox and content policy are kept.
+
+Old hashes (for example `#todo`), directly-addressable documents, and the
+independent chat fallback still work. Remove `shell=spa` to restore framed Vue;
+`?ui=legacy` selects static templates. A missing SPA entry falls back before
+starting shell controllers. An unavailable route chunk retains the original
+frame only for that route. `VITE_LIFEOS_SPA_NATIVE=todo,goals` builds an opt-in
+allowlist; set the value to an empty string for a framed-only opt-in check.
 
 ### Verify locally
 
@@ -61,29 +66,26 @@ node frontend/scripts/sync-workspace-fallback.mjs --check
 node --test tests/*.test.mjs
 ```
 
-See `frontend/e2e/README.md` for the disposable Chromium and Laravel/MySQL
-fixtures. Try this before expanding the pilot: start Focus, type an unsubmitted
-Todo, visit Finance, then press Back. The draft must remain and Focus should
-still be running. Submit the Todo once, reload, and confirm the task is present.
-To test conflict handling, change a Todo document in another disposable
-client before the first client's write. The first client must keep its draft
-and refuse to replay a stale write. Copy its text before switching to the old
-shell or refreshing. A transient save error can be retried from the status
-control. Do not exercise these failure paths against real workspace records.
+See `frontend/e2e/README.md` for Chromium and signed-in Laravel/MySQL fixtures.
+Begin a Focus session, type a Todo and a Notepad draft, visit Finance, then
+return to each tool. The drafts and timer should remain. Check Calendar opens
+the intended Kanban card, confirm a Todo save, then reload to verify it.
+Exercise conflicts only in disposable accounts. A failed checked save keeps
+the editor's draft instead of silently replaying behind a newer revision.
 
-### State and assets
+### Release and remaining gates
 
-The SPA router owns hash navigation. Shared Todo state still uses the
-authenticated Laravel endpoint and the existing revision/write queue. The
-native editor pins the displayed revision and exposes confirmed writes to
-other routes and chat; it does not put task drafts in local storage. The Todo
-style is scoped; preview isolation, credentials, attachment routes, and
-database schemas are unchanged.
+Laravel authentication, document contracts, attachments and database schema
+stay as they are. Native routes reuse the existing application APIs and shared
+storage queue. Some specialist controllers are adapted around existing Vue
+views rather than rewritten; route-scoped styles and lifecycle checks keep
+them separate. New route code belongs in `frontend/src/spa`; add navigation
+targets in `targets.ts`, and do not load route CSS or listeners at shell boot.
 
-Publish the SPA entry and its hashed chunks together under
-`public_html/assets/vue-spa/`, alongside the existing `assets/vue/` fallback.
-Publish dependencies before entry HTML and keep the previous hashed files for
-open tabs. Do not make the SPA the default until each remaining module and the
-signed-in parity and performance gates pass. This pilot does not establish
-the 30-switch memory or p95 latency targets or complete a production
-observation cycle.
+Publish hashed chunks under `public_html/assets/vue-spa/` alongside the framed
+`assets/vue/` fallback. Publish dependencies before entry HTML and retain
+old hashed chunks for open tabs. Run the authenticated browser and HTTP gates
+on a disposable account before staging. A normal-use pilot, production
+performance/resource measurement, and two stable releases with rollback
+remain cutover gates. Do not remove the direct or framed fallbacks or switch
+the production default merely because the loopback tests pass.

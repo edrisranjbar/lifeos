@@ -6,14 +6,16 @@ import { runInNewContext } from 'node:vm';
 
 const read = file => readFileSync(new URL('../public_html/' + file, import.meta.url), 'utf8');
 const uuidSource = read('assets/record-uuid.js');
-const goalsSource = read('goals/assets/scripts/app.js');
+const goalsSource = read('goals/assets/scripts/goals-controller.mjs');
 const growthSource = read('growth/app.js');
 
 function goalContext(crypto) {
   const page = { crypto, window: { lifeOsI18n: { t: value => value } }, document: { addEventListener() {} } };
   runInNewContext(read('assets/html-escape.js'), page);
   runInNewContext(uuidSource, page);
-  runInNewContext(goalsSource, page);
+  const uidSource = goalsSource.match(/function uid\(\) \{[^}]+\}/)?.[0];
+  assert.ok(uidSource, 'Goal controller should use the existing record ID helper');
+  runInNewContext(uidSource, page);
   return page;
 }
 
@@ -43,7 +45,7 @@ test('does not silently use weak randomness if browser crypto is missing', () =>
 
 test('both goal pages load the compatibility helper and Growth uses it for new records', () => {
   const html = read('goals/index.html');
-  assert.match(html, /record-uuid\.js\?v=goal-uuid-1" defer[^]*assets\/scripts\/app\.js\?v=[^"]+" defer/);
+  assert.match(html, /record-uuid\.js\?v=goal-uuid-1" defer[^]*type="module" src="assets\/scripts\/app\.js\?v=[^"]+"/);
   assert.match(read('growth/index.html'), /src="app\.js\?v=[^"]+"/);
   assert.match(growthSource, /import '\.\.\/assets\/record-uuid\.js\?v=goal-uuid-1'/);
   assert.match(growthSource, /id:editing\?\.id\|\|globalThis\.lifeOsRecordUuid\(\)/);

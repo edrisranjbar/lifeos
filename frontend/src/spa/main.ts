@@ -1,14 +1,16 @@
 /// <reference types="vite/client" />
-import { createApp, h, render, Fragment, markRaw, nextTick, shallowRef, type Component, type ShallowRef } from 'vue'
+import { createApp, h, render, Fragment, nextTick } from 'vue'
 import { createPinia } from 'pinia'
 import AppShell from './AppShell.vue'
 import { mountVueChat } from '../entry'
 import { selectWorkspaceRoute } from '../workspace-routing'
 import { buildRouter } from './router'
 import { useShellState } from './shell-state'
+import { featureNames, nativeRegistry } from './native-routes'
 import { isRoute, parseHash, target, type RouteName } from './targets'
 
-const todoEnabled = import.meta.env.VITE_LIFEOS_SPA_TODO !== '0'
+const enabled = import.meta.env.VITE_LIFEOS_SPA_NATIVE ??
+  (import.meta.env.VITE_LIFEOS_SPA_TODO === '0' ? featureNames.filter(name => name !== 'todo').join(',') : undefined)
 const runtime = { createApp, h, render, Fragment, mountVueChat, selectWorkspaceRoute }
 
 export async function mountSpa(): Promise<void> {
@@ -19,18 +21,11 @@ export async function mountSpa(): Promise<void> {
   const router = buildRouter()
   const pinia = createPinia()
   const state = useShellState(pinia)
-  const todoView: ShallowRef<Component | null> = shallowRef(null)
+  const registry = nativeRegistry(enabled)
   router.beforeResolve(async ({name}) => {
-    if (name !== 'todo' || !todoEnabled || todoView.value || state.nativeTodoFailed) return
-    try {
-      todoView.value = markRaw((await import('./TodoRoute.vue')).default)
-      state.nativeTodoVisited = true
-    } catch {
-      // No Todo has mounted yet; the existing isolated frame is safe.
-      state.nativeTodoFailed = true
-    }
+    if (isRoute(name)) await registry.load(name)
   })
-  const app = createApp({render: () => h(AppShell, {todoView: todoView.value, todoEnabled})})
+  const app = createApp({render: () => h(AppShell, {views: registry.views, nativeSlots: registry.mountedSlots.value})})
   let routeHandler: ((page: RouteName, params: Record<string,string>) => void) | undefined
   let removeGuard: (() => void) | undefined
   try {
@@ -41,8 +36,9 @@ export async function mountSpa(): Promise<void> {
       const current = router.currentRoute.value
       return target(current.name, current.query) ?? {page: 'dashboard', params: {}} as const
     }
-    selectWorkspaceRoute(readActive().page)
-    app.mount(root)
+    const first = readActive()
+    state.targetsByRoute[first.page] = first.params
+    selectWorkspaceRoute(first.page)
     window.lifeOsVue = runtime
     document.documentElement.dataset.lifeosRenderer = 'vue'
     document.documentElement.dataset.lifeosShell = 'spa'
@@ -58,12 +54,15 @@ export async function mountSpa(): Promise<void> {
         if (to) void router.push({name: to.page, query: to.params})
       },
     }
+    app.mount(root)
+    addEventListener('lifeos-session-invalidated', () => app.unmount(), {once: true})
     removeGuard = router.afterEach((to, from, failure) => {
       if (failure) return
       if (isRoute(from.name) && from.name !== to.name) {
         state.viewportByRoute[from.name] = window.scrollY
       }
       const current = readActive()
+      state.targetsByRoute[current.page] = current.params
       selectWorkspaceRoute(current.page)
       // Let Vue apply hidden states and newly lazy-mounted routes first.
       void nextTick(() => {
@@ -85,6 +84,10 @@ export async function mountSpa(): Promise<void> {
     removeGuard?.()
     app.unmount()
     root.replaceWith(fallback)
+    delete window.lifeOsVue
+    delete window.lifeOsSpa
+    delete document.documentElement.dataset.lifeosShell
+    delete document.documentElement.dataset.lifeosRenderer
     history.replaceState(null, '', oldUrl)
     router.options.history.destroy()
     throw error
@@ -93,6 +96,7 @@ export async function mountSpa(): Promise<void> {
 
 declare global {
   interface Window {
+    appStorageReady: Promise<unknown>
     lifeOsSpa?: {
       start(handler: (page: RouteName, params: Record<string,string>) => void): void
       navigate(page: string, params?: Record<string, unknown>): void

@@ -1,11 +1,16 @@
 import '../assets/vue-dom-fallback.js?v=1';
-if (!globalThis.lifeOsVue && !globalThis.lifeOsPlanningDom) {
-  const status = document.getElementById('calendarStatus');
+export function mountCalendar(root, { native = false, active = () => true, signal } = {}) {
+const $ = id => root.querySelector('#' + id);
+const runtime = globalThis.lifeOsVue || globalThis.lifeOsPlanningDom;
+if (!runtime) {
+  const status = $('calendarStatus');
   if (status) status.textContent = window.lifeOsI18n?.t('Unable to load your workspace. Reload to retry.');
-  document.querySelectorAll('button, input, select').forEach(control => { control.disabled = true; });
-} else {
-const $ = id => document.getElementById(id);
-const { h, render: patch, Fragment } = globalThis.lifeOsVue || globalThis.lifeOsPlanningDom;
+  root.querySelectorAll('button, input, select').forEach(control => { control.disabled = true; });
+  return { activate() {}, deactivate() {} };
+}
+const alive = () => !signal?.aborted;
+const listening = options => signal ? {...options, signal} : options;
+const { h, render: patch, Fragment } = runtime;
 const rendered = new WeakSet();
 function children(id, nodes) {
   const root = $(id);
@@ -41,6 +46,7 @@ let financialEvents = [];
 let financialPlans = false;
 let financialError = '';
 let refreshToken = 0;
+let refreshAbort;
 const financeBoardId = '__financial_commitments__';
 const enabledBoards = new Map();
 
@@ -77,6 +83,11 @@ function visibleEvents() {
   return events.filter(event => enabledBoards.get(event.boardId) && ($('includeCompleted').checked || !event.completed) && (!query || `${event.title} ${event.boardName} ${event.columnName}`.toLocaleLowerCase().includes(query)));
 }
 function openCard(event) {
+  if (native) {
+    if (event.source === 'finance') window.lifeOsSpa?.navigate('finance', {payment:event.id, due:event.date});
+    else window.lifeOsSpa?.navigate('kanban', {board:event.boardId, card:event.id});
+    return;
+  }
   if(event.source==='finance'){
     if(window.parent!==window)window.parent.postMessage({type:'calendar-open-payment',occurrenceId:event.id,dueDate:event.date},location.origin);
     else location.href=`../finance/index.html?payment=${encodeURIComponent(event.id)}&due=${encodeURIComponent(event.date)}`;
@@ -207,14 +218,19 @@ function render() {
   $('calendarStatus').textContent = financialError || (!schedule && !inMonth ? t('No items due this month. Choose another month or add a Kanban date or Finance payment plan.') : '');
 }
 async function refresh() {
+  if (!alive() || !active()) return;
   const token=++refreshToken;
+  if (native) refreshAbort?.abort();
+  const controller = native ? new AbortController() : null;
+  refreshAbort = controller;
+  const request = controller ? {signal:controller.signal} : {};
   refreshing = true; $('refreshBtn').disabled = true;
   try {
     const first = gridStart();
     const last = addDays(first, 41);
     const [boardResult,financeResult]=await Promise.allSettled([
-      fetch('/state.php', {headers: {Accept: 'application/json'}, cache: 'no-store', redirect: 'error'}),
-      fetch(`/finance-obligations.php?start=${dateKey(first)}&end=${dateKey(last)}`,{cache:'no-store',redirect:'error'})
+      fetch('/state.php', {headers: {Accept: 'application/json'}, cache: 'no-store', redirect: 'error', ...request}),
+      fetch(`/finance-obligations.php?start=${dateKey(first)}&end=${dateKey(last)}`,{cache:'no-store',redirect:'error',...request})
     ]);
     if(token!==refreshToken)return;
     if(boardResult.status==='rejected')throw Error(t('Unable to load board tasks.'));
@@ -230,8 +246,8 @@ async function refresh() {
       financialError='';
     }catch(error){if(token!==refreshToken)return;financialEvents=[];financialPlans=false;financialError=error.message;}
     const payload = await response.json();if(token!==refreshToken)return;lastStorageRaw = appStorage.getItem(KEY); readBoards(payload.data[KEY]); render();
-  } catch (error) { $('calendarStatus').textContent = error.message; }
-  finally {if(token===refreshToken){refreshing = false; $('refreshBtn').disabled = false;}}
+  } catch (error) { if (alive() && token === refreshToken) $('calendarStatus').textContent = error.message; }
+  finally {if(alive() && token===refreshToken){refreshing = false; $('refreshBtn').disabled = false;}}
 }
 $('todayBtn').addEventListener('click', () => { overdueOnly = false; dayOnly = false; query = ''; $('searchInput').value = ''; selectDay(parseDate(clock().date)); });
 for (const [id, offset] of [['prevBtn', -1], ['nextBtn', 1]]) $(id).addEventListener('click', () => { month = shiftMonth(month, offset); selectedDay = dateKey(month); overdueOnly = false; dayOnly = false; view = 'month'; render(); refresh(); });
@@ -244,14 +260,52 @@ $('refreshBtn').addEventListener('click', refresh);
 let financialRefreshTimer;
 let preference = "";
 const datePreference = () => dates.timezone() + "/" + dates.calendar();
-addEventListener('app-storage-change', () => { try { const nextPreference = datePreference(); if (nextPreference !== preference) { preference = nextPreference; today = clock().date; selectedDay = today; month = monthStart(parseDate(today)); render(); } const raw = appStorage.getItem(KEY); if (raw !== lastStorageRaw) { lastStorageRaw = raw; readBoards(raw); render(); } clearTimeout(financialRefreshTimer);financialRefreshTimer=setTimeout(refresh,250); } catch { $('calendarStatus').textContent = t('Unable to read board tasks. Try refreshing.'); } });
-addEventListener('message', e => { if (e.origin === location.origin && e.source === window.parent && e.data?.type === 'calendar-refresh') refresh(); });
-addEventListener('focus', refresh);
-setInterval(() => { if (document.visibilityState === 'visible') render(); }, 60000);
-try {
-  await window.appStorageReady;
-  preference = datePreference(); today = clock().date; selectedDay = today; month = monthStart(parseDate(today));
-  document.documentElement.dataset.theme = appStorage.getItem('edi_os_theme') || 'dark';
-  lastStorageRaw = appStorage.getItem(KEY); readBoards(lastStorageRaw); render(); await refresh();
-} catch { $('calendarStatus').textContent = t('Unable to load board tasks. Check your connection and refresh.'); }
+function updateVisibleData() {
+  if (!alive() || !active()) return;
+  try {
+    const nextPreference = datePreference();
+    if (nextPreference !== preference) {
+      preference = nextPreference; today = clock().date; selectedDay = today; month = monthStart(parseDate(today));
+    }
+    const raw = appStorage.getItem(KEY);
+    if (raw !== lastStorageRaw) { lastStorageRaw = raw; readBoards(raw); }
+    render();
+  } catch { $('calendarStatus').textContent = t('Unable to read board tasks. Try refreshing.'); }
 }
+addEventListener('app-storage-change', () => {
+  if (!active()) return;
+  updateVisibleData();
+  clearTimeout(financialRefreshTimer);
+  financialRefreshTimer = setTimeout(refresh, 250);
+}, listening());
+if (!native) addEventListener('message', e => { if (e.origin === location.origin && e.source === window.parent && e.data?.type === 'calendar-refresh') refresh(); }, listening());
+addEventListener('focus', refresh, listening());
+const tick = setInterval(() => { if (alive() && active() && document.visibilityState === 'visible') render(); }, 60000);
+function deactivate() {
+  if (!native) return;
+  ++refreshToken;
+  refreshing = false;
+  refreshAbort?.abort();
+  clearTimeout(financialRefreshTimer);
+}
+signal?.addEventListener('abort', () => { deactivate(); clearInterval(tick); }, {once:true});
+let ready = false;
+const initialized = (async () => {
+  try {
+    await window.appStorageReady;
+    if (!alive()) return;
+    ready = true;
+    preference = datePreference(); today = clock().date; selectedDay = today; month = monthStart(parseDate(today));
+    if (!native) document.documentElement.dataset.theme = appStorage.getItem('edi_os_theme') || 'dark';
+    lastStorageRaw = appStorage.getItem(KEY); readBoards(lastStorageRaw); render(); await refresh();
+  } catch { if (alive()) $('calendarStatus').textContent = t('Unable to load board tasks. Check your connection and refresh.'); }
+})();
+return {
+  ready: initialized,
+  activate() { if (ready) { updateVisibleData(); void refresh(); } },
+  deactivate,
+};
+}
+
+const standalone = document.querySelector('[data-lifeos-vue-view="calendar"]');
+if (standalone) await mountCalendar(standalone).ready;

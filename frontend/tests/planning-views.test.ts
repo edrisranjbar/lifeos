@@ -120,14 +120,15 @@ test.each([true,false])('Habittify keeps repeated CSRF-protected Today toggles, 
     vi.stubGlobal('lifeOsPlanningDom', undefined)
     Function(readPublic('assets/vue-dom-fallback.js'))()
   }
-  const sent: {headers: Record<string,string>, body:string}[] = []
+  const sent: {url:string, headers: Record<string,string>, body:string}[] = []
   vi.stubGlobal('fetch', vi.fn(async (url: string, options: RequestInit) => {
-    if (url.includes('toggle')) { const config=options as (RequestInit & {headers:Record<string,string>; body:string}); sent.push(config);return appData({done:JSON.parse(config.body).done}) }
+    if (url.includes('toggle')) { const config=options as (RequestInit & {headers:Record<string,string>; body:string}); sent.push({...config,url});return appData({done:JSON.parse(config.body).done}) }
     if (url.includes('route=habits')) return appData({habits:[habit]})
     if (url.includes('route=categories')) return appData({categories:[{id:2,name:'Health'}]})
     return appData({logs:{}})
   }))
-  await import('../../public_html/habittify/static/app.js')
+  const { mountHabittify } = await import('../../public_html/habittify/static/habittify-controller.mjs')
+  const controller = await mountHabittify(useVue ? document.body : document, {native:useVue})
   await vi.waitFor(() => expect(query('.today-name').textContent).toBe(habit.name))
   expect(query('.today-name').querySelector('em')).toBeNull()
   expect(document.querySelectorAll('#habitTable thead th').length).toBeGreaterThan(28)
@@ -138,9 +139,12 @@ test.each([true,false])('Habittify keeps repeated CSRF-protected Today toggles, 
   if (useVue) expect(checked).toBe(button)
   expect(checked.disabled).toBe(false)
   expect(sent[0].headers['X-CSRF-Token']).toBe('stub-token')
+  expect(sent[0].url).toMatch(/^\/habittify\/api\.php\?route=/)
+  if (useVue) { controller?.deactivate(); controller?.activate() }
   checked.click()
   await vi.waitFor(() => expect(query('.today-check').getAttribute('aria-pressed')).toBe('false'))
   expect(sent).toHaveLength(2)
+  controller?.dispose()
 })
 
 test('Calendar still renders and filters when the Vue bundle is missing', async () => {

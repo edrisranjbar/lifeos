@@ -56,3 +56,7 @@ for i in {1..50}; do
     sleep .2
 done
 node laravel/tests/http-contract.mjs
+
+if [[ "${LIFEOS_TEST_BROWSER:-0}" == 1 ]]; then
+    node frontend/e2e/workspace-laravel.mjs
+fi

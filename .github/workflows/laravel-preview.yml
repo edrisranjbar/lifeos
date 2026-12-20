@@ -18,7 +18,7 @@ permissions:
 jobs:
   contract:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     services:
       mysql:
         image: mysql:8.0
@@ -44,7 +44,13 @@ jobs:
           npm run build --prefix frontend
       - run: composer install --working-dir=laravel --no-interaction --prefer-dist
       - run: find laravel/app laravel/bootstrap laravel/routes -name '*.php' -print0 | xargs -0 -n1 php -l
+      - name: Install Chromium for disposable account smoke tests
+        run: |
+          npm install --prefix "$RUNNER_TEMP/lifeos-browser" --no-audit --no-fund playwright-core@1.65.2
+          node "$RUNNER_TEMP/lifeos-browser/node_modules/playwright-core/cli.js" install --with-deps chromium
       - run: bash laravel/tests/run-http-contract.sh
         env:
           LIFEOS_TEST_VUE_ASSETS: '1'
+          LIFEOS_TEST_BROWSER: '1'
+          LIFEOS_PLAYWRIGHT_MODULE: ${{ runner.temp }}/lifeos-browser/node_modules/playwright-core/index.mjs
           LIFEOS_TEST_DB_PASSWORD: fixture-only-password

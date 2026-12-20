@@ -510,6 +510,12 @@ function handleCardFormSubmit(e) {
   const card = column.cards.find(c => c.id === cardId);
   if (!card) return;
 
+  // The SPA can receive a new board snapshot while a retained draft is open.
+  // Leave editor inputs untouched and do not close the modal on this conflict.
+  if (appStorage.kanbanSnapshotIsCurrent && !appStorage.kanbanSnapshotIsCurrent()) {
+    setCardFormError(window.lifeOsI18n.t('This document changed elsewhere. Copy your edits and reload.'));
+    return;
+  }
   const title = $('cardTitle').value.trim();
   if (!title) {
     setCardFormError('Give the card a title.');

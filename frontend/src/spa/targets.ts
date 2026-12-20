@@ -6,6 +6,7 @@ export type RouteName = typeof routeNames[number]
 export type RouteTarget = { page: RouteName; params: Record<string, string> }
 
 const keys: Partial<Record<RouteName, Record<string, string>>> = {
+  growth: { dimension: 'dimension' },
   todo: { taskId: 'task', task: 'task' },
   goals: { goalId: 'goal', goal: 'goal' },
   kanban: { boardId: 'board', cardId: 'card', board: 'board', card: 'card' },

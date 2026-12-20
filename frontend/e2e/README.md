@@ -41,3 +41,11 @@ after its Node HTTP contract, while its web server is still running. Set the
 same Playwright environment shown above. This optional check exercises the Blade
 sign-in page, authenticated assets, Vue mounting, and Todo persistence across a
 reload. It refuses to run without the fixture's randomized database name.
+
+The same loopback suite also covers the single-document workspace: all ten
+routes, zero navigation frames, shared state and Focus across route changes,
+Calendar card targets, Finance balances, the mobile drawer, and HTML preview
+isolation. For only this part, set `LIFEOS_TEST_SPA_ONLY=1`. Set
+`LIFEOS_TEST_BROWSER=1` when invoking `laravel/tests/run-http-contract.sh` to
+run the authenticated browser smoke test inside that disposable server's
+lifetime; the Laravel HTTP contract workflow enables it.

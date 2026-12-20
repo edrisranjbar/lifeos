@@ -1,4 +1,13 @@
-const $ = (id) => document.getElementById(id);
+// A fresh controller per route root; the same implementation also boots direct URLs.
+async function mountLifeOsNotes(root = document, { signal, active: isActive = () => true } = {}) {
+const native = root !== document;
+const listen = (target, type, callback, options) => {
+  if (!native) return target.addEventListener(type, callback, options);
+  target.addEventListener(type, event => {
+    if (isActive() || type === 'fullscreenchange') callback(event);
+  }, { ...(typeof options === 'boolean' ? { capture: options } : options), signal });
+};
+const $ = (id) => root === document ? document.getElementById(id) : root.querySelector('#' + id);
 
 const KEY = "edi_notes_v1";
 const { t } = window.lifeOsI18n;
@@ -141,14 +150,14 @@ function bindCanvasNavigation() {
   canvas.addEventListener('pointerup', endPan);
   canvas.addEventListener('pointercancel', endPan);
   canvas.addEventListener('lostpointercapture', endPan);
-  document.addEventListener('keydown', e => {
+  listen(document, 'keydown', e => {
     if (e.code !== 'Space' || e.target.closest('input, textarea, select, button, [contenteditable="true"]')) return;
     e.preventDefault(); spaceToPan = true; canvas.classList.add('pan-ready');
   });
-  document.addEventListener('keyup', e => {
+  listen(document, 'keyup', e => {
     if (e.code === 'Space') { spaceToPan = false; canvas.classList.remove('pan-ready'); }
   });
-  window.addEventListener('blur', () => { spaceToPan = false; canvas.classList.remove('pan-ready'); endPan({}); });
+  listen(window, 'blur', () => { spaceToPan = false; canvas.classList.remove('pan-ready'); endPan({}); });
   applyViewport();
 }
 
@@ -306,9 +315,28 @@ function cryptoId() {
   return "n_" + Math.random().toString(36).slice(2) + Date.now().toString(36);
 }
 
-function persist() {
+let acknowledged, pending, saving = false, conflict = false;
+function snapshot() {
+  return JSON.stringify({ notes: state.notes, connections: state.connections, images: state.images, strokes: state.strokes, mind: state.mind });
+}
+async function saveNative() {
+  if (saving || conflict) return;
+  saving = true;
   try {
-    appStorage.setItem(KEY, JSON.stringify({ notes: state.notes, connections: state.connections, images: state.images, strokes: state.strokes, mind: state.mind }));
+    while (pending != null) {
+      const current = pending;
+      acknowledged = await appStorage.writeChecked(KEY, current, acknowledged);
+      if (current === pending) pending = null;
+    }
+  } catch (error) {
+    conflict = !!error?.stateConflict;
+    showToast(t(conflict ? "This document changed elsewhere. Copy your edits and reload." : "Unable to save note."), "error");
+  } finally { saving = false; }
+}
+function persist() {
+  if (native) { pending = snapshot(); void saveNative(); return; }
+  try {
+    appStorage.setItem(KEY, snapshot());
   } catch (e) {
     showToast(t("Unable to save note."), "error");
   }
@@ -421,7 +449,7 @@ function renderAll() {
 }
 
 function syncConnectMode() {
-  for (const el of document.querySelectorAll(".sticky")) {
+  for (const el of root.querySelectorAll(".sticky")) {
     const selected = el.dataset.id === state.connectFrom;
     el.classList.toggle("connect-source", selected);
     el.querySelector(".connect-note")?.setAttribute("aria-pressed", String(selected));
@@ -684,7 +712,7 @@ function renderSticky(note) {
   connectBtn.setAttribute("aria-pressed", "false");
   connectBtn.onclick = () => {
     if (draw.mode) setDrawMode(false);
-    document.querySelectorAll(".sticky.editing").forEach(card => card._exitEdit?.());
+    root.querySelectorAll(".sticky.editing").forEach(card => card._exitEdit?.());
     state.connectFrom = state.connectFrom === note.id ? null : note.id;
     syncConnectMode();
     if (state.connectFrom) showToast(t("Select another note to connect · Esc to cancel"));
@@ -746,7 +774,7 @@ function createNote() {
   persist();
   renderAll();
   // Focus the new note for immediate editing
-  document.querySelector(`.sticky[data-id="${note.id}"]`)?._enterEdit?.();
+  root.querySelector(`.sticky[data-id="${note.id}"]`)?._enterEdit?.();
 }
 
 /* ── Freehand drawing ────────────────────────────────────────── */
@@ -816,7 +844,7 @@ function setDrawMode(on) {
   draw.mode = on;
   if (on) {
     if (state.connectFrom) { state.connectFrom = null; syncConnectMode(); }
-    document.querySelectorAll(".sticky.editing").forEach(card => card._exitEdit?.());
+    root.querySelectorAll(".sticky.editing").forEach(card => card._exitEdit?.());
     draw.erasing = false;
   }
   cancelActiveStroke();
@@ -1354,7 +1382,7 @@ function mindPill(id) {
 
 function mindSelect(id) {
   mindUI.selected = id;
-  for (const el of document.querySelectorAll(".mind-node")) {
+  for (const el of root.querySelectorAll(".mind-node")) {
     el.classList.toggle("selected", el.dataset.id === id);
   }
   syncMapPanel();
@@ -1383,7 +1411,7 @@ function mindRemoveNodes(branch) {
   if (mindUI.selected && doomed.has(mindUI.selected)) mindUI.selected = null;
   if (mindUI.editing && doomed.has(mindUI.editing)) mindUI.editing = null;
   if (!globalThis.lifeOsVue) {
-    for (const el of document.querySelectorAll(".mind-node")) if (doomed.has(el.dataset.id)) el.remove();
+    for (const el of root.querySelectorAll(".mind-node")) if (doomed.has(el.dataset.id)) el.remove();
   }
   if (!state.mind.manual) tidyMind();
   persist();
@@ -1697,7 +1725,7 @@ function setMapMode(on) {
       state.connectFrom = null;
       syncConnectMode();
     }
-    document.querySelectorAll(".sticky.editing").forEach(card => card._exitEdit?.());
+    root.querySelectorAll(".sticky.editing").forEach(card => card._exitEdit?.());
     if (!state.mind.nodes.length) {
       // Walking into an empty map seeds a root in the middle of the view.
       const center = mindViewCenter();
@@ -1876,7 +1904,7 @@ function bindResize(el, note, handle) {
 function bindEdit(el, note, body, preview, format) {
   const enter = () => {
     if (el.classList.contains("secret-locked")) return;
-    document.querySelectorAll(".sticky.editing").forEach(other => {
+    root.querySelectorAll(".sticky.editing").forEach(other => {
       if (other !== el) other._exitEdit?.();
     });
     el.classList.add("editing");
@@ -1970,7 +1998,7 @@ function bindEvents() {
   });
 
   // Screenshots and copied images land straight on the board.
-  document.addEventListener("paste", (e) => {
+  listen(document, "paste", (e) => {
     if (e.target instanceof Element && e.target.closest("textarea, input, [contenteditable='true']")) return;
     const files = Array.from(e.clipboardData?.files || []).filter((file) => file.type.startsWith("image/"));
     if (!files.length) return;
@@ -1994,7 +2022,7 @@ function bindEvents() {
     addImageFiles(e.dataTransfer.files);
   });
 
-  document.addEventListener("keydown", (e) => {
+  listen(document, "keydown", (e) => {
     if (e.key === "Escape" && state.connectFrom) {
       state.connectFrom = null;
       syncConnectMode();
@@ -2055,7 +2083,7 @@ function bindEvents() {
     }
   });
 
-  window.addEventListener("resize", () => {
+  listen(window, "resize", () => {
     renderConnections();
     sizeDrawingLayer();
   });
@@ -2070,13 +2098,23 @@ function showToast(message, kind) {
   showToast._t = setTimeout(() => toast.classList.remove("show"), 1800);
 }
 
-document.addEventListener("DOMContentLoaded", async () => {
+
   await window.appStorageReady;
-  applyTheme();
+  if (signal?.aborted) return;
+  if (!native) applyTheme();
+  if (native) acknowledged = appStorage.getRevision(KEY);
   loadState();
   bindEvents();
   bindCanvasNavigation();
   bindDrawing();
   bindMindMap();
   renderAll();
-});
+
+return { activate() { renderConnections(); sizeDrawingLayer(); }, deactivate() {
+    root.querySelectorAll('.voice-input').forEach(button => button.stopVoiceInput?.());
+  }, dispose() { clearTimeout(showToast._t); } };
+}
+window.mountLifeOsNotes = mountLifeOsNotes;
+if (!document.querySelector('[data-lifeos-vue-view="workspace"]')) {
+  document.addEventListener('DOMContentLoaded', () => mountLifeOsNotes(), { once: true });
+}
