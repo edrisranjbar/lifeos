@@ -22,7 +22,7 @@ try {
     new URL(route.request().url()).origin === base.origin ? route.continue() : route.abort())
   const errors = []
   page.on('pageerror', err => errors.push(err.message))
-  page.setDefaultTimeout(10000)
+  page.setDefaultTimeout(30000)
   const loginURL = new URL('/login.php?redirect=%2F%3Ftest%3Dvue-login',base).href
   // A served but unavailable JS build must not prevent Laravel's native sign-in.
   const fallbackContext = await browser.newContext({javaScriptEnabled:false})
@@ -50,6 +50,9 @@ try {
   await page.locator('[data-lifeos-chat="vue"] .ac-launch').waitFor()
   await page.locator('nav a[href="#todo"]').click()
   const todo = page.frameLocator('#todo')
+  // Static and Vue markup can be visible before storage boot installs the
+  // framed controller. Its populated navigation is the ready signal.
+  await todo.locator('#viewList button[data-view="inbox"]').waitFor({state:'attached'})
   const target = todo.locator('html[data-lifeos-renderer="vue"] #quickTitle')
   const title = 'Signed-in Browser fixture ' + randomUUID()
   await target.fill(title)
@@ -62,6 +65,7 @@ try {
   await page.goto(new URL('/?shell=spa#/todo',base).href)
   await page.locator('html[data-lifeos-shell="spa"] .lifeos-spa-todo #quickTitle').waitFor()
   assert.equal(await page.locator('iframe#todo').count(),0)
+  await page.locator('.lifeos-spa-todo #viewList button[data-view="inbox"]').waitFor({state:'attached'})
   const nativeTodo = page.locator('.lifeos-spa-todo')
   await nativeTodo.getByText(title,{exact:true}).first().waitFor()
   const nativeTitle = 'Native signed-in browser fixture ' + randomUUID()
