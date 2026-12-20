@@ -3,7 +3,9 @@ import { shallowRef, type InjectionKey } from 'vue'
 export type Income = { id:string; name:string; amount:number; dateISO?:string; date?:string }
 export type Expense = { id:string; categoryId:string; desc?:string; amount:number; dateISO?:string; date?:string }
 export type Category = { id:string; label:string; icon?:string; target:number; unlimited?:boolean }
-export type FinanceState = { incomes:Income[]; expenses:Expense[]; categories:Category[] }
+export type FinanceState = { incomes:Income[]; expenses:Expense[]; categories:Category[]; calendarPeriod?: PersianMonth & {calendar:'persian'} }
+export type PersianMonth = {year:number; month:number}
+export type FinancePeriods = Record<string, FinanceState>
 export type LedgerSnapshot = { state:FinanceState; period:string; periods:string[]; currency:string }
 type Action = (...args: never[]) => unknown
 export function createFinanceLedger() {
@@ -17,6 +19,77 @@ export function createFinanceLedger() {
   }
 }
 export const financeLedgerKey: InjectionKey<ReturnType<typeof createFinanceLedger>> = Symbol('Finance ledger route')
+
+const DEFAULT_CATEGORIES = [
+  { id: "food", label: "Food & Drinks", icon: "cart", target: 6000000 },
+  { id: "family", label: "Family", icon: "users", target: 5000000 },
+  { id: "housing", label: "Housing & Construction", icon: "home", target: 5000000 },
+  { id: "work", label: "Work & Growth", icon: "briefcase", target: 2000000 },
+  { id: "project", label: "Project Expenses", icon: "code", target: 5000000 },
+  { id: "saving", label: "Saving & Investment", icon: "wallet", target: 2227196 },
+  { id: "transport", label: "Transportation", icon: "car", target: 500000 },
+  { id: "loans", label: "Loans & Debts", icon: "bank", target: 5000000 },
+  { id: "bills", label: "Bills, Internet, VPN", icon: "wifi", target: 1000000 },
+  { id: "clothing", label: "Clothing", icon: "shirt", target: 1000000 },
+  { id: "charity", label: "Charity & Donation", icon: "heart", target: 500000 },
+  { id: "health", label: "Health & Beauty", icon: "pill", target: 500000 },
+];
+
+const FINANCE_MONTHS = ['فروردین', 'اردیبهشت', 'خرداد', 'تیر', 'مرداد', 'شهریور', 'مهر', 'آبان', 'آذر', 'دی', 'بهمن', 'اسفند'];
+export const financeKeys = {periods:'daramd_periods_v1', selected:'daramd_active_period_v1', legacy:'daramd_v1', obligations:'edi_obligations_v1'} as const
+export const isoLedgerDate = /^\d{4}-\d{2}-\d{2}$/
+export const freshLedger = (): FinanceState => ({ incomes:[], expenses:[], categories: DEFAULT_CATEGORIES.map(category => ({...category})) })
+export function normalizeLedger(value: unknown): FinanceState {
+  const entry = value as Partial<FinanceState> | null
+  const validRecords = <T>(records: T[] | undefined) => Array.isArray(records) ? records.filter(record => record && typeof record === 'object') : []
+  const txn = <T extends Income | Expense>(records: T[] | undefined) => validRecords(records).map(record => {
+    const result = {...record}
+    if (result.dateISO != null && !isoLedgerDate.test(result.dateISO)) delete result.dateISO
+    return result
+  })
+  const categories = validRecords(entry?.categories)
+  return {...entry, incomes:txn(entry?.incomes), expenses:txn(entry?.expenses), categories:categories.length ? categories : freshLedger().categories}
+}
+export function parseFinancePeriods(periods: string | null, legacy: string | null): FinancePeriods {
+  const decoded = JSON.parse(periods || 'null') as FinancePeriods | null
+  if (decoded && typeof decoded === 'object' && !Array.isArray(decoded) && Object.keys(decoded).length) {
+    return Object.fromEntries(Object.entries(decoded).map(([name, ledger]) => [name,normalizeLedger(ledger)]))
+  }
+  return {Current:normalizeLedger(JSON.parse(legacy || 'null'))}
+}
+export function persianMonth(zone: string, date = new Date()): PersianMonth {
+  const values = new Intl.DateTimeFormat('en-US-u-ca-persian',{timeZone:zone,year:'numeric',month:'numeric'}).formatToParts(date)
+  return {year:Number(values.find(value=>value.type==='year')?.value),month:Number(values.find(value=>value.type==='month')?.value)}
+}
+export function monthName(value: PersianMonth) { return `${FINANCE_MONTHS[value.month-1]} ${value.year}` }
+export function findPeriod(periods: FinancePeriods, value: PersianMonth) {
+  return Object.keys(periods).find(name => name === monthName(value) || (periods[name].calendarPeriod?.calendar === 'persian' && periods[name].calendarPeriod?.year === value.year && periods[name].calendarPeriod?.month === value.month))
+}
+export function newPeriod(value: PersianMonth, previous: FinanceState): FinanceState {
+  return {...freshLedger(), categories:previous.categories.map(category => ({...category})), calendarPeriod:{calendar:'persian',...value}}
+}
+export function shiftMonth(value: PersianMonth, delta:number): PersianMonth {
+  const index = value.year * 12 + value.month - 1 + delta
+  return {year:Math.floor(index/12), month:((index%12)+12)%12+1}
+}
+export function parsePeriodName(raw: string): PersianMonth | undefined {
+  const normalized = raw.replace(/[۰-۹]/g, c => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(c))).replace(/[٠-٩]/g, c => String('٠١٢٣٤٥٦٧٨٩'.indexOf(c)))
+  const match = normalized.trim().match(/^(\d{4})\/(\d{1,2})$/)
+  if (!match || Number(match[2]) < 1 || Number(match[2]) > 12) return
+  return {year:Number(match[1]),month:Number(match[2])}
+}
+export function categoryName(label: string) {
+  const text = String(label ?? '').trim()
+  return text.replace(/^(\p{Extended_Pictographic}(?:\uFE0F|\u200D\p{Extended_Pictographic})*)\s*/u, '') || text
+}
+type Payment = { status:string; period:string; expenseId?:string; incomeId?:string }
+export function ledgerPayments(raw: string | null): [string,Payment][] {
+  const decoded = JSON.parse(raw || 'null')
+  return Object.entries(decoded?.decisions ?? {}) as [string,Payment][]
+}
+export function linkedPayment(decisions: [string,Payment][], period: string, id: string, kind: 'income'|'expense') {
+  return decisions.find(([, record]) => record?.status==='paid' && record?.period===period && String(kind==='income' ? record?.incomeId : record?.expenseId)===String(id))
+}
 
 const amount = (v: number) => Number(v) || 0
 export function ledgerSummary(state: FinanceState) {
@@ -34,8 +107,7 @@ export function ledgerSummary(state: FinanceState) {
     if (unlimited) { unlimitedCount++; unlimitedSpent += categorySpent }
     else budget += target
     const remaining = target - categorySpent
-    const label = String(category.label ?? '').trim()
-    const name = label.replace(/^(\p{Extended_Pictographic}(?:\uFE0F|\u200D\p{Extended_Pictographic})*)\s*/u, '') || label
+    const name = categoryName(category.label)
     return {category, name, spent:categorySpent, remaining, unlimited, over:!unlimited && remaining<0, pct:target>0 ? categorySpent / target * 100 : 0}
   })
   const expenses = state.expenses.map((entry, index) => ({entry,index})).sort((a,b) => {

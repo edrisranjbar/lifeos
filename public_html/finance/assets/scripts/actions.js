@@ -364,7 +364,6 @@ function showContextMenu(e, type, id) {
 }
 
 function closeContextMenu() {
-  if (typeof lifeOsNativeLedger !== 'undefined' && lifeOsNativeLedger) return;
   const m = document.getElementById("activeContextMenu");
   if (m) {
     renderLedgerView(m, []);

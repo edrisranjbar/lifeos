@@ -376,7 +376,7 @@ $('obActionForm').onsubmit=async event=>{
 // ── Events ──────────────────────────────────────────────────────────
 function selectTab(dir,focus=false){direction=dir;render();if(focus)$('obTab-'+dir).focus();}
 $('obNew').onclick=openNew;
-document.addEventListener('click',async event=>{
+document.addEventListener('click',event=>{
   const button=event.target.closest('button');
   // Close open "more" menus when clicking elsewhere.
   for(const menu of document.querySelectorAll('.ob-more[open]'))if(!menu.contains(event.target))menu.open=false;
@@ -397,7 +397,6 @@ document.addEventListener('click',async event=>{
       ? window.switchPeriod
       : lifeOsFinanceLedgerBridge.switchPeriod;
     switchLinkedPeriod?.(button.dataset.ledger);
-    if (typeof scope !== 'undefined' && scope.nativeLedger) await scope.afterRender();
     const attr=button.dataset.kind==='income'?'data-income-id':'data-expense-id';
     const row=[...document.querySelectorAll(`[${attr}]`)].find(r=>r.getAttribute(attr)===button.dataset.entry);
     document.querySelectorAll('.ob-expense-highlight').forEach(r=>r.classList.remove('ob-expense-highlight'));

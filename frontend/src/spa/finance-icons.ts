@@ -400,3 +400,12 @@ export const CATEGORY_GLYPH_RULES: [RegExp,string][] = [
   [/charit|donat|zakat|khums|خیریه|صدقه|کمک|زکات|خمس/, "heart"],
   [/health|medic|doctor|pharma|dentist|سلامت|دارو|پزشک|دندان|درمان/, "pill"],
 ]
+
+export const CATEGORY_GLYPH_NAMES = ['cart','users','home','briefcase','code','wallet','car','bank','wifi','shirt','heart','pill','tag']
+export const CATEGORY_GLYPH_LABELS: Record<string,string> = {cart:'Cart',users:'People',home:'Home',briefcase:'Work',code:'Project',wallet:'Savings',car:'Transport',bank:'Loans',wifi:'Bills',shirt:'Clothing',heart:'Charity',pill:'Health',tag:'Other'}
+export function categoryGlyph(category?:{icon?:string;id:string;label:string}) {
+  if (!category) return 'tag'
+  if (category.icon && CATEGORY_GLYPH_NAMES.includes(category.icon)) return category.icon
+  if (Object.hasOwn(CATEGORY_GLYPH_IDS,category.id)) return CATEGORY_GLYPH_IDS[category.id]
+  return CATEGORY_GLYPH_RULES.find(([pattern])=>pattern.test((category.label||category.id).toLowerCase()))?.[1] || 'tag'
+}

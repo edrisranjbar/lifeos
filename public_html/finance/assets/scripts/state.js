@@ -147,7 +147,6 @@ function switchPeriod(periodName) {
 }
 
 function renderPeriodSelector() {
-  if (typeof lifeOsNativeLedger !== 'undefined' && lifeOsNativeLedger) return;
   const select = document.getElementById("periodSelect");
   if (!select) return;
   renderLedgerView(select, [

@@ -1,9 +1,11 @@
 <script setup lang="ts">
-import { computed, inject, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, inject, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import FinanceIcon from './FinanceIcon.vue'
 import FinanceEmpty from './FinanceEmpty.vue'
-import { financeLedgerKey, ledgerSummary, type Category, type Expense, type Income } from './finance-ledger'
-import { CATEGORY_GLYPH_IDS, CATEGORY_GLYPH_RULES, FINANCE_GLYPHS } from './finance-icons'
+import FinanceCharts from './FinanceCharts.vue'
+import { financeLedgerKey, ledgerSummary, type Expense, type Income } from './finance-ledger'
+import { categoryGlyph as icon } from './finance-icons'
+const props = withDefaults(defineProps<{active?:boolean; ready?:boolean; saving?:boolean; message?:string; messageKind?:string; printMeta?:string;highlighted?:{kind:'income'|'expense';id:string;period:string}}>(),{active:true,ready:true,saving:false})
 
 const ledger = inject(financeLedgerKey)!
 const snapshot = ledger.snapshot
@@ -19,13 +21,6 @@ function dateLabel(entry: Expense | Income) {
     if (!Number.isNaN(+value)) return date(value, {day:'numeric',month:'short'})
   }
   return entry.date || '—'
-}
-function icon(category?: Category) {
-  if (!category) return 'tag'
-  if (category.icon && Object.hasOwn(FINANCE_GLYPHS, category.icon)) return category.icon
-  const byId = CATEGORY_GLYPH_IDS[category.id]
-  if (Object.hasOwn(CATEGORY_GLYPH_IDS, category.id)) return byId
-  return CATEGORY_GLYPH_RULES.find(([pattern]) => pattern.test((category.label || category.id).toLowerCase()))?.[1] || 'tag'
 }
 function selectPeriod(event: Event) {
   const input = event.currentTarget as HTMLSelectElement
@@ -66,11 +61,12 @@ onMounted(() => {
   addEventListener('click', clickOutside, {signal:lifetime.signal})
   addEventListener('keydown', escape, {signal:lifetime.signal,capture:true})
 })
+watch(()=>props.active,active=>{if(!active)closeMenu()})
 onBeforeUnmount(() => lifetime.abort())
 </script>
 <template>
 <div class="aurora" aria-hidden="true"><span></span><span></span><span></span></div>
-    <div id="toast" role="status" aria-live="polite"></div>
+    <div id="toast" role="status" aria-live="polite" :class="message ? ['show',messageKind] : []">{{ message }}</div>
 
     <div id="pageRoot" class="page">
       <!-- ═══ HEADER ═══ -->
@@ -82,34 +78,34 @@ onBeforeUnmount(() => lifetime.abort())
             <span data-i18n="Income, spending and budgets in one place. Values in">Income, spending and budgets in one place. Values in</span>
             <span>{{ snapshot.currency }}</span>.
           </p>
-          <div id="printMeta" class="print-only print-meta"></div>
+          <div id="printMeta" class="print-only print-meta">{{ printMeta }}</div>
         </div>
 
         <div class="page-tools">
           <div class="period-nav">
-            <button class="nav-chev" @click="ledger.run('gotoPeriod', -1)" aria-label="Previous period" title="Previous period">
+            <button class="nav-chev" :disabled="!ready||saving" @click="ledger.run('gotoPeriod', -1)" aria-label="Previous period" title="Previous period">
               <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"/></svg>
             </button>
             <label class="period-picker" for="periodSelect">
               <span class="sr-only" data-i18n="Period">Period</span>
-              <select id="periodSelect" :value="snapshot.period" @change="selectPeriod"><option v-for="period in snapshot.periods" :key="period" :value="period">{{ period }}</option><option value="" disabled>────────</option><option value="__create_period__">{{ t('Create period…') }}</option></select>
+              <select id="periodSelect" :disabled="!ready||saving" :value="snapshot.period" @change="selectPeriod"><option v-for="period in snapshot.periods" :key="period" :value="period">{{ period }}</option><option value="" disabled>────────</option><option value="__create_period__">{{ t('Create period…') }}</option></select>
             </label>
-            <button class="nav-chev" @click="ledger.run('gotoPeriod', 1)" aria-label="Next period" title="Next period">
+            <button class="nav-chev" :disabled="!ready||saving" @click="ledger.run('gotoPeriod', 1)" aria-label="Next period" title="Next period">
               <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>
             </button>
           </div>
 
           <div class="tool-group" role="group" aria-label="Ledger tools">
-            <button class="tool-btn" @click="ledger.run('openImportModal')" title="Import Excel" aria-label="Import Excel">
+            <button class="tool-btn" :disabled="!ready||saving" @click="ledger.run('openImportModal')" title="Import Excel" aria-label="Import Excel">
               <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
             </button>
-            <button class="tool-btn" @click="ledger.run('exportToExcel')" title="Export Excel" aria-label="Export Excel">
+            <button class="tool-btn" :disabled="!ready||saving" @click="ledger.run('exportToExcel')" title="Export Excel" aria-label="Export Excel">
               <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
             </button>
-            <button class="tool-btn" @click="ledger.run('printLedger')" title="Print" aria-label="Print">
+            <button class="tool-btn" :disabled="!ready||saving" @click="ledger.run('printLedger')" title="Print" aria-label="Print">
               <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
             </button>
-            <button class="tool-btn" @click="ledger.run('openSettingsModal')" title="Settings" aria-label="Settings">
+            <button class="tool-btn" :disabled="!ready||saving" @click="ledger.run('openSettingsModal')" title="Settings" aria-label="Settings">
               <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
             </button>
           </div>
@@ -147,13 +143,13 @@ onBeforeUnmount(() => lifetime.abort())
             <div>
               <h2 id="incomeHeading" data-i18n="Income streams">Income streams</h2>
             </div>
-            <button class="btn-ghost btn-small" @click="ledger.run('openAddIncomeModal')">
+            <button class="btn-ghost btn-small" :disabled="!ready||saving" @click="ledger.run('openAddIncomeModal')">
               <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
               <span data-i18n="Add income">Add income</span>
             </button>
           </div>
           <div id="incomeList" class="stream-list" role="list">
-            <div v-for="row in snapshot.state.incomes" :key="row.id" :data-income-id="row.id" class="stream-row" role="listitem" @click="showMenu($event,'income',row.id)">
+            <div v-for="row in snapshot.state.incomes" :key="row.id" :data-income-id="row.id" class="stream-row" :class="{'ob-expense-highlight': highlighted?.kind==='income'&&highlighted?.period===snapshot.period&&highlighted?.id===String(row.id)}" role="listitem" @click="showMenu($event,'income',row.id)">
               <div class="stream-main"><span class="stream-name" dir="auto">{{ row.name }}</span><span v-if="row.dateISO" class="stream-date">{{ dateLabel(row) }}</span></div><span class="stream-amount num">{{ fmt(row.amount) }}</span>
               <button type="button" class="row-menu expense-menu-button" :aria-label="t('Income actions')" @click.stop="showMenu($event,'income',row.id)">⋯</button>
             </div>
@@ -168,7 +164,7 @@ onBeforeUnmount(() => lifetime.abort())
               <h2 class="print-only" data-i18n="Expenses">Expenses</h2>
             </div>
             <div class="panel-head-actions">
-              <button class="btn-ghost btn-small" @click="ledger.run('openAddExpenseModal')">
+              <button class="btn-ghost btn-small" :disabled="!ready||saving" @click="ledger.run('openAddExpenseModal')">
                 <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
                 <span data-i18n="Add expense">Add expense</span>
               </button>
@@ -186,7 +182,7 @@ onBeforeUnmount(() => lifetime.abort())
                 </tr>
               </thead>
               <tbody id="txBody">
-                <tr v-for="row in summary.expenses" :key="row.id" class="fade-in" :data-expense-id="row.id" @click="showMenu($event,'expense',row.id)">
+                <tr v-for="row in summary.expenses" :key="row.id" class="fade-in" :class="{'ob-expense-highlight': highlighted?.kind==='expense'&&highlighted?.period===snapshot.period&&highlighted?.id===String(row.id)}" :data-expense-id="row.id" @click="showMenu($event,'expense',row.id)">
                   <td><span class="tx-cat"><FinanceIcon v-if="summary.byCategory.has(row.categoryId)" :glyph="icon(summary.byCategory.get(row.categoryId)?.category)" :size="13" /><span class="tx-cat-name">{{ summary.byCategory.get(row.categoryId)?.name || row.categoryId }}</span></span></td>
                   <td><span class="tx-desc" dir="auto">{{ row.desc || '—' }}</span></td><td><span class="tx-date">{{ dateLabel(row) }}</span></td><td class="num-col"><span class="tx-amount num">{{ fmt(row.amount) }}</span></td>
                   <td><button type="button" class="row-menu expense-menu-button" :aria-label="t('Expense actions')" @click.stop="showMenu($event,'expense',row.id)">⋯</button></td>
@@ -198,6 +194,8 @@ onBeforeUnmount(() => lifetime.abort())
         </section>
       </div>
 
+      <slot name="obligations" />
+
       <!-- ═══ BUDGET ═══ -->
       <section class="panel budget-panel" aria-labelledby="budgetHeading">
         <div class="panel-head">
@@ -205,7 +203,7 @@ onBeforeUnmount(() => lifetime.abort())
             <h2 id="budgetHeading" data-i18n="Budget">Budget</h2>
             <p class="panel-note" data-i18n="Monthly limits per category. Adjust them at any time.">Monthly limits per category. Adjust them at any time.</p>
           </div>
-          <button class="btn-ghost btn-small" @click="ledger.run('openAddBudgetModal')">
+          <button class="btn-ghost btn-small" :disabled="!ready||saving" @click="ledger.run('openAddBudgetModal')">
             <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
             <span data-i18n="Add category">Add category</span>
           </button>
@@ -244,25 +242,7 @@ onBeforeUnmount(() => lifetime.abort())
         </table>
       </section>
 
-      <!-- ═══ ANALYTICS ═══ -->
-      <div class="analytics-section">
-        <section class="panel chart-panel" aria-labelledby="incomeChartHeading">
-          <div class="panel-head">
-            <h2 id="incomeChartHeading" data-i18n="Income breakdown">Income breakdown</h2>
-          </div>
-          <div class="chart-wrap">
-            <canvas id="incomeChart"></canvas>
-          </div>
-        </section>
-        <section class="panel chart-panel" aria-labelledby="spendChartHeading">
-          <div class="panel-head">
-            <h2 id="spendChartHeading" data-i18n="Spending by category">Spending by category</h2>
-          </div>
-          <div class="chart-wrap chart-wrap-tall">
-            <canvas id="spendChart"></canvas>
-          </div>
-        </section>
-      </div>
+      <FinanceCharts :state="snapshot.state" :currency="snapshot.currency" :t="t" />
 
       <footer class="page-footer screen-only">
         <span class="page-note" data-i18n="Your ledger is saved in MySQL on this server.">Your ledger is saved in MySQL on this server.</span>
