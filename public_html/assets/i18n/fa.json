@@ -1156,6 +1156,8 @@
   "{words} words · {characters} characters": "{words} واژه · {characters} نویسه",
   "Ln {line}, Col {column}": "خط {line}، ستون {column}",
   "Save failed": "ذخیره ناموفق",
+  "Task completed": "کار انجام شد",
+  "Task deleted": "کار حذف شد",
   "Save conflict. Your edits are still here.": "تعارض در ذخیره. ویرایش‌های شما هنوز اینجا هستند.",
   "Save failed. Select to retry.": "ذخیره ناموفق بود. برای تلاش دوباره انتخاب کنید.",
   "Saving…": "در حال ذخیره…",
