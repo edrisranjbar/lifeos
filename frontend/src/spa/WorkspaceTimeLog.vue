@@ -151,8 +151,9 @@ onBeforeUnmount(()=>{life.abort();clearInterval(tick);dialog.value?.close()})
     </Teleport>
   </template>
   <Teleport to="body">
-    <dialog ref="dialog" class="log-dialog" aria-labelledby="log-heading" :data-lifeos-draft="form||busy?'':undefined" @close="closed" @cancel.prevent="close">
-      <header class="log-actions"><h2 id="log-heading">{{ t('Time log') }}</h2><button type="button" :disabled="busy" @click="close">{{ t('Close') }}</button></header>
+    <dialog ref="dialog" class="log-dialog workspace-log-dialog" aria-labelledby="log-heading" :data-lifeos-draft="form||busy?'':undefined" @close="closed" @cancel.prevent="close">
+      <header class="log-dialog-heading"><h2 id="log-heading">{{ t('Time log') }}</h2><button type="button" :disabled="busy" @click="close">{{ t('Close') }}</button></header>
+      <section class="log-dialog-body">
       <p class="log-notice" role="status">{{ error }}</p>
       <template v-if="form">
         <h3>{{ t(form.kind==='switch'?'Switch activity':'Edit activity') }}</h3>
@@ -183,6 +184,95 @@ onBeforeUnmount(()=>{life.abort();clearInterval(tick);dialog.value?.close()})
           </details>
         </details>
       </template>
+      </section>
     </dialog>
   </Teleport>
 </template>
+
+<style scoped>
+.log-dialog.workspace-log-dialog {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  inline-size: min(36rem, calc(100vw - 2rem));
+  block-size: fit-content;
+  max-block-size: calc(100dvh - 2rem);
+  padding: 0;
+  border: 1px solid var(--border-strong, var(--border));
+  border-radius: 1rem;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  overflow: hidden;
+  box-shadow: 0 18px 56px rgb(0 0 0 / 32%);
+}
+.log-dialog.workspace-log-dialog[open] { display: flex; flex-direction: column; }
+.workspace-log-dialog::backdrop { background: rgb(0 0 0 / 54%); }
+.workspace-log-dialog .log-dialog-heading {
+  flex: none;
+  padding: .8rem 1rem;
+  border-block-end: 1px solid var(--border);
+}
+.log-dialog-heading h2 { font-size: 1.125rem; line-height: 1.3; }
+.log-dialog-body {
+  min-block-size: 0;
+  min-inline-size: 0;
+  padding: 1rem;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.workspace-log-dialog button {
+  max-inline-size: 100%;
+  min-block-size: 44px;
+  padding: .45rem .75rem;
+  border: 1px solid var(--border);
+  border-radius: .55rem;
+  background: var(--surface-2);
+  color: var(--text);
+  font: inherit;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.workspace-log-dialog button.log-primary { background: var(--accent); color: var(--bg); font-weight: 700; }
+.workspace-log-dialog button.log-delete { color: var(--danger, #dc5555); }
+.workspace-log-dialog button:disabled { opacity: .55; cursor: default; }
+.workspace-log-dialog :is(button,input,select,summary):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.workspace-log-dialog .log-running {
+  padding: .8rem;
+  margin-block: 0 .75rem;
+  border: 1px solid var(--border);
+  border-radius: .625rem;
+  background: var(--surface-2);
+  color: var(--text);
+}
+.log-running strong { flex: none; font-variant-numeric: tabular-nums; }
+.workspace-log-dialog .log-form { gap: .75rem; }
+.workspace-log-dialog .log-form label {
+  display: grid;
+  min-inline-size: 0;
+  margin: 0;
+  font: inherit;
+}
+.workspace-log-dialog .log-form :is(input, select) {
+  box-sizing: border-box;
+  inline-size: 100%;
+  min-block-size: 44px;
+}
+.workspace-log-dialog summary { padding-block: .3rem; }
+.workspace-log-dialog .log-day { margin-block-start: .4rem; }
+.workspace-log-dialog .log-rows li + li { border-block-start: 1px solid var(--border); }
+.workspace-log-dialog .log-rows li { padding-block: .45rem; }
+.workspace-log-dialog .log-notice:not(:empty) { margin-block: 0 .75rem; color: var(--danger, #dc5555); }
+@media (max-width: 480px) {
+  .log-dialog.workspace-log-dialog {
+    inline-size: calc(100vw - 1rem);
+    max-block-size: calc(100dvh - 1rem);
+  }
+  .workspace-log-dialog .log-rows li { align-items: flex-start; }
+  .workspace-log-dialog .log-rows .log-actions { flex: 0 1 auto; justify-content: flex-start; }
+}
+</style>

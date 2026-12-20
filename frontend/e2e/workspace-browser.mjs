@@ -203,6 +203,30 @@ async function fixturePage(opts = {}) {
   return {context,page,errors}
 }
 const assertNoErrors = (list, label) => assert.deepEqual(list,[],label)
+async function timeLogLayout(page) {
+  const box = await page.locator('dialog.log-dialog[open]').evaluate(dialog => {
+    const body = dialog.querySelector('.log-dialog-body')
+    const header = dialog.querySelector('.log-dialog-heading')
+    const close = header?.querySelector('button')
+    const rect = dialog.getBoundingClientRect()
+    const style = getComputedStyle(dialog)
+    const surface = document.createElement('span')
+    surface.style.backgroundColor = 'var(--surface)'
+    dialog.append(surface)
+    const expectedBackground = getComputedStyle(surface).backgroundColor
+    surface.remove()
+    return {
+      centered: Math.abs(rect.left + rect.width / 2 - innerWidth / 2) <= 2,
+      fits: rect.left >= 0 && rect.right <= innerWidth && rect.top >= 0 && rect.bottom <= innerHeight,
+      noHorizontalScroll: body && body.scrollWidth <= body.clientWidth + 1,
+      separateScroll: body && getComputedStyle(body).overflowY === 'auto' && getComputedStyle(header).flexShrink === '0',
+      tapTarget: close && close.getBoundingClientRect().height >= 44,
+      themed: style.backgroundColor === expectedBackground && style.backgroundColor !== 'rgba(0, 0, 0, 0)',
+    }
+  })
+  assert.deepEqual(box,{centered:true,fits:true,noHorizontalScroll:true,separateScroll:true,tapTarget:true,themed:true})
+}
+
 
 try {
   {
@@ -235,6 +259,7 @@ try {
     const vueTime = p.locator('dialog.log-dialog')
     const priorTime = entries.length
     await p.locator('.log-nav').click()
+    await timeLogLayout(p)
     await vueTime.getByRole('button',{name:'Start logging',exact:true}).click()
     await vueTime.getByRole('button',{name:'Stop',exact:true}).click()
     await vueTime.getByRole('button',{name:'Start logging',exact:true}).waitFor()
@@ -460,6 +485,13 @@ try {
     language = 'fa'
     await nativeMobile.page.goto(base+'/#/dashboard')
     await wait(() => document.documentElement.lang === 'fa' && document.documentElement.dir === 'rtl',null,nativeMobile.page)
+    await nativeMobile.page.locator('.log-overview .log-actions button').click()
+    await timeLogLayout(nativeMobile.page)
+    // Use the real root theme hook to exercise the teleported dialog under both palettes.
+    await nativeMobile.page.evaluate(() => { document.documentElement.dataset.theme = 'light' })
+    await timeLogLayout(nativeMobile.page)
+    await nativeMobile.page.keyboard.press('Escape')
+    await nativeMobile.page.locator('dialog.log-dialog').waitFor({state:'hidden'})
     await nativeMobile.page.locator('.mobile-menu-toggle').click()
     await nativeMobile.page.locator('#mobile-navigation a[href="#todo"]').click()
     await nativeMobile.page.locator('#mobile-navigation').waitFor({state:'hidden'})
