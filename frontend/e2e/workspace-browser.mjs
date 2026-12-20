@@ -635,9 +635,15 @@ try {
     await goals.locator('#wizardSubmit').click()
     await goals.getByRole('button',{name:'Open goal: Vue SMART browser fixture'}).press('Enter')
     await goals.getByRole('spinbutton',{name:'Current value for Study hours'}).fill('5')
+    const finishedGoal = p.waitForResponse(response => {
+      if (!response.url().endsWith('/state.php') || response.request().method() !== 'PUT') return false
+      const {key,value} = response.request().postDataJSON()
+      return key === 'edi_goals_v1' && JSON.parse(value).goals.some(goal =>
+        goal.title === 'Vue SMART browser fixture' && goal.measures?.[0]?.current === 5)
+    })
     await goals.getByRole('spinbutton',{name:'Current value for Study hours'}).press('Tab')
     await goals.getByText('50%',{exact:true}).last().waitFor()
-    await goals.and(p.locator('[data-lifeos-draft]')).waitFor({state:'detached'})
+    assert.ok((await finishedGoal).ok())
     const completedMeasure = JSON.parse(state.get('edi_goals_v1')).goals.find(goal => goal.title === 'Vue SMART browser fixture')
     assert.equal(completedMeasure.measures[0].current,5)
     await goals.locator('#closeDetail').click()
