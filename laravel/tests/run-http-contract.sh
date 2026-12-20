@@ -66,6 +66,7 @@ for i in {1..50}; do
 done
 if [[ "$mode" == --browser-only ]]; then
     node frontend/e2e/workspace-laravel.mjs
+    node frontend/e2e/kanban-laravel.mjs
 else
     node laravel/tests/http-contract.mjs
 fi
