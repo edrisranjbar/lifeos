@@ -262,7 +262,10 @@ button svg, .search-field svg, .empty-icon svg { width: 16px; height: 16px; flex
 .sticky .sticky-voice-input { display: none; position: absolute; top: 48px; inset-inline-end: 14px; z-index: 3; width: 28px; height: 28px; }
 .sticky.editing .sticky-voice-input { display: grid; }
 .sticky .resize-handle, .board-image .resize-handle { position: absolute; right: 0; bottom: 0; width: 18px; height: 18px; border-bottom-right-radius: 14px; cursor: nwse-resize; background: linear-gradient(135deg, transparent 0 55%, rgba(0, 0, 0, .25) 55% 62%, transparent 62% 72%, rgba(0, 0, 0, .25) 72% 79%, transparent 79%); touch-action: none; opacity: 0; transition: opacity 120ms ease; }
-.sticky:hover .resize-handle, .sticky.editing .resize-handle, .sticky.resizing .resize-handle,
+.sticky .resize-help { position: absolute; inset: auto 8px 22px; z-index: 1; margin: 0; padding: 6px 8px; border-radius: 6px; background: var(--paper); color: var(--ink); font-size: 11px; line-height: 1.4; pointer-events: none; }
+.sticky .resize-handle { padding: 0; border: 0; }
+.sticky .resize-handle:focus-visible, .sticky .markdown-preview:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
+.sticky:hover .resize-handle, .sticky.editing .resize-handle, .sticky.resizing .resize-handle, .sticky .resize-handle:focus-visible,
 .board-image:hover .resize-handle, .board-image.resizing .resize-handle { opacity: 1; }
 .board-image.resizing { cursor: nwse-resize; user-select: none; }
 

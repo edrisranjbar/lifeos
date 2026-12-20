@@ -1216,6 +1216,8 @@
   "Connect this note to another": "پیوند این یادداشت به دیگری",
   "Select another note to connect · Esc to cancel": "یادداشت دیگری را برای پیوند انتخاب کنید · گریز برای انصراف",
   "Delete note": "حذف یادداشت",
+  "Press Enter to resize with the keyboard.": "برای تغییر اندازه با صفحه‌کلید، اینتر را بزنید.",
+  "Use arrow keys to resize. Press Enter to save or Escape to cancel.": "با کلیدهای جهت‌نما اندازه را تغییر دهید. برای ذخیره اینتر و برای لغو Escape را بزنید.",
   "Resize note": "تغییر اندازه یادداشت",
   "Resize": "تغییر اندازه",
   "Delete this note?": "این یادداشت حذف شود؟",
