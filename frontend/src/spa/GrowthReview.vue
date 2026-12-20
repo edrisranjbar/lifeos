@@ -67,7 +67,7 @@ defineExpose({open,close,clearDraft})
 <form id="reviewForm" :data-lifeos-draft="count ? '' : undefined" :inert="busy" @submit.prevent="submit">
   <header class="review-modal-heading"><div><span class="eyebrow">{{ t('PAUSE · REFLECT · RESET') }}</span><h2 id="reviewHeading">{{ t('Life review') }}</h2></div><button type="button" class="review-close" data-close :aria-label="t('Close review and keep draft')" @click="$emit('close')">✕</button></header>
   <div class="review-modal-layout">
-    <aside class="review-sidebar"><div class="review-sidebar-caption"><strong id="reviewPosition">{{ digits(String(step+1).padStart(2,'0')) }}</strong><span>/ {{ digits('08') }} {{ t('steps') }}</span></div>
+    <aside class="review-sidebar"><div class="review-sidebar-caption"><strong id="reviewPosition">{{ digits(String(step+1).padStart(2,'0')) }}</strong><span>{{ t('/ 08 steps') }}</span></div>
       <nav id="reviewStepNav" :aria-label="t('Life review steps')">
         <button v-for="(name,i) in steps" :key="i" type="button" :data-review-step="i" :aria-label="t('Step {number}: {name}',{number:number(i+1),name})" :aria-current="i===step?'step':'false'" :class="{'has-note':i>0 && i<final && hasNote(dimensions[i-1].id)}" @click="selectStep(i)">
           <span class="review-step-number">{{ i>0 && i<final && i!==step && hasNote(dimensions[i-1].id) ? '✓' : number(i+1) }}</span><span>{{ name }}</span>
