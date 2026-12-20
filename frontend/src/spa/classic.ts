@@ -1,10 +1,7 @@
-// Some route controllers still depend on narrow, established classic-script
-// APIs. Never use a query parameter or content record to construct a URL here.
+// Only shared, framework-neutral browser functions and explicitly named vendors.
 const loaded = new Map<string, Promise<void>>()
 const sameOrigin = new Set([
   '/assets/goal-progress.js', '/assets/record-uuid.js', '/assets/voice-input.js',
-  '/assets/vue-dom-fallback.js',
-  '/notes/static/app.js', '/notepad/static/app.js', '/notepad/static/history.js',
 ])
 
 export function loadClassicScript(src: string): Promise<void> {

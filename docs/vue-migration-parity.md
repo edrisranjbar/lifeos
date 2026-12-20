@@ -1,28 +1,40 @@
-# Remaining Vue migration and release gates
+# Single-document Vue workspace: verification and rollout
 
-The single-document workspace is still opt-in at `/?shell=spa#/dashboard`.
-A route appearing inside the Vue shell is not evidence that its controls,
-rendering and editor state are owned by Vue. The standard workspace and
-`?ui=legacy` remain rollback paths; do not remove them during these ports.
-Plain JavaScript that does not own UI (date calculation, record normalization,
-HTTP and storage/revision handling), and scoped browser integrations (native
-dialogs, speech, files, and the isolated HTML preview) do not need to be
-rewritten just to change their file extensions.
+Open `/?shell=spa#/dashboard` in an authenticated development or staging
+instance to use the single-document workspace. All ten tools, Overview, Focus,
+time logging, due alerts, mobile navigation, and chat now render and handle
+their interactions in Vue. Sign-in uses Vue with an intentional Blade form
+fallback. The framed workspace and `?ui=legacy` remain rollback paths during
+rollout; the Notepad HTML preview is intentionally isolated in a sandboxed
+content iframe.
 
-| Surface | Migration status | Coverage required for cutover |
-| --- | --- | --- |
-| Sign-in | Vue UI. Laravel still handles sessions, CSRF, passwords, throttling and redirects. The native form is an intentional accessibility and asset-loss fallback. | Successful and failed sign-in, intended redirects, disabled/missing JS, anonymous access limited to the sign-in asset. |
-| Todo, Habittify, Settings | Vue-owned SPA route UI and drafts, with existing data/API contracts. | CRUD, retaining unsaved work, conflicts, roles, translations and actual signed-in storage. |
-| Calendar, Growth | Vue SPA routes. | All deep links, default and explicit Growth dimensions across Back/Forward, review drafts, calendar mode changes and export. |
-| Notepad | Vue SPA route. | Tabs, history, local/remote conflict, HTML sandbox, speech support and save/reload. |
-| Kanban | Board editor moved into Vue; existing board/card controller, drag/drop, uploads, labels/checklists and card dialogs are not yet fully ported. | Preserve linked-card navigation, independent drafts, permissions, revision guards and attachments. |
-| Goals | Existing Vue widgets are still orchestrated by the legacy UI controller. | Wizard and all progress, cadence, habit connections, exports and draft cases. |
-| Notes | Legacy editor/controller remains in the SPA. | Rich text, mind maps, files, export, search and revision conflicts. |
-| Finance | Ledger period, rows, budget totals and row menu are Vue-owned; dialogs, obligations and import/export still use scoped legacy controllers. | Payment linking and periods, amounts, charts, Excel, export and editable transactions. |
+Do not rewrite pure date/scoring/normalization functions, the shared storage and
+revision queue, or standard browser capabilities (such as native dialogs, Canvas,
+audio, clipboard, and speech recognition) just to change languages. The active
+Vue workspace should not request the rollback UI controllers. The browser test
+checks this as well as the absence of workspace-navigation iframes.
 
-Do not claim the migration complete or make the new SPA the default until the
-remaining UI controllers are removed from the normal SPA path and the build,
-frontend tests, Chromium functional suite and authenticated Laravel contract
-pass. Keep specialist upload/export/chart/speech and mobile keyboard testing
-separate from the general navigation smoke test. Keep prior hashed assets
-available during cutover so open tabs can finish saving.
+## Verification matrix
+
+| Surface | Critical parity checks |
+| --- | --- |
+| Sign-in | Vue, native no-JavaScript POST, failed attempts, intended redirects, CSRF, throttling, and only the single login asset anonymously available. |
+| Todo, Goals, Habittify | Record CRUD, keyboard and dialogs, challenge linkage, retained drafts, server revision conflicts, canonical reload. |
+| Calendar, Growth, Overview | Search and schedule, theme/RTL/mobile layout, exact card/payment links, browser Back for the default Growth dimension, plan and review drafts. |
+| Finance | Exact currency/amounts, budgets, category keyboard picker, parked forms, period and ledger links, historical payments, read/write safety and workbook import/export. |
+| Kanban | Board and list CRUD, drag/drop, exact deep links and independent drafts, checklists/comments, attachment download, cross-board move and conversion to a Goal. |
+| Notes, Notepad | Sticky cards, links, world-coordinate drawing/images, mind maps, history, conflict-aware saves and sandboxed HTML. |
+| Focus, time logging, Due and settings | Start/pause/complete across navigation, sound playlist, logged totals/CSRF, local notification preference, user/credential actions, language reload guard. |
+| Overview extras | Current metrics, saved Growth summary, temperature/forecast/tide, safe mailbox links and explicit digest generation. |
+
+First run the build, static fallback sync check, frontend and Node tests, and
+Chromium fixture. Separately run the authenticated Laravel HTTP and Chromium
+fixture using a disposable database. Do not exercise mutations using real
+accounts or real attachments in automated checks. The Finance ledger’s existing
+multi-client limitation is documented in [Finance compatibility](vue-finance.md).
+
+Production remains on the existing default until staging checks exercise actual
+browser/device permissions, external mail/weather providers, audio, XLSX/print,
+and realistic authenticated multi-device editing. Keep previous hashed chunks
+available through rollout; publish dependencies before the entry. Review staging
+performance and keep rollback at hand before switching production defaults.

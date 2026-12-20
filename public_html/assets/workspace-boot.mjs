@@ -1,8 +1,9 @@
 const query = new URLSearchParams(location.search);
 let spa = false;
+await window.appStorageReady;
 if (query.get('shell') === 'spa' && query.get('ui') !== 'legacy') {
   try {
-    const {mountSpa} = await import('/assets/vue-spa/entry.js?v=all-2');
+    const {mountSpa} = await import('/assets/vue-spa/entry.js?v=vue-native-1');
     await mountSpa();
     spa = true;
   } catch {
@@ -20,5 +21,5 @@ if (!spa) {
 }
 // The asynchronous bundle can replace parser markup after the locale loaded.
 await window.appStorageReady;
-window.lifeOsI18n?.apply(document);
-await import('./os.js?v=spa-all-2');
+if (!spa) window.lifeOsI18n?.apply(document);
+if (!spa) await import('./os.js?v=spa-all-2');

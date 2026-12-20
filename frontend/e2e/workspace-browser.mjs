@@ -427,6 +427,14 @@ try {
     linkedPaymentFixture = true
     const pilot = await fixturePage({viewport:{width:1366,height:900}})
     const p = pilot.page
+    const requestedLegacyUI = []
+    p.on('request', request => {
+      const url = new URL(request.url())
+      if (url.origin === new URL(base).origin &&
+          (/^\/assets\/(?:os|dashboard|due-alerts|mobile-nav|focus-audio|weather|mail-card|growth-overview)\.js$/.test(url.pathname) ||
+           /^\/assets\/(?:overview-planner|time-log|assistant-chat)\.mjs$/.test(url.pathname) ||
+           /^\/(?:growth|finance|habittify|todo|kanban|calendar|goals|notes|notepad|settings)\/.*(?:app|controller)\.[mj]s$/.test(url.pathname))) requestedLegacyUI.push(url.pathname)
+    })
     const nav = id => p.locator(`.os-nav nav a[href="#${id}"]`)
     const selected = id => p.locator(`html[data-workspace-page="${id}"]`)
     const native = id => p.locator(`[data-lifeos-native-route="${id}"]`)
@@ -435,6 +443,14 @@ try {
     assert.equal(new URL(p.url()).hash,'#/focus')
     await p.locator('#start').click()
     await p.locator('#start').getByText('Pause',{exact:true}).waitFor()
+    const vueTime = p.locator('dialog.log-dialog')
+    const priorTime = entries.length
+    await p.locator('.log-nav').click()
+    await vueTime.getByRole('button',{name:'Start logging',exact:true}).click()
+    await vueTime.getByRole('button',{name:'Stop',exact:true}).click()
+    await vueTime.getByRole('button',{name:'Start logging',exact:true}).waitFor()
+    assert.equal(entries.length,priorTime+1)
+    await vueTime.getByRole('button',{name:'Close',exact:true}).click()
     await nav('todo').click()
     const todo = p.locator('.lifeos-spa-todo')
     await todo.locator('#quickTitle').waitFor()
@@ -630,6 +646,7 @@ try {
     assert.match(await pad.locator('#notepadInput').inputValue(),/Private fixture preview/)
     assert.equal(await p.locator(frames).count(),0)
     report('Native calendar deep link, Settings dialog, parked note draft, and isolated HTML preview pass')
+    assert.deepEqual(requestedLegacyUI,[],'the Vue SPA requested a rollback UI script')
     assertNoErrors(pilot.errors,'SPA pilot')
     await pilot.context.close()
     report('SPA: no Todo frame, alias + Back/Forward, retained draft, one save, kept Focus, stale write stops')

@@ -1,6 +1,6 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
-import { addDays } from '../../../public_html/assets/due-alerts.js'
+import { addDays } from '../../../public_html/assets/due-alerts-model.mjs'
 import { overviewEntries, plannerMatches } from '../../../public_html/assets/overview-planner-model.mjs'
 import OverviewPlanCard from './OverviewPlanCard.vue'
 

@@ -44,7 +44,7 @@ Before deployment on staging, also run the workflows that depend on local provid
 The existing framed Vue workspace is still the default during rollout. Build
 the frontend and open `/?shell=spa#/dashboard` on your authenticated local or
 staging instance. Overview, Focus and all ten workspace tools mount in one Vue
-document. Each tool's controller and CSS load when first visited, and the tool
+document. Each tool's Vue component and scoped CSS load when first visited, and the tool
 stays mounted while parked so its local edits and selection survive. The only
 planned remaining content frame is the isolated Notepad HTML preview. It is
 not a navigation frame, and the preview's sandbox and content policy are kept.
@@ -77,9 +77,10 @@ the editor's draft instead of silently replaying behind a newer revision.
 
 Laravel authentication, document contracts, attachments and database schema
 stay as they are. Native routes reuse the existing application APIs and shared
-storage queue. Some specialist controllers are adapted around existing Vue
-views rather than rewritten; route-scoped styles and lifecycle checks keep
-them separate. New route code belongs in `frontend/src/spa`; add navigation
+storage queue. Workspace presentation and interaction state are Vue-owned; existing
+framework-neutral data helpers and browser services are reused. The legacy shell
+and direct-page controllers remain available only in the explicit rollout or
+rollback paths. New route code belongs in `frontend/src/spa`; add navigation
 targets in `targets.ts`, and do not load route CSS or listeners at shell boot.
 
 Publish hashed chunks under `public_html/assets/vue-spa/` alongside the framed
@@ -94,3 +95,5 @@ Language changes still reload the workspace to apply direction and translate
 every tool. The SPA refuses to reload while a retained editor has an unsubmitted,
 pending, or conflicted draft, and it rechecks after the shared write queue drains.
 Return to the editor and finish or close the draft before trying again.
+
+See the [Vue migration parity matrix](vue-migration-parity.md) for staging coverage.

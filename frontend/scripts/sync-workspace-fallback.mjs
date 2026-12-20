@@ -9,7 +9,7 @@ for (const file of readdirSync(views).filter(file => file.endsWith('.vue'))) {
   const template = markup.match(/^<template>\n([\s\S]*)\n<\/template>\s*$/m)?.[1]
   if (!template || /<script(?:\s|>)/i.test(template)) throw new Error(`Invalid view: ${file}`)
   // Use only the static page and an initial Overview route for rollback.
-  const fallback = template.replace(/<slot name="[a-z]+">([\s\S]*?)<\/slot>/g, '$1').replace(/ :hidden="activeRoute !== '([^']+)'"/g,
+  const fallback = template.replace(/<slot name="[a-z-]+">([\s\S]*?)<\/slot>/g, '$1').replace(/<slot name="[a-z-]+"\s*\/>/g, '').replace(' :style="focusScene"','').replace(/ :hidden="activeRoute !== '([^']+)'"/g,
     (_, route) => route === 'dashboard' ? '' : ' hidden')
   const fileUrl = new URL(name === 'workspace' ? 'index.html' : `${name}/index.html`, publicRoot)
   const html = readFileSync(fileUrl, 'utf8')

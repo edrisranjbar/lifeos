@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, ref } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 
 const choices = [
   ['default','Classic'], ['mint','Mint'], ['ocean','Ocean'],
@@ -7,29 +7,34 @@ const choices = [
 ] as const
 
 export interface BoardInput { id: string; name: string; description: string; background: string }
-const props = defineProps<{ apply(value: BoardInput, remove: boolean): boolean; t(value: string): string }>()
+const props = defineProps<{ apply(value: BoardInput, remove: boolean): Promise<boolean>; t(value: string): string; active:boolean; pending:boolean; error:string }>()
 const dialog = ref<HTMLDialogElement>()
 const nameField = ref<HTMLInputElement>()
+const shown = ref(false)
 const fields = ref<BoardInput>({ id:'',name:'',description:'',background:'default' })
 const title = computed(() => fields.value.id ? props.t('Edit Board') : props.t('New Board'))
+async function show() {
+  await nextTick()
+  if (props.active && shown.value && dialog.value?.isConnected && !dialog.value.open) dialog.value.showModal()
+}
 async function open(value: BoardInput) {
   fields.value = { ...value, background: choices.some(([id]) => id === value.background) ? value.background : 'default' }
-  await nextTick()
-  if (dialog.value?.isConnected && !dialog.value.open) {
-    dialog.value.showModal()
-    nameField.value?.focus()
-  }
+  shown.value=true
+  await show()
+  nameField.value?.focus()
 }
-function close() { dialog.value?.close() }
-function apply(remove: boolean) {
-  if (props.apply({...fields.value},remove)) close()
+function close() { if(props.pending)return;shown.value=false;dialog.value?.close() }
+async function apply(remove: boolean) {
+  if (props.pending)return
+  if (await props.apply({...fields.value},remove)) close()
 }
+watch(()=>props.active,active=>{if(active)void show();else dialog.value?.close()})
 defineExpose({open})
 </script>
 
 <template>
-  <dialog ref="dialog" class="board-modal" id="boardModal" aria-labelledby="boardModalTitle" @click.self="close">
-    <form class="board-form" id="boardForm" method="dialog" @submit.prevent="apply(false)">
+  <dialog ref="dialog" class="board-modal" id="boardModal" aria-labelledby="boardModalTitle" :data-lifeos-draft="shown?'':undefined" @cancel.prevent="close" @click.self="close">
+    <form class="board-form" :aria-busy="pending" id="boardForm" method="dialog" @submit.prevent="apply(false)">
       <div class="modal-header">
         <h3 id="boardModalTitle">{{ title }}</h3>
         <button type="button" class="icon-btn modal-close" id="closeBoardModal" :aria-label="t('Close')" :title="t('Close')" @click="close">×</button>
@@ -52,9 +57,10 @@ defineExpose({open})
           </label>
         </div>
       </fieldset>
-      <div class="modal-actions">
-        <button type="button" class="btn-ghost btn-danger" id="deleteBoardBtn" :hidden="!fields.id" @click="apply(true)">{{ t('Delete Board') }}</button>
-        <button type="submit" class="btn-primary">{{ t('Save') }}</button>
+      <p v-if="error" role="alert">{{ error }}</p>
+        <div class="modal-actions">
+        <button type="button" class="btn-ghost btn-danger" id="deleteBoardBtn" :hidden="!fields.id" :disabled="pending" @click="apply(true)">{{ t('Delete Board') }}</button>
+        <button type="submit" class="btn-primary" :disabled="pending">{{ t('Save') }}</button>
       </div>
     </form>
   </dialog>

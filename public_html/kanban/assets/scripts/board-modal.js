@@ -4,7 +4,6 @@ function openBoardModal(boardId = null) {
   if (boardId && typeof boardId === 'object') boardId = null;
   if (boardId && typeof boardId !== 'string') boardId = null;
 
-  if (appStorage.kanbanOpenBoardEditor) return appStorage.kanbanOpenBoardEditor(boardId);
   const modal = $('boardModal');
   if (boardId) {
     const board = getBoard(boardId);

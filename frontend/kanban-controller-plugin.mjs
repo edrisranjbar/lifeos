@@ -3,16 +3,11 @@ import { fileURLToPath } from 'node:url'
 import postcss from 'postcss'
 
 const publicRoot = new URL('../public_html/', import.meta.url)
-const kanbanFiles = [
-  'state', 'inline-editor', 'board-tabs', 'column-drag', 'board-view', 'all-projects-view',
-  'board-modal', 'card-drag', 'utilities', 'card-modal', 'attachments', 'dates', 'card-fields',
-].map(name => 'kanban/assets/scripts/' + name + '.js')
 const styles = {
   calendar: ['calendar/style.css'],
   growth: ['growth/style.css', 'growth/review-stepper.css'],
   kanban: ['kanban/assets/styles/style.css'],
 }
-const kanbanVirtual = 'virtual:lifeosScoped-kanban-controller'
 const cssModule = /^virtual:lifeosScoped-(calendar|growth|kanban)\.css$/
 
 export function scopeRouteCss(css, route) {
@@ -47,18 +42,9 @@ export function kanbanControllerPlugin() {
   }
   return {
     name: 'lifeos-scoped-routes',
-    resolveId(id) { return id === kanbanVirtual || cssModule.test(id) ? '\0' + id : undefined },
+    resolveId(id) { return cssModule.test(id) ? '\0' + id : undefined },
     load(id) {
       const name = id.startsWith('\0') ? id.slice(1) : ''
-      if (name === kanbanVirtual) {
-        const source = kanbanFiles.map(file => '\n// ' + file + '\n' + read(this, file)).join('\n')
-        // One lexical instance per retained route. Controllers are compiled into
-        // the bundle rather than eval'ed, and the standalone assets are untouched.
-        return `export function createKanbanModel({ document, window, appStorage, setTimeout }) {
-          ${source}
-          return { state, loadState, setupEventListeners, render, getBoard, openCardModal, closeCardModal, renderLabelOptions, renderChecklist, renderCustomFields, checkCardReminders, showToast, createBoard };
-        }`
-      }
       const match = cssModule.exec(name)
       const route = match?.[1]
       if (route) return styles[route].map(file => scopeRouteCss(read(this, file), route)).join('\n')
