@@ -201,3 +201,23 @@ html[data-workspace-page="dashboard"][lang="fa"] #dashboard :not(svg):not(svg *)
 html[lang="fa"] #dashboard :is(.dash-topbar h1, .plan-heading h2, .plan-item strong) {
   line-height: 1.36;
 }
+
+/* Preserve the dashboard color hierarchy on light surfaces without fading small labels. */
+html[data-theme="light"][data-workspace-page="dashboard"] #dashboard {
+  --text-tertiary: #5e6a7c;
+  --accent: #116747;
+  --good: #116747;
+  --danger: #a03e24;
+  --warn: #775818;
+}
+html[data-theme="light"][data-workspace-page="dashboard"] #dashboard .growth-dim.is-empty .growth-dim-meta {
+  color: var(--text-tertiary);
+}
+html[data-theme="light"][data-workspace-page="dashboard"] #dashboard .dash-disclosure {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+html[data-theme="light"][data-workspace-page="dashboard"] #dashboard .dash-disclosure > summary {
+  padding-inline: 12px;
+}

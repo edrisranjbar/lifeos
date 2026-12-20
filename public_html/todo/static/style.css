@@ -237,7 +237,7 @@ html[dir="rtl"] { --todo-content-direction: rtl; }
   .app { width: calc(100% - 28px); padding-top: 20px; }
   .page-header { flex-direction: column; align-items: stretch; gap: 14px; margin-bottom: 16px; }
   .header-actions { justify-content: space-between; }
-  .search-field { flex: 1; width: auto; }
+  .search-field { flex: 1 1 0; min-width: 0; width: auto; }
   .search-field kbd { display: none; }
   .todo-workspace, .todo-workspace.has-detail { grid-template-columns: 1fr; gap: 12px; }
   .sidebar-open-button { display: grid; width: 40px; height: 40px; border: 1px solid var(--border); background: var(--surface); }

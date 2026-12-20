@@ -35,7 +35,10 @@ const style = computed(() => {
   return {left:p.x+'px',top:p.y+'px',width:p.w+'px',height:p.h+'px',zIndex:p.z,
     '--note-font':FONTS[props.note.fontFace],'--note-size':props.note.fontSize+'px'}
 })
-const dragging = ref(false), resizing = ref(false)
+const dragging = ref(false), resizing = ref(false), keyboardSizing = ref(false)
+const resizeHelp = computed(() => props.t(keyboardSizing.value
+  ? 'Use arrow keys to resize. Press Enter to save or Escape to cancel.'
+  : 'Press Enter to resize with the keyboard.'))
 watch(() => props.editing, async editing => {
   if (editing && props.active) {
     await nextTick()
@@ -45,7 +48,7 @@ watch(() => props.editing, async editing => {
     input?.setSelectionRange(input.value.length,input.value.length)
   }
 }, {immediate:true})
-watch(() => props.active, active => { if (!active) { finish(undefined,true); revealed.value = false; if (props.note.secret) emit('exit') } })
+watch(() => props.active, active => { if (!active) { finish(undefined,true); finishKeyboardSize(false); revealed.value = false; if (props.note.secret) emit('exit') } })
 watch(() => props.note.secret, () => { revealed.value = false })
 function change<K extends 'title'|'body'|'fontFace'|'fontSize'|'color'|'secret'>(key:K,value:Sticky[K]) {
   if (props.note[key] === value) return
@@ -67,7 +70,7 @@ function dblclick(event:MouseEvent) {
   emit('edit')
 }
 function begin(event:PointerEvent,kind:'drag'|'size') {
-  if (!props.boardMode || props.spaceToPan || event.button !== 0 || pointer || props.connecting) return
+  if (!props.boardMode || props.spaceToPan || event.button !== 0 || pointer || props.connecting || keyboardSizing.value) return
   if (kind==='drag' && (props.editing || (event.target as Element).closest(control))) return
   const target = event.currentTarget as HTMLElement
   // Do not intercept native clicks before gesture distance distinguishes an edit/selection.
@@ -104,6 +107,43 @@ function finish(event?:PointerEvent,canceled=false) {
   }
   position.value=undefined; dragging.value=false; resizing.value=false
   emit('gesture',null); emit('draft',false)
+}
+function finishKeyboardSize(save:boolean) {
+  if (!keyboardSizing.value) return
+  const p=position.value
+  if (save && p && (p.w!==props.note.w || p.h!==props.note.h)) {
+    Object.assign(props.note,{w:p.w,h:p.h,updated:Date.now()})
+    emit('changed')
+  }
+  keyboardSizing.value=false
+  position.value=undefined
+  resizing.value=false
+  emit('gesture',null)
+  emit('draft',false)
+}
+function keyboardResizeClick(event:MouseEvent) {
+  if (event.detail!==0 || !props.boardMode || props.connecting || pointer) return
+  if (keyboardSizing.value) { finishKeyboardSize(true); return }
+  const {x,y,w,h,z}=props.note
+  position.value={x,y,w,h,z}
+  keyboardSizing.value=true
+  resizing.value=true
+  emit('draft',true)
+}
+function keyboardResizeKey(event:KeyboardEvent) {
+  const p=position.value
+  if (!keyboardSizing.value || !p) return
+  if (event.key==='Escape') {
+    event.preventDefault(); event.stopPropagation(); finishKeyboardSize(false); return
+  }
+  if (!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(event.key)) return
+  event.preventDefault()
+  const step=32
+  if (event.key==='ArrowRight') p.w+=step
+  if (event.key==='ArrowLeft') p.w=Math.max(120,p.w-step)
+  if (event.key==='ArrowDown') p.h+=step
+  if (event.key==='ArrowUp') p.h=Math.max(80,p.h-step)
+  emit('gesture',p)
 }
 function editorBlur(event:FocusEvent) {
   if (!fields.value?.contains(event.relatedTarget as Node|null)) emit('exit')
@@ -151,7 +191,7 @@ function dictate(value:string) {
     </div>
     <div v-if="locked" class="markdown-preview" aria-hidden="true"></div>
     <p v-if="!locked && !rendered && !editing" class="markdown-preview preview-empty">{{ t("Double-click to write Markdown.") }}</p>
-    <div v-if="!locked && rendered" class="markdown-preview" dir="auto" :hidden="editing" v-html="rendered"></div>
+    <div v-if="!locked && rendered" class="markdown-preview" dir="auto" role="group" :aria-label="t('Preview')" tabindex="0" :hidden="editing" v-html="rendered"></div>
     <textarea v-if="!locked" ref="editor" class="sticky-body" dir="auto" :hidden="!editing" spellcheck="true"
       :placeholder="t('Write Markdown…')" :aria-label="t('Markdown source')" :value="note.body"
       @input="change('body',($event.target as HTMLTextAreaElement).value)" @blur="editorBlur"
@@ -170,7 +210,11 @@ function dictate(value:string) {
         <button type="button" class="delete-note" :title="t('Delete note')" :aria-label="t('Delete note')" @click.stop="emit('delete')"><NotesIcon name="delete"/></button>
       </div>
     </footer>
-    <div class="resize-handle" :title="t('Resize')" :aria-label="t('Resize note')" @pointerdown="begin($event,'size')" @pointermove.stop="move"
-      @pointerup.stop="finish($event)" @pointercancel.stop="finish($event,true)" @lostpointercapture.stop="finish($event,true)"></div>
+    <p v-if="keyboardSizing" class="resize-help" role="status">{{ resizeHelp }}</p>
+    <button type="button" class="resize-handle" :disabled="!boardMode || connecting" :title="t('Resize')"
+      :aria-label="t('Resize note')" :aria-description="resizeHelp" :aria-pressed="keyboardSizing"
+      @click.stop="keyboardResizeClick" @keydown="keyboardResizeKey" @blur="finishKeyboardSize(false)"
+      @pointerdown="begin($event,'size')" @pointermove.stop="move" @pointerup.stop="finish($event)"
+      @pointercancel.stop="finish($event,true)" @lostpointercapture.stop="finish($event,true)"></button>
   </article>
 </template>
