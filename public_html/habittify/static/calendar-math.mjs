@@ -103,4 +103,3 @@ export function getMonthDays(jy, jm) {
     return { jy, jm, jd, date, iso: toISODate(date), weekday: date.getDay() };
   });
 }
-
