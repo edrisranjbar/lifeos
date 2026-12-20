@@ -1,4 +1,5 @@
 import { createKanbanModel } from 'virtual:lifeosScoped-kanban-controller'
+import type { BoardInput } from './KanbanBoardEditor.vue'
 import { retainRouteDialogs } from './retained-dialogs'
 
 const key = 'kanban_boards_v1'
@@ -10,7 +11,7 @@ interface WorkspaceStorage {
   csrfToken(): Promise<string>
 }
 
-export function mountNativeKanban(root: HTMLElement, options: {active: () => boolean; params: () => Record<string,string>; signal: AbortSignal}) {
+export function mountNativeKanban(root: HTMLElement, options: {active: () => boolean; params: () => Record<string,string>; signal: AbortSignal; openBoardEditor(input: BoardInput): void}) {
   const view = root.ownerDocument.defaultView!
   const browser = view as unknown as Window & { appStorage: WorkspaceStorage; lifeOsI18n: {t(key: string): string} }
   const owner = root.ownerDocument
@@ -34,11 +35,19 @@ export function mountNativeKanban(root: HTMLElement, options: {active: () => boo
   const identity = (board?:string, card?:string) => board && card ? JSON.stringify([board, card]) : undefined
   // The legacy model is local to this retained route. Refuse a stale regular
   // save instead of attaching the newer SPA cache revision to old board data.
+  let boardBaseline: string|null
   const guardedStorage = {
     ...storage,
     kanbanSnapshotIsCurrent: () => storage.getItem(key) === snapshot &&
       (!editor?.parked || !get<HTMLDialogElement>('cardModal')?.open || editor.baseline === snapshot),
     kanbanEditorOpened: openEditor,
+    kanbanOpenBoardEditor(id: string|null) {
+      refreshWorkspace()
+      const board = id ? model.getBoard(id) : undefined
+      if (id && !board) return
+      boardBaseline = snapshot
+      options.openBoardEditor({id:board?.id??'', name:board?.name??'', description:board?.description??'', background:board?.background??'default'})
+    },
     setItem(name: string, value: string) {
       if (name !== key) { storage.setItem(name, value); return }
       if (!guardedStorage.kanbanSnapshotIsCurrent()) throw new Error('Kanban state changed elsewhere.')
@@ -208,6 +217,40 @@ export function mountNativeKanban(root: HTMLElement, options: {active: () => boo
     model.openCardModal({boardId:board, columnId:column.id, cardId:card})
     routeOwned = applied = requested
   }
+  function applyBoard(input: BoardInput, remove: boolean): boolean {
+    const {t}=browser.lifeOsI18n
+    const error = (message:string) => { model.showToast(t(message),'error'); return false }
+    if (!active() || signal.aborted) return false
+    if (boardBaseline !== storage.getItem(key)) return error('This document changed elsewhere. Copy your edits and reload.')
+    const {boards,activeBoardId,allProjects} = model.state
+    const entry = input.id ? model.getBoard(input.id) : undefined
+    if (input.id && !entry) return error('Board not found')
+    let next = {boards,activeBoardId,allProjects}
+    let message = 'Board settings saved'
+    if (remove) {
+      if (!entry || boards.length <= 1) return error('Cannot delete the last board')
+      if (!view.confirm(t('Delete this board and all its cards?'))) return false
+      const kept = boards.filter(board => board.id !== entry.id)
+      next = {...next,boards:kept,activeBoardId:activeBoardId === entry.id ? kept[0].id : activeBoardId}
+      message = 'Board deleted'
+    } else {
+      const name = input.name.trim()
+      if (!name) return error('Please enter a board name')
+      const updates = {name,description:input.description.trim(),background:input.background}
+      if (entry) next = {...next,boards:boards.map(board => board.id === entry.id ? {...board,...updates} : board)}
+      else {
+        const board = {...model.createBoard(name), ...updates}
+        next = {boards:[...boards,board],activeBoardId:board.id,allProjects:false}
+        message = 'Board created'
+      }
+    }
+    try { guardedStorage.setItem(key, JSON.stringify(next)) }
+    catch { return error('Unable to save board') }
+    Object.assign(model.state,next)
+    model.render()
+    model.showToast(t(message),'success')
+    return true
+  }
   function refreshWorkspace() {
     const raw = storage.getItem(key)
     if (raw === snapshot || root.querySelector('dialog[open], .inline-edit-input, .board-rename-input, .column-rename-input') || dialogs.hasSuspended()) return
@@ -237,6 +280,7 @@ export function mountNativeKanban(root: HTMLElement, options: {active: () => boo
       refreshWorkspace(); dialogs.restore(); navigateToCard(); model.checkCardReminders()
     },
     deactivate() { dialogs.suspend() },
+    applyBoard,
     navigateToCard,
   }
 }

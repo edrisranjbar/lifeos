@@ -99,29 +99,32 @@ function setupEventListeners() {
   // Add board button
   $('addBoardBtn')?.addEventListener('click', () => openBoardModal());
 
-  // Board form submit
-  $('boardForm')?.addEventListener('submit', handleBoardSubmit);
+  if (!appStorage.kanbanOpenBoardEditor) {
+    // Classic page board form handlers
+    $('boardForm')?.addEventListener('submit', handleBoardSubmit);
 
-  // Delete board
-  $('deleteBoardBtn')?.addEventListener('click', () => {
-    if (state.boards.length <= 1) {
-      showToast(window.lifeOsI18n.t('Cannot delete the last board'), 'error');
-      return;
-    }
-    if (!confirm(window.lifeOsI18n.t('Delete this board and all its cards?'))) return;
-    const boardId = $('boardId').value;
-    state.boards = state.boards.filter(b => b.id !== boardId);
-    if (state.activeBoardId === boardId) {
-      state.activeBoardId = state.boards[0].id;
-    }
-    saveState();
-    render();
-    closeModal('boardModal');
-    showToast(window.lifeOsI18n.t('Board deleted'), 'success');
-  });
+    // Delete board
+    $('deleteBoardBtn')?.addEventListener('click', () => {
+      if (state.boards.length <= 1) {
+        showToast(window.lifeOsI18n.t('Cannot delete the last board'), 'error');
+        return;
+      }
+      if (!confirm(window.lifeOsI18n.t('Delete this board and all its cards?'))) return;
+      const boardId = $('boardId').value;
+      state.boards = state.boards.filter(b => b.id !== boardId);
+      if (state.activeBoardId === boardId) {
+        state.activeBoardId = state.boards[0].id;
+      }
+      saveState();
+      render();
+      closeModal('boardModal');
+      showToast(window.lifeOsI18n.t('Board deleted'), 'success');
+    });
 
-  // Close modal
-  $('closeBoardModal')?.addEventListener('click', () => closeModal('boardModal'));
+    // Close modal
+    $('closeBoardModal')?.addEventListener('click', () => closeModal('boardModal'));
+
+  }
 
   // Drag & drop for columns
   $('columnsContainer')?.addEventListener('dragover', handleCardContainerDragOver);
@@ -129,7 +132,7 @@ function setupEventListeners() {
   $('columnsContainer')?.addEventListener('drop', handleCardContainerDrop);
 
   // Close modal on backdrop click
-  $('boardModal')?.addEventListener('click', (e) => {
+  if (!appStorage.kanbanOpenBoardEditor) $('boardModal')?.addEventListener('click', (e) => {
     if (e.target === $('boardModal')) closeModal('boardModal');
   });
 

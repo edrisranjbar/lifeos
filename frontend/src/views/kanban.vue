@@ -23,6 +23,7 @@
     </div>
 
     <!-- Board Modal -->
+    <slot name="board-editor">
     <dialog class="board-modal" id="boardModal">
       <form class="board-form" id="boardForm" method="dialog">
         <div class="modal-header">
@@ -76,6 +77,8 @@
         </div>
       </form>
     </dialog>
+
+    </slot>
 
     <!-- Card details: reference layout -->
     <dialog class="card-modal trello-card" id="cardModal" aria-labelledby="cardModalTitle">
