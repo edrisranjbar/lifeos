@@ -23,7 +23,7 @@ function inline(value: string) {
     .replace(/\u0000(\d+)\u0000/g, (_, index) => tokens[Number(index)]);
 }
 
-export function markdown(source: string, t: (key: string) => string) {
+export function markdown(source: string, t: (key: string) => string, interactiveTasks = true) {
   if (!source.trim()) return `<p class="empty">${escapeHtml(t('Your rendered Markdown will appear here.'))}</p>`;
   const out: string[] = []; let list = ''; let code = false; let codeLines: string[] = [];
   const closeList = () => { if (list) { out.push(`</${list}>`); list = ''; } };
@@ -53,7 +53,7 @@ export function markdown(source: string, t: (key: string) => string) {
     if (bullet || numbered) {
       const next = bullet ? 'ul' : 'ol';
       if (list !== next) { closeList(); out.push(`<${next}>`); list = next; }
-      const body = (bullet ?? numbered)![1], task = bullet && body.match(/^\[([ xX])\]\s*(.*)$/);
+      const body = (bullet ?? numbered)![1], task = interactiveTasks && bullet && body.match(/^\[([ xX])\]\s*(.*)$/);
       out.push(task ? `<li class="md-task" dir="${noteDirection(task[2])}"><input type="checkbox" data-task-line="${index}" aria-label="${escapeHtml(task[2])}" ${task[1] !== ' ' ? 'checked' : ''}><span>${inline(task[2])}</span></li>` : `<li dir="${noteDirection(body)}">${inline(body)}</li>`);
       continue;
     }
