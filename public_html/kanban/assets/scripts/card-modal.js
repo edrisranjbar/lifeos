@@ -474,6 +474,7 @@ function openCardModal({ boardId, columnId, cardId }) {
   const meta = column.name + (card.updatedAt ? ' · updated ' + new Date(card.updatedAt).toLocaleDateString() : '');
   $('cardFormMeta').textContent = meta;
   $('cardModal').showModal();
+  appStorage.kanbanEditorOpened?.(boardId, cardId);
   setTimeout(() => $('cardTitle').focus(), 60);
 }
 

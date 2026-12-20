@@ -7,6 +7,7 @@ import { selectWorkspaceRoute } from '../workspace-routing'
 import { buildRouter } from './router'
 import { useShellState } from './shell-state'
 import { featureNames, nativeRegistry } from './native-routes'
+import { safeToReload } from './reload-guard'
 import { isRoute, parseHash, target, type RouteName } from './targets'
 
 const enabled = import.meta.env.VITE_LIFEOS_SPA_NATIVE ??
@@ -44,6 +45,10 @@ export async function mountSpa(): Promise<void> {
     document.documentElement.dataset.lifeosShell = 'spa'
     if ('scrollRestoration' in history) history.scrollRestoration = 'manual'
     window.lifeOsSpa = {
+      canReloadForLanguage: () => safeToReload(document, async () => {
+        if (!window.appStorage?.flush) throw new Error('Workspace storage unavailable')
+        await window.appStorage.flush()
+      }),
       start(handler) {
         routeHandler = handler
         const current = readActive()
@@ -98,6 +103,7 @@ declare global {
   interface Window {
     appStorageReady: Promise<unknown>
     lifeOsSpa?: {
+      canReloadForLanguage(): Promise<boolean>
       start(handler: (page: RouteName, params: Record<string,string>) => void): void
       navigate(page: string, params?: Record<string, unknown>): void
     }

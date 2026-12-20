@@ -231,18 +231,26 @@ function dayLabel(date) {
   return t("{day} {month} {year}", {day:plain(date.getDate()), month:t(GREGORIAN_MONTHS[date.getMonth()]), year:plain(date.getFullYear())});
 }
 
+let suspended = [];
+let pendingWrites = 0;
+function markDraft() {
+  if (native) root.toggleAttribute('data-lifeos-draft', suspended.length > 0 || pendingWrites > 0);
+}
 async function api(path, options = {}) {
   const [routePath, query = ""] = path.replace(/^\/api\/?/, "").split("?");
   const endpoint = `/habittify/api.php?route=${encodeURIComponent(routePath)}${query ? `&${query}` : ""}`;
   const headers = { "Content-Type": "application/json" };
-  if ((options.method || "GET").toUpperCase() !== "GET") {
-    headers["X-CSRF-Token"] = await appStorage.csrfToken();
-  }
   const read = (options.method || 'GET').toUpperCase() === 'GET';
-  const response = await fetch(endpoint, { ...options, headers, ...(read ? {signal: lifecycle.signal} : {}), redirect:'error' });
-  const data = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(t(data.error || "Request failed"));
-  return data;
+  if (!read) { pendingWrites++; markDraft(); }
+  try {
+    if (!read) headers['X-CSRF-Token'] = await appStorage.csrfToken();
+    const response = await fetch(endpoint, { ...options, headers, ...(read ? {signal: lifecycle.signal} : {}), redirect:'error' });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(t(data.error || "Request failed"));
+    return data;
+  } finally {
+    if (!read) { pendingWrites--; if (!lifecycle.signal.aborted) markDraft(); }
+  }
 }
 
 function showToast(message) {
@@ -776,7 +784,6 @@ if (!native) {
   const theme = appStorage.getItem("edi_os_theme");
   if (theme) doc.documentElement.dataset.theme = theme;
 }
-let suspended = [];
 try { await boot(); } catch (error) {
   if (!lifecycle.signal.aborted) showToast(error.message);
 }
@@ -784,14 +791,17 @@ return {
   activate() {
     for (const id of suspended) $(id).showModal();
     suspended = [];
+    markDraft();
     void applyPreferences();
   },
   deactivate() {
     suspended = ['addDialog','editDialog'].filter(id => $(id).open);
+    markDraft();
     for (const id of suspended) $(id).close();
   },
   dispose() {
     lifecycle.abort();
+    if (native) root.removeAttribute('data-lifeos-draft');
     window.clearTimeout(showToast.timer);
     for (const id of ['addDialog','editDialog']) if ($(id).open) $(id).close();
     if (window.lifeOsVue) for (const el of root.querySelectorAll('*')) if (renderedHabitRoots.has(el)) patchHabits(null,el);

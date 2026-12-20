@@ -59,6 +59,13 @@ const workspace = () => ({
   revisions: Object.fromEntries([...state].map(([key, val]) => [key, revision(val)])),
 })
 const timeLog = () => ({ timezone:'Asia/Tehran', categories:[{id:'work',label:'Work'}], active, entries })
+const historicalPeriod = 'Payment fixture archive'
+const paidFixture = {
+  id:'fixture-paid-payment', planId:'fixture-linked-plan', direction:'debt',
+  date:day, type:'once', title:'Paid fixture obligation', payee:'Fixture payee',
+  amount:90, status:'paid', decision:{status:'paid',paymentDate:day,period:historicalPeriod,expenseId:'archived-payment-expense'},
+}
+let linkedPaymentFixture = false
 const moneyTotals = () => ({ scheduled:0, committed:0, paid:0, remaining:0, skipped:0, overdue:0, carryOver:0, later:0, openEnded:0 })
 
 const server = createServer(async (req, res) => {
@@ -91,7 +98,7 @@ const server = createServer(async (req, res) => {
       if (name === '/mail.php') return json(res,{ connected:false, providers:[], imap:{host:'',user:'',hasPassword:false}, ai:{provider:'',model:'',baseUrl:'',hasKey:false} })
       if (name === '/finance-obligations.php') return json(res,{data:{
         start:url.searchParams.get('start'),end:url.searchParams.get('end'),today:new Date().toISOString().slice(0,10),
-        totals:moneyTotals(),creditTotals:moneyTotals(),plans:[],occurrences:[],upcoming:[],history:[],
+        totals:moneyTotals(),creditTotals:moneyTotals(),plans:[],occurrences:linkedPaymentFixture?[paidFixture]:[],upcoming:[],history:[],
       }})
       if (name === '/habittify/api.php') {
         const key = url.searchParams.get('route')
@@ -410,6 +417,14 @@ try {
   }
   } // framed baseline
   if (!baseline && process.env.LIFEOS_TEST_SPA !== '0') {
+    const periods = JSON.parse(state.get('daramd_periods_v1'))
+    periods[historicalPeriod] = {
+      categories:[{id:'fruits',label:'Fruit',target:1000}], incomes:[],
+      expenses:[{id:'archived-payment-expense',categoryId:'fruits',desc:'Archived linked fixture',amount:90,dateISO:day}],
+    }
+    state.set('daramd_periods_v1',JSON.stringify(periods))
+    state.set('daramd_active_period_v1','Current')
+    linkedPaymentFixture = true
     const pilot = await fixturePage({viewport:{width:1366,height:900}})
     const p = pilot.page
     const nav = id => p.locator(`.os-nav nav a[href="#${id}"]`)
@@ -457,6 +472,11 @@ try {
     assert.equal(state.get('edi_todos_v1'),incoming)
     assert.equal(await p.locator('.ac-launch').count(),1)
 
+    // The conflict is terminal for that editor session. Start a clean session
+    // before testing independent Finance writes with the shared queue.
+    await p.reload()
+    await p.locator('html[data-lifeos-shell="spa"]').waitFor({state:'attached'})
+
     const frames = Object.keys(routes).map(id => 'iframe#' + id).join(',')
     const documentIdentity = await p.evaluate(() => performance.timeOrigin)
     for (const [id, selector] of Object.entries(routes)) {
@@ -498,6 +518,17 @@ try {
     assert.equal(Number((await ledger.locator('#metricBalance').textContent()).replace(/[^0-9-]/g,'')),priorBalance-40)
     assert.ok(JSON.parse(state.get('daramd_periods_v1')).Current.expenses.some(x=>x.desc==='Native fixture expense'&&x.amount===40))
     report('Native Habittify toggles once per click; Finance restores the draft and saves the exact balance')
+    assert.equal(await ledger.locator('#periodSelect').inputValue(),'Current')
+    await ledger.locator('#obFilterPaid').click()
+    await ledger.locator('summary[aria-label="More actions for Paid fixture obligation"]').click()
+    await ledger.getByRole('button',{name:'View in ledger',exact:true}).click()
+    assert.equal(await ledger.locator('#periodSelect').inputValue(),historicalPeriod)
+    await ledger.locator('[data-expense-id="archived-payment-expense"].ob-expense-highlight').waitFor()
+    assert.equal(await p.evaluate(() => typeof window.switchPeriod),'undefined')
+    await ledger.locator('#periodSelect').selectOption({label:'Current'})
+    await p.evaluate(() => window.appStorage.flush())
+    report('Native Finance history opens and highlights an expense in another ledger period')
+
 
     await nav('calendar').click()
     await native('calendar').locator('#dayTasks').getByRole('button',{name:/Calendar fixture card/}).click()
@@ -506,6 +537,20 @@ try {
     await native('kanban').locator('#closeCardModal').click()
     await p.goBack()
     await native('calendar').locator('#monthGrid').waitFor()
+
+    await nav('kanban').click()
+    await p.evaluate(() => window.lifeOsSpa.navigate('kanban',{board:'fixture-board',card:'fixture-card'}))
+    const routeCard = native('kanban').locator('#cardModal')
+    await routeCard.waitFor()
+    await routeCard.locator('#cardTitle').fill('Unsubmitted card draft')
+    await p.goBack()
+    await p.waitForURL(/#\/kanban$/)
+    await routeCard.waitFor({state:'hidden'})
+    await p.goForward()
+    await routeCard.waitFor()
+    assert.equal(await routeCard.locator('#cardTitle').inputValue(),'Unsubmitted card draft')
+    await routeCard.locator('#closeCardModal').click()
+    report('Kanban Back closes the route-owned card, and Forward restores its draft')
 
     await nav('settings').click()
     await native('settings').locator('#addUser').click()
@@ -543,6 +588,32 @@ try {
     await nativeMobile.context.close()
     language = 'en'
     report('The native mobile shell closes the navigation drawer and mounts a localized Todo at 390px')
+
+    const locale = await fixturePage({viewport:{width:1366,height:900}})
+    const localePage = locale.page
+    await localePage.goto(base+'/?shell=spa#/todo')
+    const quick = localePage.locator('.lifeos-spa-todo #quickTitle')
+    await quick.fill('Unsubmitted locale fixture')
+    const localeIdentity = await localePage.evaluate(() => performance.timeOrigin)
+    const languageWrites = () => requests.filter(r=>r.name==='/state.php' && r.method==='PUT' && r.body.key==='edi_language_v1').length
+    const beforeLocale = languageWrites()
+    await localePage.locator('.os-nav nav a[href="#settings"]').click()
+    const languageSelect = localePage.locator('[data-lifeos-native-route="settings"] #language')
+    await languageSelect.selectOption('fa')
+    await localePage.getByText('Finish or save your open edits before changing language.',{exact:true}).waitFor()
+    assert.equal(languageWrites(),beforeLocale)
+    assert.equal(await localePage.evaluate(() => performance.timeOrigin),localeIdentity)
+    await localePage.locator('.os-nav nav a[href="#todo"]').click()
+    assert.equal(await quick.inputValue(),'Unsubmitted locale fixture')
+    await quick.fill('')
+    await localePage.locator('.os-nav nav a[href="#settings"]').click()
+    await languageSelect.selectOption('fa')
+    await wait(old=>performance.timeOrigin!==old && document.documentElement.lang==='fa',localeIdentity,localePage)
+    assert.equal(languageWrites(),beforeLocale+1)
+    assertNoErrors(locale.errors,'locale reload guard')
+    await locale.context.close()
+    state.delete('edi_language_v1')
+    report('Language changes are blocked while a draft is parked and succeed after it is cleared')
 
     const rollback = await fixturePage({viewport:{width:1366,height:900}})
     await rollback.context.route('**/assets/vue-spa/entry.js*', route=>route.fulfill({status:404,body:''}))

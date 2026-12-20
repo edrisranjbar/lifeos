@@ -56,7 +56,7 @@ export function kanbanControllerPlugin() {
         // the bundle rather than eval'ed, and the standalone assets are untouched.
         return `export function createKanbanModel({ document, window, appStorage, setTimeout }) {
           ${source}
-          return { state, loadState, setupEventListeners, render, getBoard, openCardModal, checkCardReminders, showToast };
+          return { state, loadState, setupEventListeners, render, getBoard, openCardModal, closeCardModal, renderLabelOptions, renderChecklist, renderCustomFields, checkCardReminders, showToast };
         }`
       }
       const match = cssModule.exec(name)

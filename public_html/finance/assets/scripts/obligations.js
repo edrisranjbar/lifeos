@@ -391,7 +391,12 @@ document.addEventListener('click',event=>{
   if(button.dataset.delete)openAction('delete',button.dataset.delete);
   if(button.dataset.edit)openEdit(button.dataset.edit);
   if(button.dataset.ledger){
-    window.switchPeriod?.(button.dataset.ledger);
+    // Standalone Finance uses the classic ledger script. The SPA build supplies
+    // the same function in its private route closure, not on the shared window.
+    const switchLinkedPeriod = typeof lifeOsFinanceLedgerBridge === 'undefined'
+      ? window.switchPeriod
+      : lifeOsFinanceLedgerBridge.switchPeriod;
+    switchLinkedPeriod?.(button.dataset.ledger);
     const attr=button.dataset.kind==='income'?'data-income-id':'data-expense-id';
     const row=[...document.querySelectorAll(`[${attr}]`)].find(r=>r.getAttribute(attr)===button.dataset.entry);
     document.querySelectorAll('.ob-expense-highlight').forEach(r=>r.classList.remove('ob-expense-highlight'));

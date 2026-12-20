@@ -89,3 +89,8 @@ on a disposable account before staging. A normal-use pilot, production
 performance/resource measurement, and two stable releases with rollback
 remain cutover gates. Do not remove the direct or framed fallbacks or switch
 the production default merely because the loopback tests pass.
+
+Language changes still reload the workspace to apply direction and translate
+every tool. The SPA refuses to reload while a retained editor has an unsubmitted,
+pending, or conflicted draft, and it rechecks after the shared write queue drains.
+Return to the editor and finish or close the draft before trying again.

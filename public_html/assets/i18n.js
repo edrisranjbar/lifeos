@@ -5,7 +5,7 @@
   const KEY = 'edi_language_v1';
   // Per-device hint so the first paint already has the right direction.
   const HINT = 'lifeos-language';
-  const VERSION = 'overview-planner-theme-2';
+  const VERSION = 'spa-safe-language-1';
   // Only list translations that this build actually ships.
   const LANGUAGES = [
     { code: 'en', name: 'English', dir: 'ltr', locale: null },
@@ -111,11 +111,19 @@
   window.lifeOsI18n = { KEY, languages: LANGUAGES, lang: () => current.code, dir: () => current.dir, t, locale, number, date, digits, apply, markup };
   if (window.appStorageReady) window.appStorageReady = window.appStorageReady.then(load);
 
-  // A language change from Settings, another tab or another device reloads the
-  // whole workspace; frames inside the shell reload with it.
-  addEventListener('app-storage-change', () => {
+  // Recheck the retained editor state after the server confirms the language
+  // preference. Changes received from another tab follow the same guard.
+  let checking = false;
+  function applySavedLanguage() {
     let code;
     try { code = window.appStorage.getItem(KEY) || 'en'; } catch { return; }
-    if (find(code).code !== current.code && window.top === window) location.reload();
-  });
+    if (find(code).code === current.code || window.top !== window || checking) return;
+    if (!window.lifeOsSpa) { location.reload(); return; }
+    checking = true;
+    void window.lifeOsSpa.canReloadForLanguage().then(safe => {
+      if (safe && find(window.appStorage.getItem(KEY)).code !== current.code) location.reload();
+    }).finally(() => { checking = false; });
+  }
+  addEventListener('app-storage-change', applySavedLanguage);
+  addEventListener('lifeos-route-changed', applySavedLanguage);
 })();

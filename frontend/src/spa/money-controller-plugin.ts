@@ -23,10 +23,11 @@ export function moneyControllers(): Plugin {
 const {document, location, addEventListener, dispatchEvent, setInterval, setTimeout, clearTimeout, MutationObserver} = scope
 await window.appStorageReady;
 ${settings ? read('settings/app.js').replace("import('/assets/due-alerts.js?v=workspace-dates-1')","import(/* @vite-ignore */ new URL('/assets/due-alerts.js?v=workspace-dates-1', window.location.origin).href)") : `
-{
+const lifeOsFinanceLedgerBridge = (() => {
 ${ledger.map(financeRead).join('\n;\n')}
 scope.register({${handlerNames.join(',')}});
-}
+return { switchPeriod };
+})();
 await (async () => {
 ${financeRead('obligations')}
 })();

@@ -41,7 +41,7 @@ onMounted(async () => {
       loadClassicScript('/assets/voice-input.js?v=spa-knowledge-1'),
       ...routes[feature].deps.map(loadClassicScript),
     ])
-    await loadClassicScript(`/${feature}/static/app.js?v=spa-knowledge-1`)
+    await loadClassicScript(`/${feature}/static/app.js?v=spa-knowledge-2`)
     if (lifetime.signal.aborted || !root.value) return
     style = document.createElement('style'); style.textContent = scoped(cssText); document.head.append(style)
     ready.value = true

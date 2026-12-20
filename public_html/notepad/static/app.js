@@ -111,15 +111,17 @@ const $ = id => root === document ? document.getElementById(id) : root.querySele
     $('downloadNote').title = html ? t('Download this note as HTML') : t('Download this note as Markdown');
   };
   const data = saved && Array.isArray(saved.notes) ? saved : {notes: [], sort: 'manual'};
-  data.notes = data.notes.filter(note => note && typeof note.id === 'string');
-  if (!data.notes.length) data.notes.push({id: crypto.randomUUID(), title: t('My note'), body: '', updatedAt: Date.now()});
-  data.notes = data.notes.map(note => ({
-    id: note.id,
-    title: typeof note.title === 'string' ? note.title : t('Untitled note'),
-    body: typeof note.body === 'string' ? note.body : '',
-    format: note.format === 'html' ? 'html' : 'markdown',
-    updatedAt: Number(note.updatedAt) || Date.now(),
-  }));
+  function normalizeNotes(notes) {
+    const valid = notes.filter(note => note && typeof note.id === 'string').map(note => ({
+      id: note.id,
+      title: typeof note.title === 'string' ? note.title : t('Untitled note'),
+      body: typeof note.body === 'string' ? note.body : '',
+      format: note.format === 'html' ? 'html' : 'markdown',
+      updatedAt: Number(note.updatedAt) || Date.now(),
+    }));
+    return valid.length ? valid : [{id: crypto.randomUUID(), title:t('My note'), body:'', format:'markdown', updatedAt:Date.now()}];
+  }
+  data.notes = normalizeNotes(data.notes);
   data.sort = ['manual', 'title', 'recent'].includes(data.sort) ? data.sort : 'manual';
   data.activeId = data.notes.some(note => note.id === data.activeId) ? data.activeId : data.notes[0].id;
   let saveTimer;
@@ -136,7 +138,7 @@ const $ = id => root === document ? document.getElementById(id) : root.querySele
   const activeNote = () => data.notes.find(note => note.id === data.activeId);
   let knownSnapshot = appStorage.getItem(KEY);
   let acknowledged = native ? appStorage.getRevision(KEY) : null;
-  let nativeWrites = Promise.resolve(true), conflict = false;
+  let nativeWrites = Promise.resolve(true), conflict = false, writesPending = 0, unsaved = false;
   function checkSnapshot() {
     if (native ? conflict : appStorage.getItem(KEY) !== knownSnapshot) {
       status.textContent = t('This document changed elsewhere. Copy your edits and reload.');
@@ -152,6 +154,9 @@ const $ = id => root === document ? document.getElementById(id) : root.querySele
     try {
       const snapshot = JSON.stringify(data);
       if (native) {
+        unsaved = true;
+        root.dataset.lifeosDraft = 'true';
+        writesPending++;
         nativeWrites = nativeWrites.then(async () => {
           if (conflict) return false;
           if (snapshot === knownSnapshot) return true;
@@ -166,7 +171,12 @@ const $ = id => root === document ? document.getElementById(id) : root.querySele
             return false;
           }
         });
-        if (!await nativeWrites) return false;
+        let saved;
+        try { saved = await nativeWrites; } finally { writesPending--; }
+        if (!saved) return false;
+        unsaved = JSON.stringify(data) !== snapshot || (activeNote()?.body ?? '') !== input.value;
+        if (unsaved || writesPending) return true;
+        delete root.dataset.lifeosDraft;
         status.textContent = t('Saved'); status.dataset.state = 'saved';
         return true;
       }
@@ -181,6 +191,7 @@ const $ = id => root === document ? document.getElementById(id) : root.querySele
     }
   };
   const queueSave = () => {
+    if (native) { unsaved = true; root.dataset.lifeosDraft = 'true'; }
     status.textContent = t('Saving…'); status.dataset.state = 'saving';
     clearTimeout(saveTimer);
     saveTimer = setTimeout(save, 220);
@@ -564,7 +575,26 @@ const $ = id => root === document ? document.getElementById(id) : root.querySele
     }
   });
 
-return { deactivate() {
+function adoptNotepad() {
+  if (!native || signal?.aborted || !isActive() || unsaved || writesPending || conflict) return;
+  const revision = appStorage.getRevision(KEY), raw = appStorage.getItem(KEY);
+  if (revision === acknowledged || !raw) return;
+  let next;
+  try { next = JSON.parse(raw); } catch { return; }
+  if (!Array.isArray(next?.notes)) return;
+  const selected = data.activeId;
+  data.notes = normalizeNotes(next.notes);
+  data.sort = ['manual', 'title', 'recent'].includes(next.sort) ? next.sort : 'manual';
+  const note = data.notes.find(item => item.id === selected) ||
+    data.notes.find(item => item.id === next.activeId) || data.notes[0];
+  data.activeId = note.id; titleInput.value = note.title; input.value = note.body;
+  sortInput.value = data.sort;
+  $('noteFormat').value = note.format || 'markdown'; renderPreview(); updateWritingStats(); renderTabs();
+  knownSnapshot = raw;
+  acknowledged = revision;
+}
+if (native) listen(window, 'app-storage-change', adoptNotepad);
+return { activate() { if (native) void Promise.resolve(appStorage.sync()).then(adoptNotepad); }, deactivate() {
     history?.close?.();
     root.querySelectorAll('.voice-input').forEach(button => button.stopVoiceInput?.());
     if (document.fullscreenElement === root) void document.exitFullscreen();

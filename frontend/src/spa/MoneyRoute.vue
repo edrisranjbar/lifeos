@@ -85,6 +85,7 @@ onMounted(async () => {
 watch([()=>props.active,()=>props.params], ([active],[wasActive])=>{
   if (!active && wasActive && el.value) {
     opened = [...el.value.querySelectorAll<HTMLDialogElement>('dialog:modal')]
+    if (props.page === 'finance' && opened.length) el.value.dataset.lifeosDraft = 'true'
     for (const dialog of opened) dialog.close()
     if (props.page === 'settings') {
       opened=[]
@@ -95,6 +96,7 @@ watch([()=>props.active,()=>props.params], ([active],[wasActive])=>{
   if (active && !wasActive) {
     for (const dialog of opened) if (dialog.isConnected && !dialog.open) dialog.showModal()
     opened=[]
+    if (el.value) delete el.value.dataset.lifeosDraft
   }
   revisit()
 })

@@ -2,7 +2,7 @@ const query = new URLSearchParams(location.search);
 let spa = false;
 if (query.get('shell') === 'spa' && query.get('ui') !== 'legacy') {
   try {
-    const {mountSpa} = await import('/assets/vue-spa/entry.js?v=all-1');
+    const {mountSpa} = await import('/assets/vue-spa/entry.js?v=all-2');
     await mountSpa();
     spa = true;
   } catch {
@@ -13,9 +13,12 @@ if (query.get('shell') === 'spa' && query.get('ui') !== 'legacy') {
 if (!spa) {
   await new Promise(resolve => {
     const script = document.createElement('script');
-    script.src = '/assets/vue/workspace-views.js?v=spa-all-1';
+    script.src = '/assets/vue/workspace-views.js?v=spa-all-2';
     script.onload = script.onerror = resolve;
     document.head.append(script);
   });
 }
-await import('./os.js?v=spa-all-1');
+// The asynchronous bundle can replace parser markup after the locale loaded.
+await window.appStorageReady;
+window.lifeOsI18n?.apply(document);
+await import('./os.js?v=spa-all-2');

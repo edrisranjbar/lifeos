@@ -36,11 +36,16 @@ let state = {
   detailId: null,
 };
 let wizardDraftSaveTimer = null;
+let suspended = [];
 let habitContext = null;
 const progressResult = goal => LifeGoalProgress.result(goal, habitContext);
 
 const writes = new Map();
 let stale = false;
+function markDraft() {
+  if (native) root.toggleAttribute('data-lifeos-draft', suspended.length > 0 ||
+    wizardDraftSaveTimer !== null || [...writes.values()].some(write => write.pending !== undefined));
+}
 function entry(key) {
   if (!writes.has(key)) writes.set(key, { revision: appStorage.getRevision(key), pending: undefined });
   return writes.get(key);
@@ -79,11 +84,12 @@ async function flush(key) {
     if (!errorNode?.isConnected) errorNode = undefined;
   } catch (error) {
     if (!lifecycle.signal.aborted) reportSaveError(error, key);
-  } finally { write.saving = false; }
+  } finally { write.saving = false; markDraft(); }
 }
 function persist(key, value) {
   if (!native) { appStorage.setItem(key,value); return; }
   entry(key).pending = value;
+  markDraft();
   void flush(key);
 }
 
@@ -596,6 +602,7 @@ function persistWizardDraft() {
     wizardDraftSaveTimer = null;
     persist(DRAFTS_KEY, JSON.stringify(state.wizardDrafts));
   }, 250);
+  markDraft();
 }
 
 function closeWizard({ preserve = true } = {}) {
@@ -1383,7 +1390,6 @@ try { habitContext=await LifeGoalProgress.load(state.goals,true); } catch (e) {
 if (signal?.aborted) return;
 setupEventListeners();
 let refreshRunning = false;
-let suspended = [];
 let requested = native ? goalId : new URLSearchParams(location.search).get('goal');
 function openRequested(id, close = false) {
   requested = id;
@@ -1420,15 +1426,18 @@ return {
   activate() {
     for (const id of suspended) $(id).showModal();
     suspended = [];
+    markDraft();
     openRequested(requested);
     void refreshHabitProgress();
   },
   deactivate() {
     suspended = ['detailModal','wizardModal'].filter(id => $(id).open);
+    markDraft();
     for(const id of suspended.slice().reverse()) $(id).close();
   },
   dispose() {
     lifecycle.abort();
+    if (native) root.removeAttribute('data-lifeos-draft');
     clearInterval(interval);
     clearTimeout(wizardDraftSaveTimer);
     clearTimeout(showToast._t);

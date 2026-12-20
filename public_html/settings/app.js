@@ -178,18 +178,26 @@
     showDatePreferences(); $('calendar').disabled=false; $('timezone').disabled=false;
     $('language').value=window.lifeOsI18n.lang(); $('language').disabled=false;
   }).catch(()=>status('preferenceMessage',t('Unable to load preferences. Reload to try again.'),'error'));
-  // Save first, then reload the whole workspace so every app switches language and direction.
+  // In the retained SPA, leave every draft intact before committing a preference that reloads the document.
   $('language').addEventListener('change',async()=>{
     const code=$('language').value, key=window.lifeOsI18n.KEY;
     $('language').disabled=true; status('preferenceMessage',t('Saving…'));
+    const spa=window.lifeOsSpa;
     try {
+      if (spa && !(await spa.canReloadForLanguage())) throw new Error(t('Finish or save your open edits before changing language.'));
       await appStorage.mutateItem(key,async({csrf:token,revision})=>{
         const response=await fetch('/state.php',{method:'PUT',redirect:'error',headers:{'Content-Type':'application/json','X-CSRF-Token':token},body:JSON.stringify({key,value:code,revision})});
         const data=await response.json().catch(()=>({}));
         if (!response.ok) { const error=new Error(data.error || 'Unable to save the language.'); error.stateConflict=response.status===409; throw error; }
         return {value:code,revision:data.revision};
       });
-      window.top.location.reload();
+      if (!spa) window.top.location.reload();
+      else {
+        // The application listener rechecks dirty state once the preference is
+        // confirmed, including a draft begun while the preference was saving.
+        status('preferenceMessage',t('Language saved. It will switch when open edits are finished.'));
+        $('language').disabled=false;
+      }
     } catch (error) { status('preferenceMessage',error.message,'error'); $('language').value=window.lifeOsI18n.lang(); $('language').disabled=false; }
   });
   $('currency').addEventListener('change',async()=>{

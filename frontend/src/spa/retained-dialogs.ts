@@ -9,7 +9,7 @@ export function retainRouteDialogs(root: HTMLElement) {
     Object.defineProperty(dialog, 'close', {
       configurable: true,
       // A save/cancel completing while hidden should not reopen its modal.
-      value(value?: string) { saved.delete(dialog); if (arguments.length) nativeClose(value); else nativeClose() },
+      value(value?: string) { saved.delete(dialog); dialog.removeAttribute('data-lifeos-draft'); if (arguments.length) nativeClose(value); else nativeClose() },
     })
     return { dialog, ownClose, nativeClose }
   })
@@ -20,12 +20,13 @@ export function retainRouteDialogs(root: HTMLElement) {
       }
       // Close the uppermost modal first, keeping the original stacking order.
       for (const {dialog, nativeClose} of [...entries].reverse()) {
-        if (dialog.open) { saved.add(dialog); nativeClose() }
+        if (dialog.open) { saved.add(dialog); dialog.setAttribute('data-lifeos-draft', ''); nativeClose() }
       }
     },
     restore() {
       for (const {dialog} of entries) {
         if (saved.has(dialog) && !dialog.open) dialog.showModal()
+        dialog.removeAttribute('data-lifeos-draft')
       }
       saved.clear()
     },
@@ -33,6 +34,7 @@ export function retainRouteDialogs(root: HTMLElement) {
     dispose() {
       saved.clear()
       for (const {dialog, ownClose, nativeClose} of [...entries].reverse()) {
+        dialog.removeAttribute('data-lifeos-draft')
         if (dialog.open) nativeClose()
         if (ownClose) Object.defineProperty(dialog, 'close', ownClose)
         else Reflect.deleteProperty(dialog, 'close')

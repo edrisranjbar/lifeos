@@ -858,6 +858,8 @@
   "Couldn't read saved goals": "هدف‌های ذخیره‌شده خوانده نشدند",
   "Goals changed in another client. Your changes are still in this view; copy them before reloading.": "هدف‌ها در یک نشست دیگر تغییر کردند. ویرایش‌های شما هنوز در این صفحه هستند؛ پیش از بارگذاری دوباره آن‌ها را کپی کنید.",
   "Unable to save goals. Your changes are still in this view.": "هدف‌ها ذخیره نشدند. ویرایش‌های شما هنوز در این صفحه هستند.",
+  "Finish or save your open edits before changing language.": "پیش از تغییر زبان، ویرایش‌های باز را تمام یا ذخیره کنید.",
+  "Language saved. It will switch when open edits are finished.": "زبان ذخیره شد. بعد از پایان ویرایش‌های باز، زبان تغییر می‌کند.",
   "Unable to save goals": "هدف‌ها ذخیره نشدند",
   "Measure {number}": "معیار {number}",
   "Remove measure {number}": "حذف معیار {number}",

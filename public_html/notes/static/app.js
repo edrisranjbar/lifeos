@@ -176,10 +176,12 @@ const draw = { mode: false, ink: "ink", width: 4, erasing: false };
 // Mind-map UI state; the node data itself lives in state.mind.
 const mindUI = { mode: false, selected: null, editing: null, editOriginal: "" };
 
-function loadState() {
+function loadState(raw = appStorage.getItem(KEY), seed = true) {
   try {
-    const saved = JSON.parse(appStorage.getItem(KEY));
+    const saved = JSON.parse(raw);
     if (saved && Array.isArray(saved.notes)) {
+      state.mind.nodes = [];
+      state.mind.manual = false;
       state.notes = saved.notes.map(normalizeNote).filter(Boolean);
       const ids = new Set(state.notes.map(note => note.id));
       state.connections = Array.isArray(saved.connections)
@@ -214,7 +216,7 @@ function loadState() {
   state.zCounter = maxZ + 1;
 
   // Seed a fresh board only when nothing at all is on it yet.
-  if (state.notes.length === 0 && state.images.length === 0 && state.strokes.length === 0 && state.mind.nodes.length === 0) {
+  if (seed && state.notes.length === 0 && state.images.length === 0 && state.strokes.length === 0 && state.mind.nodes.length === 0) {
     const seed1 = makeNote(t("Today list"), t("Capture your first thought.\n\n• What did you ship?\n• What's next?"), { x: 80, y: 80 });
     const seed2 = makeNote(t("Reading"), t("Atomic Habits — ch. 3 takeaways\n\n1) Habit stacking\n2) Environment design"), { x: 340, y: 60 });
     const seed3 = makeNote(t("Idea 💡"), t("What if the timer app linked to notes so you could dump stray thoughts mid-session?"), { x: 600, y: 140 });
@@ -315,7 +317,7 @@ function cryptoId() {
   return "n_" + Math.random().toString(36).slice(2) + Date.now().toString(36);
 }
 
-let acknowledged, pending, saving = false, conflict = false;
+let acknowledged, cleanSnapshot, pending, saving = false, conflict = false;
 function snapshot() {
   return JSON.stringify({ notes: state.notes, connections: state.connections, images: state.images, strokes: state.strokes, mind: state.mind });
 }
@@ -326,15 +328,19 @@ async function saveNative() {
     while (pending != null) {
       const current = pending;
       acknowledged = await appStorage.writeChecked(KEY, current, acknowledged);
+      cleanSnapshot = current;
       if (current === pending) pending = null;
     }
   } catch (error) {
     conflict = !!error?.stateConflict;
     showToast(t(conflict ? "This document changed elsewhere. Copy your edits and reload." : "Unable to save note."), "error");
-  } finally { saving = false; }
+  } finally {
+    saving = false;
+    if (pending == null && !conflict && cleanSnapshot === snapshot()) delete root.dataset.lifeosDraft;
+  }
 }
 function persist() {
-  if (native) { pending = snapshot(); void saveNative(); return; }
+  if (native) { root.dataset.lifeosDraft = 'true'; pending = snapshot(); void saveNative(); return; }
   try {
     appStorage.setItem(KEY, snapshot());
   } catch (e) {
@@ -943,6 +949,7 @@ function bindDrawing() {
     };
     activeStroke = stroke;
     activePath = document.createElementNS(SVG_NS, "path");
+    if (native) activePath.setAttribute('data-lifeos-draft', 'true');
     activePath.setAttribute("stroke", stroke.color);
     activePath.setAttribute("stroke-width", String(stroke.width));
     activePath.setAttribute("d", strokePath(stroke.p));
@@ -970,6 +977,7 @@ function bindDrawing() {
     if (activeStroke) {
       const stroke = activeStroke;
       activeStroke = null;
+      activePath?.removeAttribute('data-lifeos-draft');
       activePath = null;
       state.strokes.push(stroke);
       persist();
@@ -1642,6 +1650,7 @@ function mindEditStart(node, initial) {
   el.style.width = "auto";
   el.style.maxWidth = "320px";
   label.contentEditable = "true";
+  if (native) label.setAttribute('data-lifeos-draft', 'true');
   label.textContent = initial !== undefined ? initial : node.text;
   label.addEventListener("keydown", mindEditKey);
   label.addEventListener("blur", mindEditCommit);
@@ -1667,6 +1676,7 @@ function mindEditCommit() {
   label.removeEventListener("keydown", mindEditKey);
   label.removeEventListener("blur", mindEditCommit);
   label.contentEditable = "false";
+  label.removeAttribute('data-lifeos-draft');
   const text = (label.textContent || "").replace(/\s+/g, " ").trim().slice(0, 300);
   if (!text) {
     if (!mindUI.editOriginal) {
@@ -2110,7 +2120,24 @@ function showToast(message, kind) {
   bindMindMap();
   renderAll();
 
-return { activate() { renderConnections(); sizeDrawingLayer(); }, deactivate() {
+if (native) cleanSnapshot = snapshot();
+function adoptNotes() {
+  if (!native || signal?.aborted || pending != null || saving || conflict || !isActive()) return;
+  if (mindUI.editing || activeStroke || root.querySelector('.editing, .dragging, .resizing') || cleanSnapshot !== snapshot()) return;
+  const revision = appStorage.getRevision(KEY), raw = appStorage.getItem(KEY);
+  if (revision === acknowledged || !raw) return;
+  try { if (!Array.isArray(JSON.parse(raw)?.notes)) return; } catch { return; }
+  loadState(raw, false);
+  acknowledged = revision;
+  cleanSnapshot = snapshot();
+  if (mindUI.selected && !mindById(mindUI.selected)) mindUI.selected = null;
+  renderAll();
+}
+if (native) listen(window, 'app-storage-change', adoptNotes);
+return { activate() {
+  renderConnections(); sizeDrawingLayer();
+  if (native) void Promise.resolve(appStorage.sync()).then(adoptNotes);
+}, deactivate() {
     root.querySelectorAll('.voice-input').forEach(button => button.stopVoiceInput?.());
   }, dispose() { clearTimeout(showToast._t); } };
 }
