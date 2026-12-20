@@ -70,8 +70,10 @@ describe('Vue Notes board features',()=>{
     expect(images[0]).toMatchObject({w:400,h:143,z:9})
     const figure=wrapper.get('figure').element
     const x=images[0].x,y=images[0].y
-    pointer('pointerdown',figure,60,80);pointer('pointermove',figure,80,110);pointer('pointerup',figure,80,110)
-    expect(images[0]).toMatchObject({x:x+10,y:y+15})
+    pointer('pointerdown',figure,60,80);pointer('pointermove',figure,100,120)
+    expect(images[0]).toMatchObject({x:x+20,y:y+20})
+    pointer('pointerup',figure,100,120)
+    expect(images[0]).toMatchObject({x:x+32,y:y+32})
     const grip=wrapper.get('.resize-handle').element
     pointer('pointerdown',grip,60,80);pointer('pointermove',grip,140,80);pointer('pointerup',grip,140,80)
     expect(images[0]).toMatchObject({w:440,h:157})

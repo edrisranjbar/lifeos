@@ -96,7 +96,10 @@ function finish(e?:PointerEvent,save=true){
   const drag=dragging.value
   if(!drag||(e&&e.pointerId!==drag.id))return
   dragging.value=undefined;releasePointer(drag.target,drag.id)
-  if(save){drag.item.updated=Date.now();emit('changed')}
+  if(save){
+    if(drag.type==='dragging'){drag.item.x=snap(drag.item.x);drag.item.y=snap(drag.item.y)}
+    drag.item.updated=Date.now();emit('changed')
+  }
   else Object.assign(drag.item,drag.origin)
   draft()
 }
