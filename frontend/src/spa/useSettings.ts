@@ -309,6 +309,7 @@ export function useSettings(root: Ref<HTMLElement | undefined>, dialog: Ref<HTML
     if (root.value) i18n.apply?.(root.value)
     themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] })
     for (const event of ['scroll', 'resize']) window.addEventListener(event, spy, { passive: true, signal: life.signal })
+    window.addEventListener('lifeos-due-preference', syncNotify, { signal: life.signal })
     window.addEventListener('app-storage-change', () => { if (preferences.ready) { syncDates(); syncNotify() } }, { signal: life.signal })
     try {
       await window.appStorageReady
@@ -321,7 +322,7 @@ export function useSettings(root: Ref<HTMLElement | undefined>, dialog: Ref<HTML
     } catch { status('preference', 'Unable to load preferences. Reload to try again.', 'error') }
     if (life.signal.aborted) return
     void loadAccount()
-    const alerts = new URL('/assets/due-alerts.js?v=workspace-dates-1', location.origin)
+    const alerts = new URL('/assets/due-alerts-model.mjs?v=native-due-1', location.origin)
     void import(/* @vite-ignore */ alerts.href).then((module: Due) => { due = module; syncNotify() }).catch(() => { notify.supported = false })
   })
   watch(active, value => {

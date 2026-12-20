@@ -1,4 +1,4 @@
-import { collectDueItems } from './due-alerts.js?v=workspace-dates-1';
+import { collectDueItems } from './due-alerts-model.mjs?v=native-due-1';
 
 const array = value => Array.isArray(value) ? value : [];
 const id = value => (typeof value === 'string' && value !== '' && !['null','undefined'].includes(value)) || Number.isFinite(value);
