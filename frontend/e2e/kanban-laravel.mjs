@@ -37,6 +37,9 @@ try{
   assert.equal(write.status(),200)
   console.log('Vue login succeeded; seeded isolated Laravel workspace.')
   await page.goto(new URL(path(boardA),url).href)
+  // A hash-only navigation can reuse the dashboard document and its pre-seed cache.
+  // Exercise an actual direct load after the out-of-band fixture write.
+  await page.reload()
   await page.locator('html[data-lifeos-shell="spa"] #cardModal[open] #cardTitle').waitFor()
   assert.equal(await page.locator('#cardTitle').inputValue(),card.title)
   assert.equal(await page.locator('iframe#kanban').count(),0)
