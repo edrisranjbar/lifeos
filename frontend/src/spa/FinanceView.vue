@@ -135,7 +135,7 @@ onBeforeUnmount(() => lifetime.abort())
         </div>
         <div class="metric">
           <span class="metric-label" data-i18n="Balance">Balance</span>
-          <strong class="metric-value num" id="metricBalance" :style="{ color: summary.balance < 0 ? 'var(--rust)' : 'var(--jade)' }">{{ fmt(summary.balance) }}</strong>
+          <strong class="metric-value num" id="metricBalance" :style="{ color: summary.balance < 0 ? 'var(--rust)' : 'var(--jade)' }">{{ (summary.balance < 0 ? '−' : '') + fmt(summary.balance) }}</strong>
           <span class="metric-note"><span>{{ snapshot.currency }}</span> <span data-i18n="remaining">remaining</span></span>
         </div>
       </section>

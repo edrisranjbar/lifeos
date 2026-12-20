@@ -37,7 +37,7 @@ it('renders Vue ledger snapshots as text and invokes the exact edit action for k
   unmount=()=>app.unmount()
   ledger.publish({state,period:'Current',periods:['Current','Archive'],currency:'Toman'})
   await nextTick()
-  expect(root.querySelector('#metricBalance')?.textContent).toMatch(/55/)
+  expect(root.querySelector('#metricBalance')?.textContent).toBe('−55')
   expect(root.querySelector('#incomeList')?.textContent).toContain('<img> Fine')
   expect(root.querySelector('#incomeList img')).toBeNull()
   expect(Array.from(root.querySelectorAll('[data-expense-id]')).map(row=>row.getAttribute('data-expense-id'))).toEqual(['c','b','a'])
