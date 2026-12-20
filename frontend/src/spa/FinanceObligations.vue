@@ -211,7 +211,7 @@ function pay(id:string){
   payment.value=findDue(id)
   if(!payment.value||payment.value.status==='paid')return
   watchBaseline();errors.pay=''
-  readLedger()
+  try{readLedger()}catch{status.value=tr('Unable to read this ledger. Refresh and try again.');return}
   const active=browser.appStorage.getItem(ACTIVE_PERIOD_KEY)
   const period=active&&Object.hasOwn(rawPeriods.value,active)?active:Object.keys(rawPeriods.value)[0]
   Object.assign(payForm,{period:period||'',date:browser.lifeOsDates.day(),mode:'create',category:'',entry:'',note:''})

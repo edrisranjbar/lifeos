@@ -50,9 +50,9 @@ export function exactLedgerChoices(period:FinanceState|undefined, periodName:str
   const used=new Set(Object.values(decisions).filter(decision=>decision.status==='paid'&&decision.period===periodName).map(decision=>String(credit?decision.incomeId:decision.expenseId)))
   const expenses=period?.expenses||[], incomes=period?.incomes||[]
   const matches=(entry:{ id:string;amount:number })=> Number(entry.amount)===occurrence.amount && !used.has(String(entry.id))
-  return {credit,period:periodName,categories:period?.categories||[],entries: credit
-    ? incomes.filter(matches).map(entry=>({id:entry.id,label:`${entry.name||tr('Income')} · ${money(entry.amount)}`}))
-    : expenses.filter(matches).map(entry=>({id:entry.id,label:`${entry.date||entry.dateISO||''} · ${entry.desc||tr('Expense')} · ${money(entry.amount)}`}))}
+  return {credit,period:periodName,categories:(period?.categories||[]).map(category=>({id:String(category.id),label:category.label})),entries: credit
+    ? incomes.filter(matches).map(entry=>({id:String(entry.id),label:`${entry.name||tr('Income')} · ${money(entry.amount)}`}))
+    : expenses.filter(matches).map(entry=>({id:String(entry.id),label:`${entry.date||entry.dateISO||''} · ${entry.desc||tr('Expense')} · ${money(entry.amount)}`}))}
 }
 
 export function payPayload(entry:Occurrence, form:{period:string;mode:'create'|'link';category:string;entry:string;date:string;note:string}) {
