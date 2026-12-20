@@ -1,8 +1,18 @@
 <script setup lang="ts">
-import MoneyRoute from './MoneyRoute.vue'
-import Settings from '../views/settings.vue'
+import { onBeforeUnmount, onMounted } from 'vue'
+import SettingsView from './SettingsView.vue'
 import css from '../../../public_html/settings/style.css?raw'
-import { mountMoney } from 'virtual:lifeos-settings-controller'
-defineProps<{active:boolean;params:Record<string,string>}>()
+
+defineProps<{ active: boolean; params: Record<string, string> }>()
+let style: HTMLStyleElement | undefined
+onMounted(() => {
+  style = document.createElement('style')
+  style.textContent = '@scope (.lifeos-spa-settings) {\n' + css + '\n}'
+  document.head.append(style)
+})
+onBeforeUnmount(() => style?.remove())
 </script>
-<template><MoneyRoute page="settings" :view="Settings" :css="css" :active="active" :params="params" :mount="mountMoney" /></template>
+
+<template>
+  <SettingsView :active="active" :params="params" />
+</template>
