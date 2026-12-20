@@ -13,3 +13,4 @@ node_modules/
 /.phpunit.cache/
 
 /public_html/assets/vue/
+/public_html/assets/vue-spa/

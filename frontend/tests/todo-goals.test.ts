@@ -58,6 +58,12 @@ async function installView(route: 'todo' | 'goals') {
   const body = source.match(/<body[^>]*>([\s\S]*)<\/body>/i)?.[1] || ''
   const markup = body.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, '')
   document.body.innerHTML = markup
+  if (route === 'todo') {
+    const { mountTodo } = await import('../../public_html/todo/static/todo-controller.mjs')
+    const controller = await mountTodo(document)
+    if (controller) listeners.push(controller.dispose)
+    return
+  }
   if (route === 'goals') {
     new Function(read('assets/goal-progress.js'))()
     vi.stubGlobal('LifeGoalProgress', (window as unknown as {LifeGoalProgress: unknown}).LifeGoalProgress)
@@ -78,12 +84,47 @@ async function installView(route: 'todo' | 'goals') {
     winListen(type, handler, options)
     listeners.push(() => window.removeEventListener(type, handler, options))
   })
-  new Function(read(route === 'todo' ? 'todo/static/app.js' : 'goals/assets/scripts/app.js'))()
+  new Function(read('goals/assets/scripts/app.js'))()
   if (!init) throw new Error(`Missing ${route} initializer`)
   await init()
 }
 
 describe('Vue-owned LifeOS Todo view', () => {
+  it('pins the displayed revision, keeps the pending input across route switches and never retries a conflict', async () => {
+    const source = read('todo/index.html')
+    const root = document.createElement('div')
+    root.innerHTML = source.match(/<body[^>]*>([\s\S]*)<\/body>/i)?.[1]?.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, '') || ''
+    document.body.append(root)
+    const key = 'edi_todos_v1'
+    const setRecord = (title: string) => setItem(key, { tasks:[{id:'one',title,listId: null}] })
+    setRecord('Original')
+    let revision = 'old'
+    let active = true
+    const writeChecked = vi.fn(async () => { throw Object.assign(new Error('conflict'), {stateConflict:true}) })
+    vi.stubGlobal('appStorage', { getItem: (key:string) => saved.get(key), getRevision: () => revision, writeChecked })
+    const { mountTodo } = await import('../../public_html/todo/static/todo-controller.mjs')
+    const mounted = await mountTodo(root, { native: true, active: () => active, taskId: 'one' })
+    listeners.push(mounted!.dispose)
+    const notes = element<HTMLTextAreaElement>('#detailNotes')
+    notes.value = 'Draft'
+    notes.dispatchEvent(new Event('input',{bubbles:true}))
+    active = false
+    mounted!.deactivate()
+    revision = 'changed'
+    setRecord('Remote change')
+    window.dispatchEvent(new Event('app-storage-change'))
+    active = true
+    mounted!.activate()
+    expect(notes.value).toBe('Draft')
+    expect(element<HTMLTextAreaElement>('#detailTitle').value).toBe('Original')
+    notes.dispatchEvent(new Event('blur'))
+    await vi.waitFor(() => expect(element('#saveStatus').textContent).toContain('Save conflict'))
+    expect(writeChecked).toHaveBeenCalledWith(key, expect.stringContaining('Draft'), 'old')
+    element<HTMLButtonElement>('#saveStatus').click()
+    expect(writeChecked).toHaveBeenCalledTimes(1)
+    expect(notes.value).toBe('Draft')
+  })
+
   it('creates, completes and restores canonical task records without rendering markup from titles', async () => {
     await installView('todo')
     const unsafeTitle = 'Review <img src=x onerror=alert(1)>'

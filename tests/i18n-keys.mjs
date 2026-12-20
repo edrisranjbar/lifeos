@@ -8,13 +8,14 @@ import {fileURLToPath} from 'node:url';
 export const root = fileURLToPath(new URL('../public_html/', import.meta.url));
 export const dictionaryPath = code => path.join(root, 'assets', 'i18n', `${code}.json`);
 
-const vueOutput = path.join(root, 'assets', 'vue');
+const vueOutputs = new Set(['vue', 'vue-spa'].map(name => path.join(root, 'assets', name)));
 const vueSource = fileURLToPath(new URL('../frontend/src/', import.meta.url));
 
 const ATTRIBUTE = /\b(?:placeholder|title|aria-label|alt)="([^"<>]*?)"/g;
 
 // Strings passed to t() as variables rather than literals.
 export const EXTRA_KEYS = [
+  'Save conflict. Your edits are still here.', 'Save failed. Select to retry.',
   'Yearly', 'weeks', 'months', 'years', 'Recorded', 'Undid', 'Restored', 'Deleted',
   // App names used for the page title and mobile header.
   'Overview', 'Growth', 'Focus', 'Finance', 'Habittify', 'Kanban', 'Calendar', 'Goals', 'Notes', 'Notepad', 'Settings',
@@ -47,7 +48,7 @@ export const EXTRA_KEYS = [
 function files(directory, pattern) {
   return fs.readdirSync(directory, {withFileTypes: true}).flatMap(entry => {
     const file = path.join(directory, entry.name);
-    if (entry.isDirectory()) return entry.name === 'music' || entry.name === 'i18n' || file === vueOutput ? [] : files(file, pattern);
+    if (entry.isDirectory()) return entry.name === 'music' || entry.name === 'i18n' || vueOutputs.has(file) ? [] : files(file, pattern);
     return pattern.test(entry.name) ? [file] : [];
   });
 }

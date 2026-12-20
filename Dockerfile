@@ -3,8 +3,9 @@ FROM node:22-bookworm-slim AS frontend-build
 WORKDIR /build/frontend
 COPY frontend/package.json frontend/package-lock.json ./
 RUN npm ci --no-audit --no-fund
-COPY frontend/tsconfig.json frontend/vite.config.ts frontend/workspace.vite.config.ts ./
+COPY frontend/tsconfig.json frontend/vite.config.ts frontend/workspace.vite.config.ts frontend/spa.vite.config.ts ./
 COPY frontend/src ./src
+COPY public_html/todo/static/style.css public_html/todo/static/todo-controller.mjs /build/public_html/todo/static/
 RUN npm run build
 
 FROM composer:2 AS composer-bin
@@ -28,6 +29,7 @@ COPY lib ./lib
 COPY docker ./docker
 COPY laravel ./laravel
 COPY --from=frontend-build /build/public_html/assets/vue/ ./public_html/assets/vue/
+COPY --from=frontend-build /build/public_html/assets/vue-spa/ ./public_html/assets/vue-spa/
 COPY docker/config.php ./config.php
 RUN COMPOSER_ALLOW_SUPERUSER=1 composer dump-autoload --working-dir=laravel --no-dev --optimize --no-interaction \
     && composer check-platform-reqs --working-dir=laravel --no-dev \
