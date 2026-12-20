@@ -5,6 +5,7 @@ import GrowthReview from './GrowthReview.vue'
 import { retainRouteDialogs } from './retained-dialogs'
 import type { Cadence, Dimension, Goal, GrowthDocument, Habits, Note, PickerItem, Plan, Review, Snapshot, Source, Stats, Translate } from './growth-types'
 import 'virtual:lifeosScoped-growth.css'
+import '../../../public_html/assets/record-uuid.js'
 // @ts-expect-error Shared data calculations used both by the current Vue app and the rollback page.
 import * as model from '../../../public_html/assets/growth-model.js'
 // @ts-expect-error Browser-only Canvas rendering and native share are framework-independent.

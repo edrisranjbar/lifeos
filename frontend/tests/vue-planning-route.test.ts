@@ -14,7 +14,12 @@ afterEach(()=>{
 
 function setup(data:Record<string,string>={}) {
   const navigate=vi.fn()
-  vi.stubGlobal('appStorage',{getItem:(key:string)=>data[key]||null,sync:vi.fn().mockResolvedValue(null)})
+  vi.stubGlobal('appStorage',{
+    getItem:(key:string)=>data[key]||null,sync:vi.fn().mockResolvedValue(null),
+    async mutateItem(key:string, work:(state:{csrf:string;revision:null})=>Promise<{value:string}>){
+      data[key]=(await work({csrf:'test-csrf',revision:null})).value
+    },
+  })
   vi.stubGlobal('appStorageReady',Promise.resolve())
   vi.stubGlobal('matchMedia',()=>({matches:false}))
   vi.stubGlobal('lifeOsSpa',{navigate})
@@ -60,8 +65,13 @@ test('Vue Calendar renders date and finance events, filters, retains selection a
 })
 
 test('Vue Growth restores route-owned dimension and retains a review draft across route switches',async()=>{
-  const {root,button,props,navigate}=setup()
-  vi.stubGlobal('fetch',vi.fn(async()=>response({logs:{},habits:[]})))
+  const data:Record<string,string>={}
+  const {root,button,props,navigate}=setup(data)
+  const fetcher=vi.fn(async (_url:string, options?:RequestInit)=>{
+    if(options?.method==='PUT') return response({ok:true,revision:'test-revision'})
+    return response({logs:{},habits:[]})
+  })
+  vi.stubGlobal('fetch',fetcher)
   const Growth=(await import('../src/spa/GrowthRoute.vue')).default
   const app=createApp({render:()=>h(Growth,props)});app.mount(root);stop.push(()=>app.unmount())
   await vi.waitFor(()=>expect(button('#reviewBtn')?.disabled).toBe(false))
@@ -83,6 +93,11 @@ test('Vue Growth restores route-owned dimension and retains a review draft acros
   expect(root.querySelector<HTMLDialogElement>('#reviewDialog')?.open).toBe(true)
   expect(field.value).toBe('Keep my unfinished review')
   expect(root.querySelector('#reviewForm')?.hasAttribute('data-lifeos-draft')).toBe(true)
+  button('#reviewStepNav [data-review-step="7"]').click();await nextTick()
+  root.querySelector('form#reviewForm')!.dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}))
+  await vi.waitFor(()=>expect(JSON.parse(data.edi_growth_v1).reviews[0].notes.spirituality.reflection).toBe('Keep my unfinished review'))
+  expect(JSON.parse(data.edi_growth_v1).reviews[0].id).toMatch(/^[-0-9a-f]{36}$/i)
+  expect(fetcher.mock.calls.find(([url])=>url==='/state.php')?.[1]?.headers).toMatchObject({'X-CSRF-Token':'test-csrf'})
 })
 
 test('normal Vue routes do not import either old DOM controller',()=>{
