@@ -3,7 +3,16 @@ import { defineConfig } from 'vitest/config'
 import vue from '@vitejs/plugin-vue'
 
 export default defineConfig(({ mode }) => ({
-  plugins: [vue()],
+  plugins: [
+    vue(),
+    // SPA-scoped style streams are produced by the production SPA config.
+    // Component tests exercise behavior without loading those CSS assets.
+    ...(mode === 'test' ? [{
+      name: 'lifeos-test-scoped-css',
+      resolveId(id: string) { if (/^virtual:lifeosScoped-[a-z-]+\.css$/.test(id)) return '\0' + id },
+      load(id: string) { if (id.startsWith('\0virtual:lifeosScoped-')) return '' },
+    }] : []),
+  ],
   build: {
     target: 'es2022',
     outDir: fileURLToPath(new URL('../public_html/assets/vue', import.meta.url)),
