@@ -122,7 +122,8 @@ test('Goals restores a retained wizard and commits checklist CRUD, keyboard reor
 })
 
 test('Goals deep links use habit milestones, adopts clean remote changes, and preserves a stale edit', async () => {
-  const {params,find,input,read,when,server,checked} = setup()
+  const {params,find,input,read,when,server,checked,click,settle} = setup()
+  const clickCloseAndReopen = () => { click('#closeDetail'); window.dispatchEvent(new Event('app-storage-change'));click('[data-id="remote"]') }
   params.value = {goal:'linked'}
   await when(() => find<HTMLDialogElement>('#detailModal').open && find('#progressLabel').textContent === '50%')
   expect(find('#habitMilestones .reached')?.textContent).toContain('1 days')
@@ -134,6 +135,15 @@ test('Goals deep links use habit milestones, adopts clean remote changes, and pr
   server('Clean revision')
   await when(() => find<HTMLTextAreaElement>('#goalNotes').value === 'Clean revision')
   expect(checked).not.toHaveBeenCalled()
+  input('#detailMeasures input','5')
+  server('While numeric draft is pending')
+  await settle()
+  expect(find<HTMLInputElement>('#detailMeasures input').value).toBe('5')
+  expect(find<HTMLTextAreaElement>('#goalNotes').value).toBe('Clean revision')
+  expect(checked).not.toHaveBeenCalled()
+  // Reopen after a newer clean revision and verify an ordinary numeric save.
+  clickCloseAndReopen()
+  await when(() => find<HTMLTextAreaElement>('#goalNotes').value === 'While numeric draft is pending')
   input('#detailMeasures input','5','change')
   await when(() => read().goals[0].measures?.[0]?.current === 5)
   expect(read().goals[0].cadence).toEqual({weekly:3})

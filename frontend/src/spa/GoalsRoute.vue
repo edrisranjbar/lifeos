@@ -20,7 +20,7 @@ const taskTitle = ref(''), wizardTaskInput = ref(null), detailTaskTitle = ref(''
 const measureRows = ref(null)
 const stepLabels = [['specific','Specific'],['measurable','Measurable'],['achievable','Achievable'],['relevant','Relevant'],['timebound','Time-bound']]
 const toast = ref(null), wizardError = ref(''), stepDirection = ref('step-forward')
-const notesEditing = ref(false)
+const notesEditing = ref(false), editingMeasures = reactive(new Map())
 let draftTimer, toastTimer, refreshTimer, refreshTicket = 0, refresher, lastGoalParam
 const uuid = () => window.lifeOsRecordUuid()
 const today = () => window.lifeOsDates.day()
@@ -45,7 +45,7 @@ const stats = computed(() => {
   ]
 })
 const countText = computed(() => tr(displayed.value.length === 1 ? '{count} goal' : '{count} goals',{count:num(displayed.value.length)}))
-const dirty = computed(() => !!wizard.value || !!detailTaskTitle.value.trim() || taskEditing.value || !!pending.size || stale.value || (!props.active && !!detailId.value))
+const dirty = computed(() => !!wizard.value || !!detailTaskTitle.value.trim() || taskEditing.value || !!editingMeasures.size || !!pending.size || stale.value || (!props.active && !!detailId.value))
 const detailProgress = computed(() => detail.value ? progress(detail.value) : {})
 const milestones = computed(() => {
   const p = detailProgress.value
@@ -97,7 +97,7 @@ function mapMeasures(goal) {
 }
 const blankMeasure = () => ({id:uuid(),metric:'',target:null,unit:'',current:null})
 const copyTasks = tasks => (Array.isArray(tasks) ? tasks : []).map(task => ({...task,id:task.id || uuid()}))
-const hasUnsubmittedDetail = () => notesEditing.value || taskEditing.value || detailTaskTitle.value.trim() !== ''
+const hasUnsubmittedDetail = () => notesEditing.value || taskEditing.value || editingMeasures.size > 0 || detailTaskTitle.value.trim() !== ''
 function adopt(override = false) {
   for (const k of [key,draftsKey]) {
     const rev = storage.getRevision(k)
@@ -175,7 +175,7 @@ function startWizard(id = null) {
     measures:measures.length ? measures : [blankMeasure()],
   }
   taskTitle.value = draft?.taskTitle || ''
-  detailId.value = null
+  closeDetail()
   wizardError.value = ''
   void nextTick(() => { if (wizard.value?.step === 0) titleField.value?.focus() })
 }
@@ -299,12 +299,14 @@ function openDetail(id) {
   detailTaskTitle.value = ''
   taskEditing.value = false
   notesEditing.value = false
+  editingMeasures.clear()
   detailId.value = String(id)
 }
 function closeDetail() {
   detailId.value = null
   taskEditing.value = false
   notesEditing.value = false
+  editingMeasures.clear()
   detailTaskTitle.value = ''
 }
 function deleteGoal() {
@@ -341,6 +343,7 @@ function measureChanged(measure,event) {
   const input = event.currentTarget
   if (!input.checkValidity()) { input.reportValidity(); return }
   changeGoal(() => { measure.current = numberValue(input.value) })
+  editingMeasures.delete(measure.id)
 }
 function syncDialogs() {
   const next = !props.active ? null : wizard.value ? wizardDialog.value : detail.value ? detailDialog.value : null
@@ -561,9 +564,9 @@ onBeforeUnmount(() => {
           <h4>{{ tr('Success measures') }}</h4>
           <div v-for="(measure,index) in detail.measures" :key="measure.id" class="measure-result">
             <div><strong data-i18n-skip>{{ measure.metric || tr('Measure {number}',{number:num(index + 1)}) }}</strong><small>{{ measure.target != null ? tr('Target: {value}',{value:measureTarget(measure)}) : tr('No numeric target') }}</small></div>
-            <label class="field"><span>{{ tr('Current value') }}</span><input class="input" type="number" min="0" step="any" :value="measure.current ?? ''"
+            <label class="field"><span>{{ tr('Current value') }}</span><input class="input" type="number" min="0" step="any" :value="editingMeasures.get(measure.id) ?? measure.current ?? ''"
               :placeholder="tr('Not recorded')" :aria-label="measure.metric ? tr('Current value for {name}',{name:measure.metric}) : tr('Current value for measure {number}',{number:num(index + 1)})"
-              @change="measureChanged(measure,$event)"></label>
+              @input="editingMeasures.set(measure.id,$event.target.value)" @change="measureChanged(measure,$event)"></label>
           </div>
         </section>
         <section id="detailTaskSection" class="tasks-section" :hidden="detailProgress.source === 'habit'">
