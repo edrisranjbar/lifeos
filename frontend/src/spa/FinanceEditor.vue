@@ -47,8 +47,8 @@ onMounted(async()=>{await nextTick(); node.value?.querySelector<HTMLElement>('[d
       <p v-if="copy" class="modal-copy">{{ t(copy) }}</p>
       <div v-if="draft.kind==='income'||draft.kind==='expense'||draft.kind==='category'||draft.kind==='period'" class="modal-fields">
         <div v-if="draft.kind==='income'||draft.kind==='category'||draft.kind==='period'">
-          <label class="field-label" :for="prefix+'Name'">{{ t(draft.kind==='income'?'Stream name':draft.kind==='category'?'Category name':'Period') }}</label>
-          <input :id="prefix+'Name'" v-model="draft.name" required data-first autocomplete="off" :placeholder="t(draft.kind==='income'?'e.g. Salary':draft.kind==='category'?'e.g. Entertainment':'YYYY/MM')" />
+          <label class="field-label" :for="prefix+'Name'">{{ draft.kind==='income' ? t('Stream name') : draft.kind==='category' ? t('Category name') : t('Period') }}</label>
+          <input :id="prefix+'Name'" v-model="draft.name" required data-first autocomplete="off" :placeholder="draft.kind==='income' ? t('e.g. Salary') : draft.kind==='category' ? t('e.g. Entertainment') : 'YYYY/MM'" />
         </div>
         <div v-if="draft.kind==='category'">
           <p class="field-label">{{ t('Icon') }}</p><div class="icon-picker" role="radiogroup" :aria-label="t('Icon')">
@@ -58,10 +58,10 @@ onMounted(async()=>{await nextTick(); node.value?.querySelector<HTMLElement>('[d
         </div>
         <div v-if="draft.kind!=='period'" class="field-row">
           <div>
-            <label class="field-label" :for="prefix+(draft.kind==='category'?'Target':'Amount')">{{ t(draft.kind==='category'?'Monthly limit':'Amount') }}</label>
+            <label class="field-label" :for="prefix+(draft.kind==='category'?'Target':'Amount')">{{ draft.kind==='category' ? t('Monthly limit') : t('Amount') }}</label>
             <div class="amount-field"><input :id="prefix+(draft.kind==='category'?'Target':'Amount')" v-model="draft.amount" type="number" min="1" step="any" inputmode="numeric" :required="!draft.unlimited" :disabled="draft.unlimited" :data-first="draft.kind==='expense'?true:undefined"><span class="amount-unit">{{ currency }}</span></div>
           </div>
-          <div v-if="draft.kind!=='category'"><label class="field-label" :for="prefix+'Date'">{{ t(draft.kind==='income'?'Date received':'Date') }}</label><input :id="prefix+'Date'" v-model="draft.date" type="date" :max="today" required></div>
+          <div v-if="draft.kind!=='category'"><label class="field-label" :for="prefix+'Date'">{{ draft.kind==='income' ? t('Date received') : t('Date') }}</label><input :id="prefix+'Date'" v-model="draft.date" type="date" :max="today" required></div>
         </div>
         <div v-if="draft.kind==='expense'">
           <label class="field-label" :for="prefix+'Category-trigger'">{{ t('Category') }}</label>

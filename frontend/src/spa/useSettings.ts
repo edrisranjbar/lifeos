@@ -62,7 +62,10 @@ export function useSettings(root: Ref<HTMLElement | undefined>, dialog: Ref<HTML
       ...(body ? { body: JSON.stringify(body) } : {}),
     })
     const data = await response.json().catch(() => { throw new Error(t('The server could not complete this request. Reload and try again.')) })
-    if (!response.ok) throw new Error(t(typeof data.error === 'string' ? data.error : data.error?.message || 'Could not complete the request.'))
+    if (!response.ok) {
+      const message = typeof data.error === 'string' ? data.error : data.error?.message
+      throw new Error(message ? t(message) : t('Could not complete the request.'))
+    }
     return data
   }
 

@@ -165,8 +165,8 @@ onBeforeUnmount(()=>{life.abort();clearTimeout(refreshTimer);clearInterval(payme
     <button ref="banner" type="button" class="due-banner" :class="{'is-overdue':groups.overdue.length}" :hidden="!urgent" @click="open(true)"><WorkspaceDueIcon name="bell" /><span><strong>{{ headline }}</strong> {{ t('across your tasks, goals and payments') }}</span><span class="due-banner-action">{{ t('Review') }}</span></button>
   </Teleport>
   <Teleport to="body">
-    <section id="duePanel" ref="panel" class="due-panel" :hidden="!opened" role="dialog" :aria-label="t('Due and overdue items')">
-      <header><div><h2>{{ t('Due & overdue') }}</h2><p>{{ status }}</p></div><button ref="closeButton" type="button" class="due-close" :aria-label="t('Close')" @click="open(false,true)">×</button></header>
+    <section id="duePanel" ref="panel" class="due-panel" :hidden="!opened" role="dialog" aria-labelledby="duePanelTitle">
+      <header><div><h2 id="duePanelTitle">{{ t('Due & overdue') }}</h2><p>{{ status }}</p></div><button ref="closeButton" type="button" class="due-close" :aria-label="t('Close')" @click="open(false,true)">×</button></header>
       <div class="due-body">
         <template v-for="[kind,label] in labels" :key="kind">
           <section v-if="groups[kind].length" class="due-group" :class="'due-group-'+kind"><h3>{{ t(label) }} <span>{{ due.num(groups[kind].length) }}</span></h3>
