@@ -12,7 +12,7 @@ export default defineConfig({
     // Preserve hashed chunks for tabs from the previous release.
     emptyOutDir: false,
     rollupOptions: {
-      input: fileURLToPath(new URL('./src/spa/main.ts', import.meta.url)),
+      input: fileURLToPath(new URL('./src/spa/entry.ts', import.meta.url)),
       preserveEntrySignatures: 'strict',
       output: {entryFileNames: 'entry.js', chunkFileNames: 'chunks/[name]-[hash].js', assetFileNames: 'chunks/[name]-[hash][extname]'},
     },
