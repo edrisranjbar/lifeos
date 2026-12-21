@@ -11,6 +11,7 @@ import DashboardMetrics from './dashboard/DashboardMetrics.vue'
 import DashboardWeather from './DashboardWeather.vue'
 import DashboardMail from './DashboardMail.vue'
 import { focusColors } from './focus-colors'
+import { aiConfig, loadAi } from './workspace-ai'
 import AssistantChat from '../AssistantChat.vue'
 import {createChat,type Chat} from '../chat-api'
 import { useShellState } from './shell-state'
@@ -39,6 +40,8 @@ onMounted(async()=>{
   sceneTimer=window.setInterval(updateScene,30000)
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)updateScene()},{signal:sceneLife.signal})
   addEventListener('app-storage-change',updateScene,{signal:sceneLife.signal})
+  void loadAi()
+  addEventListener('focus',loadAi,{signal:sceneLife.signal})
   await window.appStorageReady
   if(sceneLife.signal.aborted)return
   if(window.appStorage)chat.value=createChat(window.appStorage,t,window.fetch.bind(window),()=>{
@@ -68,7 +71,7 @@ onBeforeUnmount(()=>{sceneLife.abort();window.clearInterval(sceneTimer)})
   </Workspace>
   <WorkspaceDue />
   <WorkspaceTimeLog />
-  <Teleport to="body"><div v-if="chat" data-lifeos-chat="vue" data-i18n-skip><AssistantChat :chat="chat" :t="t" :page="String(route.name ?? '')"/></div></Teleport>
+  <Teleport to="body"><div v-if="chat && aiConfig?.model && aiConfig?.baseUrl" data-lifeos-chat="vue" data-i18n-skip><AssistantChat :chat="chat" :t="t" :page="String(route.name ?? '')"/></div></Teleport>
 </template>
 
 <style>

@@ -5,10 +5,10 @@ import { ChatResponseError, type Chat, type Proposal, type Translate } from './c
 const props = defineProps<{ chat: Chat; t: Translate; page?: string }>()
 const t = props.t
 const chips = [
-  ['Add a task', 'Add task: Call Alex'],
+  ['Add a task', 'I need to remember to call Alex. Put it on my list.'],
   ['Show my tasks', 'Show my tasks'],
   ['Show my goals', 'Show my goals'],
-  ['Update a goal', 'Set goal Reading to 30%'],
+  ['Update a goal', 'I am 30% through my Reading goal. Can you update it?'],
 ] as const
 const dialog = ref<HTMLDialogElement>()
 const launcher = ref<HTMLButtonElement>()
@@ -182,7 +182,7 @@ async function decide(apply: boolean) {
     </header>
     <div ref="centre" class="ac-centre">
       <section v-if="!messages.length" class="ac-intro">
-        <p class="ac-intro-copy">{{ t('Add a task or update a goal. Changes always need your confirmation.') }}</p>
+        <p class="ac-intro-copy">{{ t('Describe what you need. Your message goes to your AI provider. Changes require confirmation.') }}</p>
         <div class="ac-chips">
           <button v-for="[label, prompt] in chips" :key="label" type="button" class="ac-chip"
             :disabled="blocked" @click="fill(prompt)">{{ t(label) }}</button>

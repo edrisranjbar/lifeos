@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AiSettings from './AiSettings.vue'
 import { ref } from 'vue'
 import { useSettings } from './useSettings'
 
@@ -23,6 +24,7 @@ const { hasDraft, t, number, view, sections, travel, theme, preferences, waiting
         <div class="preference-row"><div><h3>Calendar</h3><p>Used for the dashboard, Calendar and Habittify. Saved dates do not change.</p></div><label class="sr-only" for="calendar">Calendar</label><select id="calendar" :value="preferences.calendar" :disabled="!preferences.ready || waiting.calendar" @change="savePreference('calendar', $event)"><option value="gregorian">Gregorian</option><option value="jalali">Jalali (Persian)</option></select></div>
         <div class="preference-row"><div><h3>Due-date notifications</h3><p id="dueNotifyHint">{{ t(!notify.supported ? 'This browser does not support notifications.' : notify.blocked ? 'Notifications are blocked for this site. Allow them in your browser settings to turn this on.' : 'Get a browser notification when a Kanban card, goal deadline or payment is due. Applies to this device while LifeOS is open.') }}</p></div><button type="button" class="secondary" id="dueNotifyToggle" :hidden="!notify.supported" :disabled="!notify.ready || notify.blocked || notify.busy" @click="toggleNotify">{{ t(notify.enabled ? 'Turn off' : 'Turn on') }}</button></div><p class="status" id="preferenceMessage" :class="messages.preference?.kind" role="status" aria-live="polite">{{ messages.preference?.text }}</p>
       </section>
+      <AiSettings v-if="active" :t="t" />
       <section class="settings-card" id="email" aria-labelledby="emailTitle"><header class="section-heading"><span class="section-number" aria-hidden="true">02</span><div><h2 id="emailTitle">Email summary</h2><p>Your recent inbox and a daily summary on the Overview.</p></div></header>
         <form id="mailForm" autocomplete="off" novalidate @submit.prevent="saveMail">
           <h3 class="form-subhead">Mailbox</h3>

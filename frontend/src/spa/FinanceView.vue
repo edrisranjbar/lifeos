@@ -2,6 +2,8 @@
 import { computed, inject, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import FinanceIcon from './FinanceIcon.vue'
 import FinanceEmpty from './FinanceEmpty.vue'
+import { combinePeriods, periodYear, incomeTrend } from './finance-analysis'
+import FinanceAnalysis from './FinanceAnalysis.vue'
 import FinanceCharts from './FinanceCharts.vue'
 import { financeLedgerKey, ledgerSummary, type Expense, type Income } from './finance-ledger'
 import { categoryGlyph as icon } from './finance-icons'
@@ -9,7 +11,29 @@ const props = withDefaults(defineProps<{active?:boolean; ready?:boolean; saving?
 
 const ledger = inject(financeLedgerKey)!
 const snapshot = ledger.snapshot
+const analysis = ref(false)
+watch(() => props.highlighted, value => { if (value) analysis.value = false })
 const summary = computed(() => ledgerSummary(snapshot.value.state))
+const excluded = ref<string[]>([])
+const options = computed(() => {
+  const {allPeriods,period,state} = snapshot.value
+  return Object.entries(allPeriods ?? {[period]:state}).map(([name,value]) => ({
+    name, state:value, year:periodYear(name,value)
+  }))
+})
+const years = computed(() => [...new Set(options.value.flatMap(p => p.year ? [p.year] : []))].sort().reverse())
+const included = computed(() => options.value.filter(p => !excluded.value.includes(p.name)))
+function selectYear(year?:string) {
+  excluded.value = options.value.filter(p => year && p.year !== year).map(p => p.name)
+}
+const trend = computed(()=>incomeTrend(options.value,included.value))
+const report = computed(() => ({
+  state:combinePeriods(included.value.map(p=>p.state)),
+  period:included.value.map(p=>p.name).join(' · '),
+  periods:included.value.map(p=>p.name),
+  currency:snapshot.value.currency
+}))
+const totals = computed(() => analysis.value ? ledgerSummary(report.value.state) : summary.value)
 const { t, number, date } = (window as unknown as { lifeOsI18n: {
   t:(value:string, args?:Record<string,string>)=>string; number:(value:number)=>string; date:(value:Date, options:Intl.DateTimeFormatOptions)=>string
 } }).lifeOsI18n
@@ -78,10 +102,10 @@ onBeforeUnmount(() => lifetime.abort())
             <span data-i18n="Income, spending and budgets in one place. Values in">Income, spending and budgets in one place. Values in</span>
             <span>{{ snapshot.currency }}</span>.
           </p>
-          <div id="printMeta" class="print-only print-meta">{{ printMeta }}</div>
+          <div v-if="!analysis" id="printMeta" class="print-only print-meta">{{ printMeta }}</div>
         </div>
 
-        <div class="page-tools">
+        <div v-if="!analysis" class="page-tools">
           <div class="period-nav">
             <button class="nav-chev" :disabled="!ready||saving" @click="ledger.run('gotoPeriod', -1)" aria-label="Previous period" title="Previous period">
               <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"/></svg>
@@ -105,38 +129,61 @@ onBeforeUnmount(() => lifetime.abort())
             <button class="tool-btn" :disabled="!ready||saving" @click="ledger.run('printLedger')" title="Print" aria-label="Print">
               <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
             </button>
-            <button class="tool-btn" :disabled="!ready||saving" @click="ledger.run('openSettingsModal')" title="Settings" aria-label="Settings">
-              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
-            </button>
           </div>
         </div>
       </header>
 
       <!-- ═══ TOTALS ═══ -->
-      <section class="metric-grid" aria-label="Period totals">
+      <nav class="finance-tabs screen-only" :aria-label="t('Finance')">
+        <button :aria-pressed="!analysis" @click="analysis=false"><FinanceIcon glyph="receipt" :size="17"/> {{ t('Ledger') }}</button>
+        <button :aria-pressed="analysis" @click="analysis=true"><FinanceIcon glyph="chart" :size="17"/> {{ t('Analysis') }}</button>
+      </nav>
+      <details v-if="analysis" class="analysis-periods screen-only">
+        <summary>
+          <FinanceIcon glyph="calendar" :size="17"/>
+          {{ t(included.length===options.length?'All periods':'Periods') }}
+          <span dir="ltr">{{ number(included.length) }} / {{ number(options.length) }}</span>
+          <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 6l5 5 5-5" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>
+        </summary>
+        <div class="period-presets">
+          <button @click="selectYear()"><FinanceIcon glyph="check" :size="17"/> {{ t('All periods') }}</button>
+          <button v-for="year in years" :key="year" @click="selectYear(year)"><FinanceIcon glyph="calendar" :size="17"/> {{ year }}</button>
+          <button @click="excluded=options.map(p=>p.name)"><FinanceIcon glyph="clear" :size="17"/> {{ t('Clear selection') }}</button>
+        </div>
+        <div class="period-list">
+          <label v-for="p in options" :key="p.name">
+            <input type="checkbox" :checked="!excluded.includes(p.name)" @change="excluded=excluded.includes(p.name)?excluded.filter(n=>n!==p.name):[...excluded,p.name]">
+            {{ p.name }}
+          </label>
+        </div>
+      </details>
+      <p v-if="analysis && !included.length">{{ t('Select at least one period.') }}</p>
+      <section v-else class="metric-grid" aria-label="Period totals">
         <div class="metric">
-          <span class="metric-label" data-i18n="Income">Income</span>
-          <strong class="metric-value num" id="metricIncome" style="color: var(--jade)">{{ fmt(summary.income) }}</strong>
+          <span class="metric-label"><FinanceIcon glyph="down" :size="17"/> <span data-i18n="Income">Income</span></span>
+          <strong class="metric-value num" id="metricIncome" style="color: var(--jade)">{{ fmt(totals.income) }}</strong>
           <span class="metric-note"><span>{{ snapshot.currency }}</span> <span data-i18n="received">received</span></span>
         </div>
         <div class="metric">
-          <span class="metric-label" data-i18n="Allocated">Allocated</span>
-          <strong class="metric-value num" id="metricBudget" style="color: var(--brass)">{{ summary.allUnlimited ? t('Unlimited') : fmt(summary.budget) }}</strong>
-          <span class="metric-note" id="metricBudgetNote">{{ summary.allUnlimited ? t('No capped categories') : t(summary.unlimitedCount ? '{unit} across capped categories' : '{unit} across all categories', { unit: snapshot.currency }) }}</span>
+          <span class="metric-label"><FinanceIcon glyph="wallet" :size="17"/> <span data-i18n="Allocated">Allocated</span></span>
+          <strong class="metric-value num" id="metricBudget" style="color: var(--brass)">{{ totals.allUnlimited ? t('Unlimited') : fmt(totals.budget) }}</strong>
+          <span class="metric-note" id="metricBudgetNote">{{ totals.allUnlimited ? t('No capped categories') : t(totals.unlimitedCount ? '{unit} across capped categories' : '{unit} across all categories', { unit: snapshot.currency }) }}</span>
         </div>
         <div class="metric">
-          <span class="metric-label" data-i18n="Spent">Spent</span>
-          <strong class="metric-value num" id="metricSpent" style="color: var(--rust)">{{ fmt(summary.spent) }}</strong>
+          <span class="metric-label"><FinanceIcon glyph="up" :size="17"/> <span data-i18n="Spent">Spent</span></span>
+          <strong class="metric-value num" id="metricSpent" style="color: var(--rust)">{{ fmt(totals.spent) }}</strong>
           <span class="metric-note"><span>{{ snapshot.currency }}</span> <span data-i18n="paid out">paid out</span></span>
         </div>
         <div class="metric">
-          <span class="metric-label" data-i18n="Balance">Balance</span>
-          <strong class="metric-value num" id="metricBalance" :style="{ color: summary.balance < 0 ? 'var(--rust)' : 'var(--jade)' }">{{ (summary.balance < 0 ? '−' : '') + fmt(summary.balance) }}</strong>
+          <span class="metric-label"><FinanceIcon glyph="coins" :size="17"/> <span data-i18n="Balance">Balance</span></span>
+          <strong class="metric-value num" id="metricBalance" :style="{ color: totals.balance < 0 ? 'var(--rust)' : 'var(--jade)' }">{{ (totals.balance < 0 ? '−' : '') + fmt(totals.balance) }}</strong>
           <span class="metric-note"><span>{{ snapshot.currency }}</span> <span data-i18n="remaining">remaining</span></span>
         </div>
       </section>
 
       <!-- ═══ INCOME & EXPENSES ═══ -->
+      <FinanceAnalysis v-if="analysis && included.length" :trend="trend" :snapshot="report" :summary="totals" :t="t" :number="number" @print="ledger.run('printLedger')" />
+      <div class="ledger-content" v-show="!analysis">
       <div class="main-grid">
         <section class="panel" aria-labelledby="incomeHeading">
           <div class="panel-head">
@@ -244,6 +291,7 @@ onBeforeUnmount(() => lifetime.abort())
 
       <FinanceCharts :state="snapshot.state" :currency="snapshot.currency" :t="t" />
 
+      </div>
       <footer class="page-footer screen-only">
         <span class="page-note" data-i18n="Your ledger is saved in MySQL on this server.">Your ledger is saved in MySQL on this server.</span>
       </footer>
@@ -253,3 +301,25 @@ onBeforeUnmount(() => lifetime.abort())
   <div class="context-menu-divider"></div><button type="button" class="context-menu-item danger" style="width:100%" @click="perform(false)"><FinanceIcon glyph="trash" :size="13" /><span>{{ t('Delete') }}</span></button>
 </div>
 </template>
+
+<style>
+.lifeos-spa-finance .ledger-content{display:contents}
+.lifeos-spa-finance .finance-tabs{display:flex;gap:6px;margin-block:16px;border-bottom:1px solid var(--ink-line)}
+.lifeos-spa-finance .finance-tabs button{background:none;color:var(--muted);font:inherit;font-weight:600;padding:10px 18px;cursor:pointer;border:0;border-bottom:3px solid transparent}
+.lifeos-spa-finance .finance-tabs button[aria-pressed=true]{color:var(--jade-text);border-color:currentColor}
+.lifeos-spa-finance .analysis-periods{margin-block:12px 18px;min-width:0;font-size:.875rem}
+.analysis-periods summary{display:flex;align-items:center;gap:10px;width:fit-content;max-width:100%;cursor:pointer;list-style:none;font-weight:600;padding:10px 14px;border:1px solid var(--ink-line);border-radius:10px;background:var(--ink-card)}
+.analysis-periods summary::-webkit-details-marker{display:none}
+.analysis-periods summary span{font-weight:400;color:var(--muted);font-variant-numeric:tabular-nums}
+.analysis-periods summary svg:last-child{color:var(--muted)}
+.analysis-periods[open] summary svg:last-child{transform:rotate(180deg)}
+.analysis-periods .period-presets{display:flex;gap:4px;flex-wrap:wrap;border-bottom:1px solid var(--ink-line);padding-block:8px}
+.analysis-periods .period-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));padding-block:8px;max-height:240px;overflow:auto}
+.analysis-periods :is(label,button){display:flex;align-items:center;gap:10px;padding:10px;cursor:pointer;font:inherit;color:inherit;background:none;border:0;border-radius:8px;overflow-wrap:anywhere}
+.analysis-periods .period-presets button{color:var(--jade-text);font-weight:550}
+.analysis-periods .period-presets button:last-child{color:var(--muted);margin-inline-start:auto}
+.analysis-periods :is(button,label):hover{background:var(--ink-card)}
+.lifeos-spa-finance .analysis-periods input[type=checkbox]{appearance:auto;width:16px;height:16px;accent-color:var(--jade);margin:0;flex:none;cursor:pointer}
+.lifeos-spa-finance :is(.finance-tabs button,.metric-label,.analysis-periods button){display:inline-flex;align-items:center;gap:8px}
+.lifeos-spa-finance .metric-value{font-variant-numeric:tabular-nums;font-weight:700}
+</style>

@@ -18,7 +18,7 @@ export function useSettings(root: Ref<HTMLElement | undefined>, dialog: Ref<HTML
   const { t } = i18n
   const life = new AbortController()
   const view = ref('preferences')
-  const sections = [['preferences', 'Preferences'], ['email', 'Email'], ['account', 'My account'], ['people', 'Accounts'], ['about', 'About LifeOS']]
+  const sections = [['preferences', 'Preferences'], ['workspace-ai', 'AI settings'], ['email', 'Email'], ['account', 'My account'], ['people', 'Accounts'], ['about', 'About LifeOS']]
   const theme = ref(document.documentElement.dataset.theme || 'dark')
   const preferences = reactive({ ready: false, language: i18n.lang(), currency: '', timezone: '', timezoneDefault: '', timezoneInUse: '', calendar: 'gregorian' })
   const waiting = reactive({ language: false, currency: false, timezone: false, calendar: false, theme: false })

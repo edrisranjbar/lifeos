@@ -23,6 +23,10 @@ final class AssistantChatController extends BrowserEndpoint
         if (! $this->csrf($request)) {
             return $this->reply(['error' => 'Invalid request token.'], 403);
         }
+        require_once dirname(__DIR__, 4).'/lib/workspace_ai.php';
+        if (!$request->session()->has(workspace_ai_slot())) {
+            return $this->reply(['error' => 'Configure AI in Settings first.'], 403);
+        }
         try {
             $db = $this->database->connection();
             $store = new StateStore($db);
@@ -47,11 +51,14 @@ final class AssistantChatController extends BrowserEndpoint
         $fa = (bool) preg_match('/[\p{Arabic}]/u', $text);
         $session = $request->session();
         $session->forget(self::PENDING);
-        $plain = $this->normalize($text);
-        $plain = rtrim($plain, '?!؟.');
-        if (preg_match('/^(?:(?:please )?(?:show|list)(?: me)?(?: my)? (?:open |pending )?(?:tasks|todos)(?: today)?|(?:what are |what\x27s )(?:my )?(?:tasks|todos)(?: today)?|(?:لیست |فهرست )?(?:کارهای من|کارهای امروز|کارهام|تسک هام|تسک ها|وظایفم)(?: (?:رو |را )?(?:نشون بده|نشان بده))?)$/iu', $plain)) {
+        $intent = workspace_chat_intent($session->get(workspace_ai_slot()), $text);
+        $action = $intent['action'];
+        if ($action === 'reply') {
+            return ['reply' => api_text($intent['text'] ?? '', 'text', 4000, true)];
+        }
+        if ($action === 'tasks' || $action === 'today') {
             $tasks = $store->get(self::TODOS, ['tasks' => []])['tasks'] ?? [];
-            $today = preg_match('/(?:\btoday\b|امروز)/u', $plain) ? api_today() : null;
+            $today = $action === 'today' ? api_today() : null;
             $titles = array_column(array_filter($tasks, static fn (array $task): bool =>
                 empty($task['done']) && ($today === null || (!empty($task['due']) && $task['due'] <= $today))), 'title');
             return ['reply' => $today === null
@@ -59,31 +66,26 @@ final class AssistantChatController extends BrowserEndpoint
                 : $this->listReply($titles, $fa, 'Open tasks due today or earlier:', 'کارهای باز با موعد امروز یا قبل‌تر:',
                     'No open tasks due today or earlier.', 'کار بازی با موعد امروز یا قبل‌تر نداری.')];
         }
-        if (preg_match('/^(?:(?:please )?(?:show|list)(?: me)?(?: my)? goals|what are my goals|(?:لیست |فهرست )?(?:اهدافم|هدف هام|هدف ها|اهداف من)(?: (?:رو |را )?(?:نشون بده|نشان بده))?)$/iu', $plain)) {
+        if ($action === 'goals') {
             $goals = goals_api($store, 'GET', null, [], $db);
             $items = array_map(static fn (array $goal): string => $goal['title'].' — '.($goal['progress']['percent'] ?? '—').'%',
                 array_filter($goals, static fn (array $goal): bool => $goal['effectiveStatus'] !== 'archived'));
             return ['reply' => $this->listReply($items, $fa, 'Goals:', 'هدف‌ها:', 'No goals yet.', 'هنوز هدفی نداری.')];
         }
 
-        if (preg_match('/^(?:please\s+)?(?:add|create)\s+(?:a\s+)?(?:new\s+)?(?:task|todo)(?:\s*[:：]\s*|\s+(?:(?:called|named|to)\s+)?)(.+)$/iu', $text, $match)
-            || preg_match('/^(?:ثبت|اضافه\s+کردن|ایجاد)\s+(?:یک\s+)?(?:تسک|کار|وظیفه)(?:\s*[:：]\s*|\s+)(.+)$/u', $text, $match)
-            || preg_match('/^(?:لطفا\s+)?(?:(?:یه|یک)\s+)?(?:تسک|کار|وظیفه)(?:\s+جدید)?\s+(?:اضافه کن|ثبت کن|بساز)\s*[:：]\s*(.+)$/u', $text, $match)
-            || preg_match('/^(.+?)\s+(?:رو|را)\s+به\s+(?:تسک[‌\s]*ها|کارها|وظایف)\s+(?:اضافه کن|ثبت کن)$/u', $text, $match)) {
-            $title = api_text($match[1], 'title', 200, true);
+        $title = api_text($intent['title'] ?? '', 'title', 200, true);
+        if ($action === 'add_task') {
             return $this->propose($request, $store, self::TODOS, 'add_task', ['title' => $title], $fa,
                 $fa ? "افزودن به ورودی کارها: «{$title}»" : "Add to Todo inbox: “{$title}”");
         }
-        if (preg_match('/^(?:please )?(?:set|update) (?:the )?(?:goal )?progress (?:of|for) (.+?) to (-?\d+(?:\.\d+)?)\s*(?:%|percent)$/iu', $plain, $match)
-            || preg_match('/^(?:please )?(?:set|update) (?:my )?(?:goal )?(.+?) (?:progress )?to (-?\d+(?:\.\d+)?)\s*(?:%|percent)$/iu', $plain, $match)
-            || preg_match('/^(?:پیشرفت )?(?:هدف )?(.+?) (?:(?:رو|را) )?به (-?\d+(?:\.\d+)?)\s*(?:درصد|%) (?:برسون|برسان|تنظیم کن|تغییر بده|ثبت کن)$/u', $plain, $match)) {
-            $percent = (float) $match[2];
+        if ($action === 'set_goal') {
+            $percent = (float) $intent['percent'];
             if ($percent < 0 || $percent > 100) {
                 return ['reply' => $fa ? 'درصد باید بین صفر و صد باشه.' : 'Enter a percentage from 0 to 100.'];
             }
             $raw = $store->raw(GOALS_KEY);
             $goals = $this->decode($raw, ['goals' => []])['goals'] ?? [];
-            $name = $this->normalize(preg_replace('/^[\s"\'«»“”]+|[\s"\'«»“”]+$/u', '', $match[1]));
+            $name = $this->normalize(preg_replace('/^[\s"\'«»“”]+|[\s"\'«»“”]+$/u', '', $title));
             $matches = array_values(array_filter($goals, fn (array $goal): bool =>
                 ($goal['status'] ?? '') !== 'archived' && $this->normalize((string) $goal['title']) === $name));
             if (count($matches) !== 1) {
@@ -105,9 +107,7 @@ final class AssistantChatController extends BrowserEndpoint
                 $fa ? "تنظیم پیشرفت «{$title}» روی $percent درصد" : "Set “{$title}” to $percent%", $raw);
         }
 
-        return ['reply' => $fa
-            ? "فعلاً می‌تونم کارها و هدف‌هات رو نشون بدم یا یه تغییر پیشنهاد کنم. مثال: «ثبت تسک: تماس با علی» یا «پیشرفت هدف مطالعه رو به ۳۰ درصد برسون»."
-            : 'I can show tasks or goals, or propose a change. Try “Add task: Call Alex” or “Set goal Reading to 30%”.'];
+        throw new \AiException('Unsupported assistant action.');
     }
 
     private function propose(Request $request, StateStore $store, string $key, string $op, array $input, bool $fa, string $label, ?string $raw = null): array

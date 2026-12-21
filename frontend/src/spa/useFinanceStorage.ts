@@ -16,7 +16,7 @@ export function financeToday() {
 }
 const conflict = () => Object.assign(new Error('Data changed in another client. Your latest edits were not saved. Copy them, then reload before editing again.'), { stateConflict:true })
 
-export function useFinanceStorage(active:() => boolean, publish:(result:{state:FinanceState; period:string; periods:string[];currency:string})=>void, message:(text:string,type:'error'|'success')=>void) {
+export function useFinanceStorage(active:() => boolean, publish:(result:{allPeriods:FinancePeriods;state:FinanceState; period:string; periods:string[];currency:string})=>void, message:(text:string,type:'error'|'success')=>void) {
   const store = storeAPI()
   const life = new AbortController()
   const ready = ref(false), saving = ref(false)
@@ -29,7 +29,7 @@ export function useFinanceStorage(active:() => boolean, publish:(result:{state:F
   const stamp = (period=selected):FinanceStamp => ({ canonical:read(K.periods), legacy:read(K.legacy), obligations:read(K.obligations), period })
   function publishCurrent() {
     const currency = (window as unknown as {lifeOsCurrency?:{unit():string}}).lifeOsCurrency?.unit() ?? 'Toman'
-    publish({state:periods[selected] ?? freshLedger(),period:selected,periods:Object.keys(periods),currency})
+    publish({allPeriods:periods,state:periods[selected] ?? freshLedger(),period:selected,periods:Object.keys(periods),currency})
   }
   function adopt() {
     try {

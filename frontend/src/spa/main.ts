@@ -75,6 +75,28 @@ export async function mountSpa(): Promise<void> {
     app.mount(root)
     nativeBrowser.lifeOsI18n?.apply(root)
     renderedRoute(first.page)
+    const {signal}=lifetime
+    const anticipate=(event:Event)=>{
+      const link=(event.target as Element|null)?.closest?.('a[href^="#"]')
+      const to=link && parseHash(link.getAttribute('href') || '')
+      if(to) void registry.preload(to.page)
+    }
+    for(const type of ['pointerover','focusin','pointerdown']){
+      document.addEventListener(type,anticipate,{passive:true,signal})
+    }
+    const connection=(navigator as Navigator & {connection?:{saveData?:boolean;effectiveType?:string}}).connection
+    if(!connection?.saveData && !connection?.effectiveType?.includes('2g')){
+      const queue=[...featureNames]
+      const next=async()=>{
+        while(queue.length && !signal.aborted && !document.hidden){
+          const name=queue.shift()
+          if(name) await registry.preload(name)
+        }
+      }
+      const warm=()=>{void next();void next()}
+      if(window.requestIdleCallback) window.requestIdleCallback(warm,{timeout:1500})
+      else window.setTimeout(warm,500)
+    }
     addEventListener('focus',()=>void nativeBrowser.appStorage.sync(),{signal:lifetime.signal})
     addEventListener('pageshow',event=>{if(event.persisted)void nativeBrowser.appStorage.sync()},{signal:lifetime.signal})
     addEventListener('lifeos-session-invalidated',()=>{lifetime.abort();app.unmount()},{once:true,signal:lifetime.signal})

@@ -42,7 +42,7 @@ export function createChat(
   ): Promise<{ reply: string; changed?: unknown; proposal?: unknown }> {
     const token = csrf ?? await store.csrfToken()
     const controller = new AbortController()
-    const timeout = setTimeout(() => controller.abort(), 15000)
+    const timeout = setTimeout(() => controller.abort(), action==='message'?155000:15000)
     try {
       const response = await request('/assistant-chat.php/' + action, {
         method: 'POST', credentials: 'same-origin', cache: 'no-store', redirect: 'error',

@@ -149,6 +149,11 @@ const chatPath = '/assistant-chat.php/';
 const chat = (action, body, options = {}) => request(chatPath + action, {...auth, method:'POST', body, ...options});
 await request(chatPath+'message', {method:'POST',body:{message:'Show my tasks'},want:401});
 await chat('message',{message:'Show my tasks'},{csrf:null,want:403});
+await chat('message',{message:'Show my tasks'},{want:403});
+const configureChat = options => request('/finance-analysis.php',{...options,method:'POST',
+    body:{action:'save',key:'fixture',model:'test/chat',baseUrl:'https://example.org/v1'}});
+await configureChat(auth);
+await configureChat({session:'other',csrf:second.csrf});
 const originalTodos = (await request('/state.php',auth)).data;
 const todoProposal = (await chat('message',{message:'ثبت تسک: تماس با علی'})).data.proposal;
 assert.equal(todoProposal.key,'edi_todos_v1');
@@ -176,6 +181,8 @@ assert.equal(JSON.parse(goalResult.value).goals.find(goal=>goal.id===chatGoal.id
 assert.match((await chat('message',{message:'Show my goals'})).data.reply,/مطالعهٔ آزمایشی — 30%/);
 assert.equal((await chat('message',{message:'Delete every goal'})).data.proposal,undefined);
 assert.notEqual(second.user_id, first.user_id);
+await request('/finance-analysis.php',{...auth,method:'POST',body:{action:'clear'}});
+await chat('message',{message:'Show my goals'},{want:403});
 assert.equal(second.data.edi_notes_v1, undefined);
 assert.equal(second.data.edi_timezone_v1, undefined);
 assert.equal(second.data.edi_calendar_v1, undefined);

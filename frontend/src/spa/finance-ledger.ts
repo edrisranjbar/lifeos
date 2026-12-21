@@ -6,7 +6,7 @@ export type Category = { id:string; label:string; icon?:string; target:number; u
 export type FinanceState = { incomes:Income[]; expenses:Expense[]; categories:Category[]; calendarPeriod?: PersianMonth & {calendar:'persian'} }
 export type PersianMonth = {year:number; month:number}
 export type FinancePeriods = Record<string, FinanceState>
-export type LedgerSnapshot = { state:FinanceState; period:string; periods:string[]; currency:string }
+export type LedgerSnapshot = { allPeriods?:FinancePeriods; state:FinanceState; period:string; periods:string[]; currency:string }
 type Action = (...args: never[]) => unknown
 export function createFinanceLedger() {
   const snapshot = shallowRef<LedgerSnapshot>({state:{incomes:[], expenses:[], categories:[]}, period:'', periods:[], currency:'Toman'})
@@ -35,7 +35,7 @@ const DEFAULT_CATEGORIES = [
   { id: "health", label: "Health & Beauty", icon: "pill", target: 500000 },
 ];
 
-const FINANCE_MONTHS = ['فروردین', 'اردیبهشت', 'خرداد', 'تیر', 'مرداد', 'شهریور', 'مهر', 'آبان', 'آذر', 'دی', 'بهمن', 'اسفند'];
+export const FINANCE_MONTHS = ['فروردین', 'اردیبهشت', 'خرداد', 'تیر', 'مرداد', 'شهریور', 'مهر', 'آبان', 'آذر', 'دی', 'بهمن', 'اسفند'];
 export const financeKeys = {periods:'daramd_periods_v1', selected:'daramd_active_period_v1', legacy:'daramd_v1', obligations:'edi_obligations_v1'} as const
 export const isoLedgerDate = /^\d{4}-\d{2}-\d{2}$/
 export const freshLedger = (): FinanceState => ({ incomes:[], expenses:[], categories: DEFAULT_CATEGORIES.map(category => ({...category})) })

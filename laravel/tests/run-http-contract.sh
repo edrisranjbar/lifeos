@@ -50,7 +50,7 @@ PHP
 )
 trap cleanup EXIT
 mkdir -p laravel/bootstrap/cache laravel/storage/framework/{cache,sessions,views} laravel/storage/logs
-php -S 127.0.0.1:39181 -t laravel/public laravel/public/index.php >laravel/storage/logs/http-contract.log 2>&1 &
+php -S 127.0.0.1:39181 -t laravel/public laravel/tests/chat-contract-router.php >laravel/storage/logs/http-contract.log 2>&1 &
 server_pid="$!"
 for i in {1..50}; do
     if curl --noproxy '*' -fsS http://127.0.0.1:39181/login.php >/dev/null 2>&1; then break; fi

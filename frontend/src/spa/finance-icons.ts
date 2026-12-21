@@ -1,5 +1,16 @@
 // Shared ledger glyph geometry as data; rendered by Vue SVG nodes.
 export const FINANCE_GLYPHS: Record<string, [string, Record<string,string> ][]> = {
+  spark: [["path",{d:"M10 3l2.4 6.6L19 12l-6.6 2.4L10 21l-2.4-6.6L1 12l6.6-2.4z M19 2v6m-3-3h6"}]],
+  chart: [["path",{d:"M3 3v18h18M8 16v-5m5 5V5m5 11V8"}]],
+  check: [["path",{d:"M4 12l5 5L20 6"}]],
+  clear: [["path",{d:"M6 6l12 12M18 6L6 18"}]],
+  refresh: [["path",{d:"M21 11a9 9 0 1 0-2 7M21 4v7h-7"}]],
+  calendar: [["path",{d:"M3 6h18v15H3zM7 3v6m10-6v6M3 11h18"}]],
+  print: [["path",{d:"M6 8V3h12v5M6 17H3V8h18v9h-3M6 14h12v7H6zM17 11h1"}]],
+  pie: [["path",{d:"M10 3a9 9 0 1 0 11 11H10zM14 2v8h8a9 9 0 0 0-8-8z"}]],
+  trend: [["path",{d:"M3 17l6-6 4 4 8-9m-6 0h6v6"}]],
+  down: [["path",{d:"M18 6L6 18M6 7v11h11"}]],
+  up: [["path",{d:"M6 18L18 6M7 6h11v11"}]],
   "cart": [
     [
       "circle",

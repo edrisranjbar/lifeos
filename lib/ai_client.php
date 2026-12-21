@@ -15,7 +15,7 @@ const AI_ANTHROPIC_FALLBACK_MODELS = ['claude-fable-5-1', 'claude-opus-5-5', 'cl
 final class AiException extends RuntimeException {}
 
 /** @return array{status:int, body:string} */
-function ai_http(string $method, string $url, array $headers, ?string $body): array
+function ai_http(string $method, string $url, array $headers, ?string $body, ?string $resolve = null): array
 {
     $handle = curl_init($url);
     $local = (bool) preg_match('#^http://(localhost|127\.0\.0\.1|\[::1\])(:\d+)?/#i', $url);
@@ -29,6 +29,7 @@ function ai_http(string $method, string $url, array $headers, ?string $body): ar
         CURLOPT_HTTPHEADER => array_merge(['Accept: application/json'], $body === null ? [] : ['Content-Type: application/json'], $headers),
         CURLOPT_USERAGENT => 'Edi Life OS mail summary/1.0',
     ];
+    if ($resolve !== null) $options[CURLOPT_RESOLVE] = [$resolve];
     if ($body !== null) $options[CURLOPT_POSTFIELDS] = $body;
     // Windows PHP often lacks a configured CA bundle; use the OS certificate store.
     if (PHP_OS_FAMILY === 'Windows' && defined('CURLSSLOPT_NATIVE_CA')) $options[CURLOPT_SSL_OPTIONS] = CURLSSLOPT_NATIVE_CA;
