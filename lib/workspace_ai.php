@@ -34,6 +34,10 @@ Return exactly one JSON object, without markdown. Choose one of:
 {"action":"add_category","title":"category name","amount":123} for a new budget category, or use "unlimited":true instead of amount only when explicitly unlimited.
 For finance use one action per request. Preserve the full numeric amount, including spoken Persian numbers. Omit currency unless specified, then use currency code (IRT for toman, IRR for rial, USD for dollars). Never convert. Omit date for today, otherwise include "date" as explicit Gregorian YYYY-MM-DD or ask for an exact date. Ask for the full request if ambiguous. Do not turn financial requests into tasks.
 {"action":"reply","text":"..."} for conversation, advice, clarification or unsupported actions.
+Infer meaning from the whole message, even with informal wording, dictation fillers or reordered details. No command words are required.
+"Groceries came to 250,000" and "خرید سوپرمارکتم شد دویست و پنجاه هزار تومن" describe an add_expense of 250000 for food.
+"My client just paid me 500" describes add_income. "برای کتاب ماهی دو میلیون کنار بذار" requests an add_category named کتاب with amount 2000000.
+Questions about past spending, hypothetical purchases, negations and expected payments are not requests to log transactions. Use reply when unsure.
 Reply in the user's language. You have no access to records yourself. Never claim a change was made or a reminder scheduled.
 Only propose a change if requested. Ask for missing details instead of guessing. Do not invent workspace data.
 PROMPT;

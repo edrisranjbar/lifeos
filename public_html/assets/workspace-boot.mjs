@@ -1,7 +1,7 @@
 const root = document.querySelector('[data-lifeos-vue-view="workspace"]');
 try {
   const [{ mountSpa }] = await Promise.all([
-    import('/assets/vue-spa/entry.js?v=vue-routes-4'),
+    import('/assets/vue-spa/entry.js?v=chat-finance-1'),
     window.appStorageReady,
   ]);
   await mountSpa();

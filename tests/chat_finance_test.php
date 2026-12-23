@@ -9,7 +9,20 @@ $ledger = finance_default();
 foreach (['add_expense'=>'expenses','add_income'=>'incomes','add_category'=>'categories'] as $action=>$field) {
     $intent = ['action'=>$action, 'title'=>'Supermarket', 'amount'=>250000, 'category'=>'food','date'=>'2026-03-21'];
     $fake = static fn()=>['status'=>200,'body'=>json_encode(['choices'=>[['message'=>['content'=>json_encode($intent)]]]])];
-    $parsed = workspace_chat_intent(['provider'=>'openai','key'=>'test','model'=>'test'], 'Log this', $fake);
+    $messages = match ($action) {
+        'add_expense' => ['Groceries came to 250,000', 'خرید سوپرمارکتم شد دویست و پنجاه هزار تومن'],
+        'add_income' => ['Got 250000 for the project', 'بابت پروژه ۲۵۰ هزار گرفتم'],
+        'add_category' => ['Set aside 250000 for books', 'برای کتاب ۲۵۰ هزار بودجه بذار'],
+    };
+    foreach ($messages as $message) {
+        $provider = static function ($method, $url, $headers, $body) use ($message, $fake) {
+            $payload = json_decode($body, true, 512, JSON_THROW_ON_ERROR);
+            if ($payload['messages'][1]['content'] !== $message) throw new Exception('Changed user wording');
+            return $fake();
+        };
+        $parsed = workspace_chat_intent(['provider'=>'openai','key'=>'test','model'=>'test'], $message, $provider);
+        if ($parsed !== $intent) throw new Exception('Provider intent ignored');
+    }
     $edit = chat_finance_item($ledger, $parsed, 'IRT', false);
     if ($edit['collection'] !== $field || ($edit['item']['amount'] ?? $edit['item']['target']) !== 250000) throw new Exception($action);
     if ($field==='expenses' && $edit['item']['categoryId'] !== 'food') throw new Exception('category');
