@@ -57,3 +57,26 @@ function chat_finance_item(array $ledger, array $intent, string $unit, bool $fa)
     }
     return compact('collection', 'item', 'label');
 }
+
+function chat_expense_categories(array $ledger, string $period, string $unit, bool $fa): string
+{
+    $labels = array_column($ledger['categories'] ?? [], 'label', 'id');
+    $totals = [];
+    foreach ($ledger['expenses'] ?? [] as $entry) {
+        $id = $entry['categoryId'] ?? '';
+        $totals[$id] = ($totals[$id] ?? 0) + (float) ($entry['amount'] ?? 0);
+    }
+    if (!$totals) {
+        return $fa ? "در دورهٔ $period هزینه‌ای ثبت نشده." : "No expenses recorded for $period.";
+    }
+    arsort($totals, SORT_NUMERIC);
+    $currency = ['IRT' => $fa ? 'تومان' : 'Toman', 'IRR' => $fa ? 'ریال' : 'Rial'][$unit] ?? $unit;
+    $format = static fn ($value) => number_format($value, floor($value) == $value ? 0 : 2)." $currency";
+    $lines = [$fa ? "بیشترین هزینه‌ها در $period" : "Top spending categories for $period"];
+    foreach (array_slice($totals, 0, 5, true) as $id => $amount) {
+        $label = $labels[$id] ?? ($fa ? 'بدون دسته' : 'Uncategorized');
+        $lines[] = $label.' — '.$format($amount);
+    }
+    $lines[] = ($fa ? 'کل هزینه‌ها' : 'All expenses').' — '.$format(array_sum($totals));
+    return implode("\n", $lines);
+}

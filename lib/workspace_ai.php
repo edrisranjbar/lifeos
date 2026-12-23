@@ -37,6 +37,7 @@ For finance use one action per request. Preserve the full numeric amount, includ
 Infer meaning from the whole message, even with informal wording, dictation fillers or reordered details. No command words are required.
 "Groceries came to 250,000" and "خرید سوپرمارکتم شد دویست و پنجاه هزار تومن" describe an add_expense of 250000 for food.
 "My client just paid me 500" describes add_income. "برای کتاب ماهی دو میلیون کنار بذار" requests an add_category named کتاب with amount 2000000.
+{"action":"expense_categories"} for spending by category, most expensive categories or where the money went in the active period. LifeOS calculates these totals locally. For other periods explain only the active period is supported.
 Questions about past spending, hypothetical purchases, negations and expected payments are not requests to log transactions. Use reply when unsure.
 Reply in the user's language. You have no access to records yourself. Never claim a change was made or a reminder scheduled.
 Only propose a change if requested. Ask for missing details instead of guessing. Do not invent workspace data.
@@ -44,7 +45,7 @@ PROMPT;
     $answer = ai_complete($config, $system, $message, $http ?? workspace_ai_http($config['baseUrl']));
     $json = preg_replace('/^\s*```(?:json)?\s*|\s*```\s*$/i', '', $answer);
     $intent = json_decode($json, true);
-    if (!is_array($intent) || !in_array($intent['action'] ?? null, ['tasks','today','goals','add_task','set_goal','add_income','add_expense','add_category','reply'], true)) {
+    if (!is_array($intent) || !in_array($intent['action'] ?? null, ['tasks','today','goals','add_task','set_goal','add_income','add_expense','add_category','expense_categories','reply'], true)) {
         throw new AiException('Unexpected assistant response.');
     }
     if ($intent['action'] === 'set_goal' && !is_numeric($intent['percent'] ?? null)) {

@@ -74,6 +74,13 @@ final class AssistantChatController extends BrowserEndpoint
             return ['reply' => $this->listReply($items, $fa, 'Goals:', 'هدف‌ها:', 'No goals yet.', 'هنوز هدفی نداری.')];
         }
 
+        if ($action === 'expense_categories') {
+            $periods = finance_periods($store);
+            $period = finance_active($store, $periods);
+            $unit = $store->raw('edi_currency_v1') ?: 'IRT';
+            return ['reply' => chat_expense_categories($periods[$period], $period, $unit, $fa)];
+        }
+
         if (in_array($action, ['add_expense', 'add_income', 'add_category'], true)) {
             $raw = $store->raw(FINANCE_KEY);
             $periods = $this->decode($raw, []);

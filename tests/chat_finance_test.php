@@ -35,4 +35,20 @@ foreach ([['amount'=>-1],['category'=>'missing'],['currency'=>'USD'],['date'=>'2
         if ($error->status !== 422) throw $error;
     }
 }
-echo "Finance proposals passed.\n";
+$ledger['expenses'] = [
+    ['categoryId'=>'food', 'amount'=>150],
+    ['categoryId'=>'transport', 'amount'=>200],
+    ['categoryId'=>'food', 'amount'=>100],
+];
+$ranking = chat_expense_categories($ledger, 'April', 'IRT', false);
+if (!preg_match('/April.*Food.*250 Toman.*200 Toman.*450 Toman/s', $ranking)) throw new Exception($ranking);
+$fakeRanking = static fn () => ['status'=>200, 'body'=>json_encode(['choices'=>[
+    ['message'=>['content'=>'{"action":"expense_categories"}']],
+]])];
+$query = workspace_chat_intent(['provider'=>'openai','key'=>'test','model'=>'test'], 'Where did my money go?', $fakeRanking);
+if ($query['action'] !== 'expense_categories') throw new Exception('Ranking intent rejected');
+if (!str_contains(chat_expense_categories([], 'دی', 'IRT', true), 'هزینه‌ای ثبت نشده')) throw new Exception('Empty period');
+$many = ['expenses'=>array_map(static fn ($n) => ['categoryId'=>$n,'amount'=>$n], range(1,6))];
+$top = chat_expense_categories($many, 'April', 'USD', false);
+if (substr_count($top, 'Uncategorized') !== 5 || !str_contains($top, '21 USD')) throw new Exception($top);
+echo "Finance proposals and category ranking passed.\n";
