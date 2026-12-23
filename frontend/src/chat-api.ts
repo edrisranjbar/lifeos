@@ -1,4 +1,4 @@
-type ChatKey = 'edi_todos_v1' | 'edi_goals_v1'
+type ChatKey = 'edi_todos_v1' | 'edi_goals_v1' | 'daramd_periods_v1'
 export type Proposal = { id: string; key: ChatKey; label: string }
 type Change = { key: ChatKey; value: string; revision: string }
 type Mutation = {
@@ -28,7 +28,7 @@ function object(value: unknown): Record<string, unknown> | null {
 function proposalFrom(value: unknown): Proposal | null {
   const item = object(value)
   if (!item || typeof item.id !== 'string' || typeof item.label !== 'string' ||
-      (item.key !== 'edi_todos_v1' && item.key !== 'edi_goals_v1')) return null
+      (item.key !== 'edi_todos_v1' && item.key !== 'edi_goals_v1' && item.key !== 'daramd_periods_v1')) return null
   return { id: item.id, label: item.label, key: item.key }
 }
 

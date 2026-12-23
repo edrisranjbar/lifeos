@@ -24,6 +24,7 @@ final class AssistantChatController extends BrowserEndpoint
             return $this->reply(['error' => 'Invalid request token.'], 403);
         }
         require_once dirname(__DIR__, 4).'/lib/workspace_ai.php';
+        require_once dirname(__DIR__, 4).'/lib/chat_finance.php';
         if (!$request->session()->has(workspace_ai_slot())) {
             return $this->reply(['error' => 'Configure AI in Settings first.'], 403);
         }
@@ -71,6 +72,22 @@ final class AssistantChatController extends BrowserEndpoint
             $items = array_map(static fn (array $goal): string => $goal['title'].' — '.($goal['progress']['percent'] ?? '—').'%',
                 array_filter($goals, static fn (array $goal): bool => $goal['effectiveStatus'] !== 'archived'));
             return ['reply' => $this->listReply($items, $fa, 'Goals:', 'هدف‌ها:', 'No goals yet.', 'هنوز هدفی نداری.')];
+        }
+
+        if (in_array($action, ['add_expense', 'add_income', 'add_category'], true)) {
+            $raw = $store->raw(FINANCE_KEY);
+            $periods = $this->decode($raw, []);
+            $period = finance_active($store, $periods);
+            $ledger = $periods[$period] ?? null;
+            foreach (['categories', 'expenses', 'incomes'] as $field) {
+                if (!is_array($ledger[$field] ?? null) || !array_is_list($ledger[$field])) {
+                    return ['reply' => $fa ? 'ابتدا دوره را در بخش مالی باز کن.' : 'Open an active period in Finance first.'];
+                }
+            }
+            $unit = $store->raw('edi_currency_v1') ?: 'IRT';
+            $edit = chat_finance_item($ledger, $intent, $unit, $fa);
+            return $this->propose($request, $store, FINANCE_KEY, 'finance', $edit + compact('period', 'unit'),
+                $fa, $edit['label'].' · '.$period, $raw);
         }
 
         $title = api_text($intent['title'] ?? '', 'title', 200, true);
@@ -147,7 +164,14 @@ final class AssistantChatController extends BrowserEndpoint
         }
 
         $input = $pending['input'];
-        if ($pending['operation'] === 'add_task' && $key === self::TODOS) {
+        if ($pending['operation'] === 'finance' && $key === FINANCE_KEY) {
+            $doc = $this->decode($raw, []);
+            if (finance_active($store, $doc) !== $input['period'] || ($store->raw('edi_currency_v1') ?: 'IRT') !== $input['unit']) {
+                throw new ApiException(409, 'proposal_stale', 'The period or currency changed. Ask again.');
+            }
+            $doc[$input['period']][$input['collection']][] = $input['item'];
+            $reply = $fa ? 'در بخش مالی ذخیره شد.' : 'Saved in Finance.';
+        } elseif ($pending['operation'] === 'add_task' && $key === self::TODOS) {
             $doc = $this->decode($raw, ['tasks' => [], 'lists' => []]);
             $now = api_now();
             $doc['tasks'][] = ['id' => api_uuid(), 'title' => $input['title'], 'notes' => '', 'due' => null,

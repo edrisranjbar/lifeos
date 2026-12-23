@@ -2,9 +2,14 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import { ChatResponseError, type Chat, type Proposal, type Translate } from './chat-api'
 
+import { useChatVoice } from './useChatVoice'
+
 const props = defineProps<{ chat: Chat; t: Translate; page?: string }>()
 const t = props.t
 const chips = [
+  ['Add expense', 'I spent 250000 on groceries at the supermarket.'],
+  ['Add income', 'Record 5000000 income from freelance work.'],
+  ['Budget category', 'Create a Books budget category with a limit of 500000.'],
   ['Add a task', 'I need to remember to call Alex. Put it on my list.'],
   ['Show my tasks', 'Show my tasks'],
   ['Show my goals', 'Show my goals'],
@@ -25,7 +30,10 @@ const status = ref('')
 const retry = shallowRef<(() => Promise<void>) | null>(null)
 const proposal = shallowRef<Proposal | null>(null)
 const messages = ref<{id: number; kind: 'user' | 'assistant'; text: string}[]>([])
-const blocked = computed(() => busy.value || !!proposal.value)
+const voice = useChatVoice(text => { void submit(text) }, message => show(t(message)))
+const { listening, speaking } = voice
+const blocked = computed(() => listening.value || busy.value || !!proposal.value)
+const voiceLabel = computed(() => t(listening.value ? 'Stop listening' : speaking.value ? 'Stop speaking' : 'Voice message'))
 let nextId = 0
 let previousFocus: HTMLElement | null = null
 let previousOverflow = ''
@@ -68,6 +76,7 @@ async function refocus() {
 }
 function restoreFocus() {
   if (!opened.value) return
+  voice.stop()
   opened.value = false
   document.documentElement.style.overflow = previousOverflow
   if (previousFocus?.isConnected && previousFocus !== document.body) previousFocus.focus()
@@ -109,9 +118,11 @@ async function submit(message: string, repeat = false): Promise<void> {
     if (!active) return
     append('assistant', result.reply)
     proposal.value = result.proposal
+    if (opened.value) voice.readReply(result.proposal?.label ?? result.reply)
     show()
   } catch (error) {
     if (!active) return
+    voice.stop()
     const response = error instanceof ChatResponseError ? error : null
     const canRetry = !response || response.status >= 500 || response.status === 429
     // Preserve the text for non-retriable errors; the user can edit it.
@@ -125,6 +136,7 @@ async function submit(message: string, repeat = false): Promise<void> {
 async function decide(apply: boolean) {
   const item = proposal.value
   if (busy.value || !item) return
+  voice.stop()
   busy.value = true
   show(t(apply ? 'Applying change…' : 'Cancelling…'))
   try {
@@ -172,7 +184,7 @@ async function decide(apply: boolean) {
       </span>
       <div class="ac-header-text">
         <h2 id="ac-title">{{ t('LifeOS chat') }}</h2>
-        <p id="ac-description">{{ t('Tasks, goals and quick updates') }}</p>
+        <p id="ac-description">{{ t('Tasks, goals and finances') }}</p>
       </div>
       <button ref="closeButton" type="button" class="ac-icon-button"
         :aria-label="t('Close LifeOS chat')" :title="t('Close LifeOS chat')" @click="dialog?.close()">
@@ -208,6 +220,14 @@ async function decide(apply: boolean) {
         <textarea ref="editor" v-model="input" class="ac-input" :disabled="blocked"
           :aria-label="t('Message LifeOS…')" :placeholder="t('Message LifeOS…')"
           dir="auto" rows="1" maxlength="500" @keydown="enter"/>
+        <button type="button" class="ac-icon-button ac-voice" :aria-label="voiceLabel" :title="voiceLabel"
+          :aria-pressed="listening || speaking" :disabled="!speaking && (busy || !!proposal || !!input.trim())"
+          @click="show(); voice.toggle()">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+            <rect v-if="listening || speaking" x="6" y="6" width="12" height="12" rx="3" fill="currentColor"/>
+            <g v-else><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3m-3 0h6"/></g>
+          </svg>
+        </button>
         <button type="submit" class="ac-send" :disabled="blocked || !input.trim()"
           :aria-label="t('Send message')" :title="t('Send message')">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
@@ -215,9 +235,15 @@ async function decide(apply: boolean) {
         </button>
       </form>
       <div class="ac-status-row">
-        <p class="ac-status" role="status">{{ status }}</p>
+        <p class="ac-status" role="status">{{ listening ? t('Listening…') : status }}</p>
         <button v-if="retry" type="button" class="ac-retry" :disabled="busy" @click="retry?.()">{{ t('Retry') }}</button>
       </div>
     </footer>
   </dialog>
 </template>
+
+<style scoped>
+.ac-voice { background:var(--surface-2); color:var(--text); height:43px; }
+.ac-voice[aria-pressed="true"] { background:var(--accent); color:var(--bg); }
+.ac-voice:disabled { opacity:.45; }
+</style>

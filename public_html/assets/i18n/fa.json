@@ -1943,5 +1943,17 @@
   "of spending": "از هزینه‌ها",
   "Over limit": "بیش از سقف",
   "Financial report": "گزارش مالی",
-  "vs": "در مقایسه با"
+  "vs": "در مقایسه با",
+  "Tasks, goals and finances": "کارها، اهداف و امور مالی",
+  "I spent 250000 on groceries at the supermarket.": "۲۵۰ هزار تومان برای خرید از سوپرمارکت خرج کردم.",
+  "Record 5000000 income from freelance work.": "۵ میلیون تومان درآمد از کار آزاد ثبت کن.",
+  "Create a Books budget category with a limit of 500000.": "یک دسته بودجه به نام کتاب با سقف ۵۰۰ هزار تومان بساز.",
+  "Voice message": "پیام صوتی",
+  "Stop listening": "توقف ضبط",
+  "Stop speaking": "توقف پخش",
+  "Listening…": "در حال گوش دادن…",
+  "Voice input is unavailable in this browser.": "این مرورگر از ورودی صوتی پشتیبانی نمی‌کند.",
+  "No speech detected. Try again.": "صدایی تشخیص داده نشد. دوباره تلاش کن.",
+  "Check microphone access and try again.": "دسترسی به میکروفون را بررسی کن و دوباره تلاش کن.",
+  "Try a shorter voice message.": "پیام صوتی کوتاه‌تری بفرست."
 }

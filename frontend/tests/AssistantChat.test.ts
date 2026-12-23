@@ -103,3 +103,28 @@ describe('assistant component', () => {
     expect(message).toHaveBeenCalledExactlyOnceWith('کارهای من')
   })
 })
+
+it('reads back a spoken expense and waits for explicit confirmation', async () => {
+  let receive!: (event:unknown) => void
+  vi.stubGlobal('SpeechRecognition', class {
+    onresult!: typeof receive
+    start() { receive = this.onresult }
+    abort() {}
+  })
+  const speak = vi.fn()
+  vi.stubGlobal('speechSynthesis', {speak, cancel:vi.fn()})
+  vi.stubGlobal('SpeechSynthesisUtterance', class { constructor(public text:string) {} })
+  const item:Proposal = {id:'buy', key:'daramd_periods_v1', label:'Groceries 250000 Toman'}
+  const message = vi.fn().mockResolvedValue({reply:'Review', proposal:item})
+  const decide = vi.fn().mockResolvedValue('Saved')
+  const w = setup({message, decide})
+  await w.get('.ac-launch').trigger('click')
+  await w.get('.ac-voice').trigger('click')
+  receive({results:[[{transcript:'I spent 250000 on groceries'}]]})
+  await flushPromises()
+  expect(message).toHaveBeenCalledWith('I spent 250000 on groceries')
+  expect(speak).toHaveBeenCalledWith(expect.objectContaining({text:item.label}))
+  expect(decide).not.toHaveBeenCalled()
+  await w.get('.ac-confirm').trigger('click')
+  expect(decide).toHaveBeenCalledWith(true, item)
+})

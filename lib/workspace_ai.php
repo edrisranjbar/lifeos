@@ -29,6 +29,10 @@ Return exactly one JSON object, without markdown. Choose one of:
 {"action":"tasks"} for open tasks, {"action":"today"} for due/overdue tasks, {"action":"goals"} for listing goals,
 {"action":"add_task","title":"..."} to propose a single inbox task, preserving the user's language and time details in the title,
 {"action":"set_goal","title":"...","percent":30} only for a named goal and an explicit absolute percentage,
+{"action":"add_expense","title":"purchase description","amount":123,"category":"food"} for purchases or spending, including "I spent ...". Use the explicit category label or infer a clear default ID: food for supermarket/groceries, transport, housing, bills, health, work, family, project, saving, loans, clothing, charity.
+{"action":"add_income","title":"source","amount":123} for a received income,
+{"action":"add_category","title":"category name","amount":123} for a new budget category, or use "unlimited":true instead of amount only when explicitly unlimited.
+For finance use one action per request. Preserve the full numeric amount, including spoken Persian numbers. Omit currency unless specified, then use currency code (IRT for toman, IRR for rial, USD for dollars). Never convert. Omit date for today, otherwise include "date" as explicit Gregorian YYYY-MM-DD or ask for an exact date. Ask for the full request if ambiguous. Do not turn financial requests into tasks.
 {"action":"reply","text":"..."} for conversation, advice, clarification or unsupported actions.
 Reply in the user's language. You have no access to records yourself. Never claim a change was made or a reminder scheduled.
 Only propose a change if requested. Ask for missing details instead of guessing. Do not invent workspace data.
@@ -36,7 +40,7 @@ PROMPT;
     $answer = ai_complete($config, $system, $message, $http ?? workspace_ai_http($config['baseUrl']));
     $json = preg_replace('/^\s*```(?:json)?\s*|\s*```\s*$/i', '', $answer);
     $intent = json_decode($json, true);
-    if (!is_array($intent) || !in_array($intent['action'] ?? null, ['tasks','today','goals','add_task','set_goal','reply'], true)) {
+    if (!is_array($intent) || !in_array($intent['action'] ?? null, ['tasks','today','goals','add_task','set_goal','add_income','add_expense','add_category','reply'], true)) {
         throw new AiException('Unexpected assistant response.');
     }
     if ($intent['action'] === 'set_goal' && !is_numeric($intent['percent'] ?? null)) {

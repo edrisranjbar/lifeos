@@ -119,3 +119,15 @@ describe('Vue chat browser contract', () => {
     expect(publish).not.toHaveBeenCalled()
   })
 })
+
+it('accepts finance proposals and publishes only the confirmed ledger revision', async () => {
+  const {chat, request, publish} = setup()
+  const item: Proposal = {id:'expense', key:'daramd_periods_v1', label:'Supermarket'}
+  request.mockResolvedValueOnce(response({reply:'Review', proposal:item}))
+  expect((await chat.message('Record supermarket purchase')).proposal).toEqual(item)
+  expect(publish).not.toHaveBeenCalled()
+  const changed = {key:item.key, revision:updated, value:'{"Current":{"expenses":[{"amount":250000}]}}'}
+  request.mockResolvedValueOnce(response({reply:'Saved', changed}))
+  await chat.decide(true, item)
+  expect(publish).toHaveBeenCalledWith({[item.key]:changed})
+})
