@@ -67,7 +67,9 @@ jobs:
         run: composer install --no-interaction --prefer-dist
 
       - name: Check finance chat proposals
-        run: php tests/chat_finance_test.php
+        run: |
+          php tests/chat_finance_test.php
+          php tests/workspace_chat_query_test.php
 
       - name: Run PHPUnit library tests
         run: vendor/bin/phpunit

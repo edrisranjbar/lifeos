@@ -30,8 +30,12 @@ const status = ref('')
 const retry = shallowRef<(() => Promise<void>) | null>(null)
 const proposal = shallowRef<Proposal | null>(null)
 const messages = ref<{id: number; kind: 'user' | 'assistant'; text: string}[]>([])
-const voice = useChatVoice(text => { void submit(text) }, message => show(t(message)))
-const { listening, speaking } = voice
+const voice = useChatVoice(text => { void submit(text) }, message => show(t(message)), text => {
+  const combined = [input.value.trim(), text].filter(Boolean).join(' ')
+  if (combined.length > 2000) { show(t('Try a shorter voice message.')); return }
+  input.value = combined
+})
+const { listening, speaking, dictating, voiceLanguage } = voice
 const blocked = computed(() => listening.value || busy.value || !!proposal.value)
 const voiceLabel = computed(() => t(listening.value ? 'Stop listening' : speaking.value ? 'Stop speaking' : 'Voice message'))
 let nextId = 0
@@ -184,7 +188,7 @@ async function decide(apply: boolean) {
       </span>
       <div class="ac-header-text">
         <h2 id="ac-title">{{ t('LifeOS chat') }}</h2>
-        <p id="ac-description">{{ t('Tasks, goals and finances') }}</p>
+        <p id="ac-description">{{ t('Your workspace assistant') }}</p>
       </div>
       <button ref="closeButton" type="button" class="ac-icon-button"
         :aria-label="t('Close LifeOS chat')" :title="t('Close LifeOS chat')" @click="dialog?.close()">
@@ -216,15 +220,29 @@ async function decide(apply: boolean) {
       </section>
     </div>
     <footer class="ac-footer">
+      <div class="ac-language">
+        <label>{{ t('Voice language') }}
+          <select v-model="voiceLanguage" :disabled="listening || speaking || busy" :aria-label="t('Voice language')">
+            <option value="">{{ t('Automatic') }}</option><option value="fa-IR">فارسی</option><option value="en-US">English</option>
+          </select>
+        </label>
+        <small>{{ t('Relevant workspace data may be sent to your configured AI provider. Secret notes and credentials are excluded.') }}</small>
+      </div>
       <form class="ac-form" :aria-busy="busy" @submit.prevent="submit(input.trim())">
         <textarea ref="editor" v-model="input" class="ac-input" :disabled="blocked"
           :aria-label="t('Message LifeOS…')" :placeholder="t('Message LifeOS…')"
-          dir="auto" rows="1" maxlength="500" @keydown="enter"/>
+          dir="auto" rows="1" maxlength="2000" @keydown="enter"/>
+        <button type="button" class="ac-icon-button ac-dictation" :aria-label="t(dictating ? 'Stop dictation' : 'Dictate text')"
+          :title="t(dictating ? 'Stop dictation' : 'Dictate text')" :aria-pressed="dictating"
+          :disabled="busy || !!proposal || speaking || (listening && !dictating)"
+          @click="show(); voice.toggle('dictation')">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 9h.01M12 9h.01M17 9h.01M7 13h.01M12 13h.01M17 13h.01M8 16h8"/></svg>
+        </button>
         <button type="button" class="ac-icon-button ac-voice" :aria-label="voiceLabel" :title="voiceLabel"
-          :aria-pressed="listening || speaking" :disabled="!speaking && (busy || !!proposal || !!input.trim())"
-          @click="show(); voice.toggle()">
+          :aria-pressed="(listening && !dictating) || speaking" :disabled="!speaking && (busy || !!proposal || !!input.trim() || dictating)"
+          @click="show(); voice.toggle('message')">
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
-            <rect v-if="listening || speaking" x="6" y="6" width="12" height="12" rx="3" fill="currentColor"/>
+            <rect v-if="(listening && !dictating) || speaking" x="6" y="6" width="12" height="12" rx="3" fill="currentColor"/>
             <g v-else><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3m-3 0h6"/></g>
           </svg>
         </button>
@@ -243,7 +261,10 @@ async function decide(apply: boolean) {
 </template>
 
 <style scoped>
-.ac-voice { background:var(--surface-2); color:var(--text); height:43px; }
-.ac-voice[aria-pressed="true"] { background:var(--accent); color:var(--bg); }
-.ac-voice:disabled { opacity:.45; }
+.ac-voice, .ac-dictation { background:var(--surface-2); color:var(--text); height:43px; }
+.ac-voice[aria-pressed="true"], .ac-dictation[aria-pressed="true"] { background:var(--accent); color:var(--bg); }
+.ac-voice:disabled, .ac-dictation:disabled { opacity:.45; }
+.ac-language { display:flex; flex-wrap:wrap; gap:.3rem .6rem; align-items:center; font-size:.75rem; color:var(--text); margin:.4rem 0; }
+.ac-language select { font:inherit; background:var(--surface-2); color:var(--text); border:1px solid var(--border); border-radius:4px; }
+.ac-language small { flex:1 1 100%; opacity:.8; }
 </style>
