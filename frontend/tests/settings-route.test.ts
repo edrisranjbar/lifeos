@@ -25,7 +25,7 @@ const change = (id: string, value: string) => {
   field.value = value
   field.dispatchEvent(new Event(field.tagName === 'SELECT' ? 'change' : 'input', { bubbles: true }))
 }
-async function mounting(role = 'admin') {
+async function mounting(role = 'admin', compatible = false) {
   stubDialog()
   const token = 'fixture-csrf'
   const storage = new Map()
@@ -38,7 +38,7 @@ async function mounting(role = 'admin') {
   vi.stubGlobal('lifeOsDates', { timezoneKey: 'timezone', calendarKey: 'calendar', defaultTimezone: () => 'UTC', timezone: () => 'UTC' })
   vi.stubGlobal('lifeOsCurrency', { KEY: 'currency', list: [{ code: 'IRR', name: 'Toman', unit: 'Toman' }], current: () => ({ code: 'IRR' }) })
   const response = (data: unknown) => new Response(JSON.stringify(data), { headers: { 'Content-Type': 'application/json' } })
-  const mail = { connected: true, imap: { host: 'mock.invalid', user: 'fixture@mock.invalid', hasPassword: true }, ai: { provider: '', model: '', baseUrl: '', hasKey: false }, providers: [] }
+  const mail = { connected: true, imap: { host: 'mock.invalid', user: 'fixture@mock.invalid', hasPassword: true }, ai: compatible ? { provider: 'openai_compatible', model: 'test-model', baseUrl: 'https://api.example.com/v1', hasKey: true } : { provider: '', model: '', baseUrl: '', hasKey: false }, providers: compatible ? [{id:'openai_compatible',name:'Compatible'}] : [] }
   const request = vi.fn(async (path: string, opts?: RequestInit) => {
     if (path === '/credentials.php') return response({ csrf: token, user_id: 1, username: 'Example', role })
     if (path === '/users.php') return opts?.method === 'POST' ? response({ok:true}) : response({ csrf: token, current_user_id: 1, users: [{ id: 1, username: 'Example', role, active: true }, { id: 2, username: '<img> Other', role: 'admin', active: false, created_at: '2026-01-01' }] })
@@ -97,4 +97,20 @@ it('hides account management for members, guards language switches, and clears s
   change('language', 'fa')
   await vi.waitFor(() => expect(storage.get('locale')).toBe('fa'))
   expect(request).toHaveBeenCalledWith('/state.php', expect.objectContaining({ method: 'PUT', body: JSON.stringify({ key: 'locale', value: 'fa', revision: 3 }) }))
+})
+
+
+it('only advertises retained secrets for the original mailbox and AI endpoint', async () => {
+  await mounting('admin', true)
+  expect(get('imapPasswordSaved').hidden).toBe(false)
+  expect(get('aiKeyNote').textContent).toContain('leave blank to keep')
+  change('imapHost', 'new.example.com')
+  change('aiBaseUrl', 'https://new.example.com/v1')
+  await nextTick()
+  expect(get('imapPasswordSaved').hidden).toBe(true)
+  expect(get('aiKeyNote').textContent).not.toContain('leave blank to keep')
+  change('imapHost', 'mock.invalid')
+  change('imapUser', 'different@mock.invalid')
+  await nextTick()
+  expect(get('imapPasswordSaved').hidden).toBe(true)
 })

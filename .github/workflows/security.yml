@@ -1,0 +1,35 @@
+name: Dependency security audit
+
+on:
+  pull_request:
+    paths:
+      - '**/package*.json'
+      - '**/composer.*'
+      - '.github/workflows/security.yml'
+  push:
+    branches: [main]
+  schedule:
+    - cron: '15 5 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  audits:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: mbstring, pdo_mysql
+          coverage: none
+      - run: npm audit --prefix mcp --package-lock-only --audit-level=high
+      - run: npm audit --prefix frontend --package-lock-only --audit-level=high
+      - run: composer audit --locked
+      - run: composer audit --working-dir=laravel --locked

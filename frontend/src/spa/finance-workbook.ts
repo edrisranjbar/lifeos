@@ -15,7 +15,7 @@ type WorkbookTools = {
 }
 export async function workbookTools(): Promise<WorkbookTools> {
   const runtime = window as unknown as { XLSX?:WorkbookTools }
-  if (!runtime.XLSX) await loadClassicScript('https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js')
+  if (!runtime.XLSX) await loadClassicScript('/assets/third-party/xlsx-0.20.3.full.min.js')
   if (!runtime.XLSX) throw new Error('The Excel library is unavailable.')
   return runtime.XLSX
 }

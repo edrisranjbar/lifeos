@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+require_once __DIR__.'/outbound_network.php';
+
 /** Server errors are reported generically: IMAP replies are never shown to the user verbatim. */
 final class ImapException extends RuntimeException
 {
@@ -26,8 +28,10 @@ final class ImapSocketTransport implements ImapTransport
 
     public function __construct(string $host, int $port, int $timeout)
     {
+        try { $address = lifeos_public_ip($host); }
+        catch (RuntimeException) { throw new ImapException('Mail server must resolve to a public address.', 'connect'); }
         $context = stream_context_create(['ssl' => ['verify_peer' => true, 'verify_peer_name' => true, 'peer_name' => $host, 'SNI_enabled' => true]]);
-        $stream = @stream_socket_client('ssl://' . $host . ':' . $port, $code, $message, $timeout, STREAM_CLIENT_CONNECT, $context);
+        $stream = @stream_socket_client('ssl://' . lifeos_socket_address($address) . ':' . $port, $code, $message, $timeout, STREAM_CLIENT_CONNECT, $context);
         if ($stream === false) throw new ImapException('Could not reach the mail server over a secure connection.', 'connect');
         stream_set_timeout($stream, $timeout);
         $this->stream = $stream;

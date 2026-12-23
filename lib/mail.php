@@ -100,7 +100,7 @@ function mail_save_settings(PDO $db, array $body, ?callable $connect = null): ar
     $user = api_text($body['imap_user'] ?? '', 'imap_user', 255, true);
     $password = (string) ($body['imap_password'] ?? '');
     if (mb_strlen($password) > 500) throw new ApiException(422, 'validation_error', 'The app password is too long.');
-    if ($password === '' && $existing === null) throw new ApiException(422, 'validation_error', 'Enter the app password for this mailbox.');
+    if ($password === '' && ($existing === null || $existing['imap_host'] !== $host || $existing['imap_user'] !== $user)) throw new ApiException(422, 'validation_error', 'Enter the app password for this mailbox.');
     $provider = (string) ($body['ai_provider'] ?? '');
     if ($provider !== '' && !isset(AI_PROVIDERS[$provider])) throw new ApiException(422, 'validation_error', 'Choose an AI provider.');
     $model = trim((string) ($body['ai_model'] ?? ''));
@@ -115,7 +115,8 @@ function mail_save_settings(PDO $db, array $body, ?callable $connect = null): ar
     if (mb_strlen($key) > 500 || preg_match('/[\x00-\x1F]/', $key)) throw new ApiException(422, 'validation_error', 'The API key is not valid.');
 
     $imapSecret = $password !== '' ? secret_box_seal($password, mail_secret_context('imap')) : $existing['imap_secret'];
-    $keepKey = $key === '' && empty($body['clear_ai_key']) && ($existing['ai_provider'] ?? '') === $provider;
+    $keepKey = $key === '' && empty($body['clear_ai_key']) && ($existing['ai_provider'] ?? '') === $provider
+        && ($provider !== 'openai_compatible' || ($existing['ai_base_url'] ?? '') === $baseUrl);
     $aiSecret = $provider === '' ? null : ($key !== '' ? secret_box_seal($key, mail_secret_context('ai')) : ($keepKey ? ($existing['ai_secret'] ?? null) : null));
     if ($provider !== '' && $provider !== 'openai_compatible' && $aiSecret === null) throw new ApiException(422, 'validation_error', 'Enter the API key for ' . AI_PROVIDERS[$provider] . '.');
 

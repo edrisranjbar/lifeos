@@ -117,7 +117,7 @@ For a source checkout, run `composer install --working-dir=laravel --no-dev --op
 mkdir -p laravel/bootstrap/cache laravel/storage/framework/{cache,sessions,views} laravel/storage/logs
 ```
 
-To build the same zip locally, run `bash tools/build-release.sh /absolute/path/lifeos.zip` from a committed checkout. Building the ZIP needs Node 22.12+ (22.x) or Node 24 and npm in addition to Composer. Installing the prebuilt ZIP does not require either Node or npm. A raw GitHub source archive does not bundle Composer dependencies or Vue assets.
+To build the same zip locally, run `bash tools/build-release.sh /absolute/path/lifeos.zip` from a committed checkout. Building the ZIP needs Node 22.22.2+ (22.x) or Node 24.15+ (24.x) and npm in addition to Composer. Installing the prebuilt ZIP does not require either Node or npm. A raw GitHub source archive does not bundle Composer dependencies or Vue assets.
 
 ### Apache and Nginx
 

@@ -61,6 +61,10 @@ function life_os_initialize_credentials(PDO $db, array $config): void
             throw new RuntimeException('Initial sign-in setup requires configuration: ' . $key);
         }
     }
+    if (strlen($config['password']) < 12 || strlen($config['password']) > 72
+        || in_array($config['password'], ['your_app_password', 'change-me-to-a-long-password'], true)) {
+        throw new RuntimeException('Initial sign-in setup requires configuration: password must be a unique 12-72 byte password, not the example password.');
+    }
     $seedCredentials = $db->prepare('INSERT IGNORE INTO app_credentials (credential_id, username, password_hash) VALUES (1, ?, ?)');
     $seedCredentials->execute([$config['username'], password_hash($config['password'], PASSWORD_DEFAULT)]);
 }

@@ -37,6 +37,7 @@ async function request(path, { session, method = 'GET', body, csrf, token, want 
 async function login(session, username, password, redirect = '/') {
     const page = await request('/login.php', { session, json: false });
     assert(page.response.headers.get('content-security-policy')?.includes("frame-ancestors 'self'"));
+    assert(page.response.headers.get('content-security-policy')?.includes("script-src 'self';"));
     const token = page.text.match(/name="_token" value="([^"]+)"/)?.[1];
     assert(token && token.length > 12);
     const auth = await request('/login.php', { session, method: 'POST', json: false, want: 302,

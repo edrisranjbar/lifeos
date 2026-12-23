@@ -212,6 +212,13 @@ $client = new ImapClient($unicode);
 $client->login('me@gmail.com', 'رمز عبور');
 check($unicode->literalLogin, 'non-ASCII password sent as a literal');
 
+// Saved credentials must not be forwarded to a newly selected server.
+fails(fn () => mail_save_settings($db, ['imap_host' => 'imap.example.com', 'imap_user' => 'me@gmail.com'], $connect), 422, 'changed IMAP host requires new password');
+fails(fn () => mail_save_settings($db, ['imap_host' => 'imap.gmail.com', 'imap_user' => 'other@gmail.com'], $connect), 422, 'changed IMAP user requires new password');
+mail_save_settings($db, ['imap_host' => 'imap.gmail.com', 'imap_user' => 'me@gmail.com', 'ai_provider' => 'openai_compatible', 'ai_model' => 'fixture', 'ai_base_url' => 'https://api.example.com/v1', 'ai_key' => 'fixture-custom-key'], $connect);
+mail_save_settings($db, ['imap_host' => 'imap.gmail.com', 'imap_user' => 'me@gmail.com', 'ai_provider' => 'openai_compatible', 'ai_model' => 'fixture', 'ai_base_url' => 'https://new.example.com/v1'], $connect);
+check(mail_ai_config(mail_account($db))['key'] === '', 'changing compatible AI base never carries old key to new host');
+
 // Disconnecting removes credentials and summaries.
 check(mail_disconnect($db)['connected'] === false && mail_account($db) === null && (int) $db->query('SELECT COUNT(*) FROM mail_digests')->fetchColumn() === 0, 'disconnect removes everything');
 

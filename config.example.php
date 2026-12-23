@@ -17,6 +17,9 @@ return [
     // Optional: encrypts saved mail app passwords and AI keys. Empty = generated key file
     // kept beside the attachment files, outside the web root.
     'secret_key' => '',
+    // Optional exact loopback model server base URL, e.g. http://localhost:11434/v1.
+    // Otherwise user-specified outbound endpoints must resolve to public addresses.
+    'local_ai_base_url' => '',
     'timezone' => 'Asia/Tehran',
     'weather_latitude' => 26.9492,
     'weather_longitude' => 56.2691,

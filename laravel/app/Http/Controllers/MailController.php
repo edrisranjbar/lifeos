@@ -59,15 +59,16 @@ final class MailController extends BrowserEndpoint
                 $provider = (string) ($body['ai_provider'] ?? '');
                 $key = (string) ($body['ai_key'] ?? '');
                 $account = mail_account($db);
-                // A blank key means "use the one already saved for this provider".
-                if ($key === '' && $account !== null && $account['ai_provider'] === $provider) {
-                    $key = mail_ai_config($account)['key'] ?? '';
-                }
-                if ($key === '' && $provider !== 'openai_compatible') {
-                    throw new ApiException(422, 'validation_error', 'Enter the API key first.');
-                }
                 try {
-                    return $this->envelope(['models' => ai_list_models(['provider' => $provider, 'key' => $key, 'baseUrl' => (string) ($body['ai_base_url'] ?? '')])]);
+                    $base = $provider === 'openai_compatible' ? ai_base_url((string) ($body['ai_base_url'] ?? '')) : '';
+                    // A blank key means "use the one already saved for this provider".
+                    if ($key === '' && $account !== null && $account['ai_provider'] === $provider && ($provider !== 'openai_compatible' || $account['ai_base_url'] === $base)) {
+                        $key = mail_ai_config($account)['key'] ?? '';
+                    }
+                    if ($key === '' && $provider !== 'openai_compatible') {
+                        throw new ApiException(422, 'validation_error', 'Enter the API key first.');
+                    }
+                    return $this->envelope(['models' => ai_list_models(['provider' => $provider, 'key' => $key, 'baseUrl' => $base])]);
                 } catch (AiException $error) {
                     throw new ApiException(502, 'mail_ai_failed', $error->getMessage());
                 }

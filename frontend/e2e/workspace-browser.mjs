@@ -89,6 +89,7 @@ const server = createServer(async (req, res) => {
         state.set(body.key, body.value)
         return json(res,{ok:true,revision:revision(body.value)})
       }
+      if (name === '/finance-analysis.php' && get) return json(res,{csrf:fixtureCsrf,baseUrl:'https://fixture.invalid/v1',model:'fixture-model'})
       if (name === '/credentials.php') return json(res,{ csrf:fixtureCsrf, user_id:7, username:'browser-fixture', role:'admin' })
       if (name === '/users.php') return json(res,{ csrf:fixtureCsrf, current_user_id:7, users:[{ id:7, username:'browser-fixture',role:'admin',active:true }] })
       if (name === '/attachments.php') return json(res,{attachments:[]})
@@ -183,12 +184,6 @@ async function fixturePage(opts = {}) {
   await context.route('**/*', route => {
     const url = new URL(route.request().url())
     if (url.origin === base) return route.continue()
-    if (url.hostname === 'cdn.jsdelivr.net' && /^\/npm\/chart\.js(?:@[^/]+)?(?:\/|$)/.test(url.pathname)) {
-      return route.fulfill({ contentType:'text/javascript',body:'window.Chart=class { constructor() {} destroy() {} update() {} resize() {} };' })
-    }
-    if (url.hostname === 'cdn.jsdelivr.net' && url.pathname === '/npm/xlsx@0.18.5/dist/xlsx.full.min.js') {
-      return route.fulfill({ contentType:'text/javascript',body:'window.XLSX={};' })
-    }
     // External weather/fonts/plugins are intentionally not exercised live.
     return route.fulfill({status:200,body:'',contentType:'.css' === path.extname(url.pathname) ? 'text/css' : 'text/plain'})
   })
@@ -300,6 +295,7 @@ try {
     await nav('todo').click()
     assert.equal(await p.locator('#detailNotes').inputValue(),'Preserve unsaved text on a conflict')
     assert.equal(state.get('edi_todos_v1'),incoming)
+    await p.locator('[data-lifeos-chat="vue"] .ac-launch').waitFor()
     assert.equal(await p.locator('.ac-launch').count(),1)
 
     // The conflict is terminal for that editor session. Start a clean session

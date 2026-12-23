@@ -4,7 +4,7 @@ The floating chat is the first slice of the Vue migration. Laravel, the hash she
 
 ## Review it locally
 
-Use Node 22.12+ (22.x) or Node 24. Configure a disposable local LifeOS database using the contribution guide. From the repository root:
+Use Node 22.22.2+ (22.x) or Node 24.15+ (24.x). Configure a disposable local LifeOS database using the contribution guide. From the repository root:
 
 ```powershell
 npm ci --prefix frontend

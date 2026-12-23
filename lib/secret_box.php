@@ -17,20 +17,26 @@ function secret_box_key(): string
     if ($configured !== '') return $key = hash('sha256', $configured, true);
     $root = dirname(__DIR__);
     $directory = dirname($root) . '/.lifeos-files-' . substr(hash('sha256', $root), 0, 12);
-    if (!is_dir($directory) && !mkdir($directory, 0700, true) && !is_dir($directory)) throw new RuntimeException('Secret storage is unavailable.');
-    $file = $directory . '/.secret-key';
-    if (!is_file($file)) {
-        // 'x' fails if another request created the key first; then read theirs.
-        $handle = @fopen($file, 'x');
-        if ($handle !== false) {
-            fwrite($handle, base64_encode(random_bytes(32)));
-            fclose($handle);
-            @chmod($file, 0600);
-        }
-    }
-    $stored = base64_decode(trim((string) file_get_contents($file)), true);
-    if ($stored === false || strlen($stored) !== 32) throw new RuntimeException('Secret key file is invalid.');
-    return $key = $stored;
+    $oldMask = umask(0077);
+    try {
+        if (!is_dir($directory) && !@mkdir($directory, 0700, true) && !is_dir($directory)) throw new RuntimeException('Secret storage is unavailable.');
+        $file = $directory . '/.secret-key';
+        if (is_link($file)) throw new RuntimeException('Secret key must not be a symbolic link.');
+        $handle = @fopen($file, 'c+b');
+        if ($handle === false) throw new RuntimeException('Secret key file is unavailable.');
+        try {
+            if (!flock($handle, LOCK_EX)) throw new RuntimeException('Secret key file could not be locked.');
+            if (PHP_OS_FAMILY !== 'Windows' && !chmod($file, 0600)) throw new RuntimeException('Secret key file permissions could not be restricted.');
+            $encoded = stream_get_contents($handle);
+            if ($encoded === '') {
+                $encoded = base64_encode(random_bytes(32));
+                if (fwrite($handle, $encoded) !== strlen($encoded) || !fflush($handle)) throw new RuntimeException('Secret key file could not be saved.');
+            }
+            $stored = is_string($encoded) ? base64_decode(trim($encoded), true) : false;
+            if ($stored === false || strlen($stored) !== 32) throw new RuntimeException('Secret key file is invalid.');
+            return $key = $stored;
+        } finally { fclose($handle); }
+    } finally { umask($oldMask); }
 }
 
 /** $context binds a ciphertext to its owner and purpose, so it cannot be moved to another row. */
