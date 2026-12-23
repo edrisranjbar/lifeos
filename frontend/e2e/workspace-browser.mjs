@@ -89,6 +89,7 @@ const server = createServer(async (req, res) => {
         state.set(body.key, body.value)
         return json(res,{ok:true,revision:revision(body.value)})
       }
+      if (name === '/finance-analysis.php' && get) return json(res,{csrf:fixtureCsrf,baseUrl:'https://fixture.invalid/v1',model:'fixture-model'})
       if (name === '/credentials.php') return json(res,{ csrf:fixtureCsrf, user_id:7, username:'browser-fixture', role:'admin' })
       if (name === '/users.php') return json(res,{ csrf:fixtureCsrf, current_user_id:7, users:[{ id:7, username:'browser-fixture',role:'admin',active:true }] })
       if (name === '/attachments.php') return json(res,{attachments:[]})
@@ -294,6 +295,7 @@ try {
     await nav('todo').click()
     assert.equal(await p.locator('#detailNotes').inputValue(),'Preserve unsaved text on a conflict')
     assert.equal(state.get('edi_todos_v1'),incoming)
+    await p.locator('[data-lifeos-chat="vue"] .ac-launch').waitFor()
     assert.equal(await p.locator('.ac-launch').count(),1)
 
     // The conflict is terminal for that editor session. Start a clean session
