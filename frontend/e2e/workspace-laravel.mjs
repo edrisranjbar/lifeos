@@ -47,6 +47,20 @@ try {
   await login.getByRole('button',{name:'Sign in',exact:true}).click()
   await page.waitForURL(url => url.pathname === '/' && url.searchParams.get('test') === 'vue-login')
   await page.locator('html[data-lifeos-renderer="vue"] #dashboard .dash-score').waitFor()
+  // A fresh session must not expose an unconfigured AI launcher. Provision the
+  // provider through the real CSRF-protected save endpoint (which does not call
+  // the provider), then reload so the workspace reads the session configuration.
+  const ai = await page.request.get(new URL('/finance-analysis.php',base).href)
+  assert.equal(ai.status(),200)
+  const initialAi = await ai.json()
+  assert.equal(initialAi.model,'')
+  assert.equal(await page.locator('[data-lifeos-chat="vue"] .ac-launch').count(),0)
+  const savedAi = await page.request.post(new URL('/finance-analysis.php',base).href, {
+    headers:{'X-CSRF-Token':initialAi.csrf},
+    data:{action:'save',baseUrl:'https://fixture.invalid/v1',model:'fixture-model',key:randomUUID()},
+  })
+  assert.equal(savedAi.status(),200)
+  await page.reload()
   await page.locator('[data-lifeos-chat="vue"] .ac-launch').waitFor()
   await page.locator('nav a[href="#todo"]').click()
   const todo = page.locator('.lifeos-spa-todo')
