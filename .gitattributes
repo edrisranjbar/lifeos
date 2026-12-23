@@ -20,3 +20,6 @@
 
 /laravel/tests export-ignore
 /laravel/.gitignore export-ignore
+
+# Preserve the exact bytes of the upstream browser bundle for integrity checks.
+/public_html/assets/third-party/xlsx-0.20.3.full.min.js -text

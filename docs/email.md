@@ -31,7 +31,7 @@ Pick a provider and enter your own API key, then use **Load models** to choose f
 | Anthropic (Claude) | console.anthropic.com | |
 | OpenAI | platform.openai.com | |
 | Google Gemini | aistudio.google.com | |
-| OpenAI-compatible | your provider | Any `/chat/completions` API, for example OpenRouter or Groq (`https://…/v1`), or a local Ollama server (`http://localhost:11434/v1`, no key). Only `https://` addresses are accepted, except a server on the same machine. |
+| OpenAI-compatible | your provider | Any `/chat/completions` API, for example OpenRouter or Groq (`https://…/v1`), or a local Ollama server (`http://localhost:11434/v1`, no key). Public `https://` addresses are accepted; a loopback model server requires the operator to set the exact `LIFEOS_LOCAL_AI_BASE_URL` as described in [security configuration](security-hardening.md). |
 
 Without a provider, the inbox still shows on the Overview; only the summary is off.
 

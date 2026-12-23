@@ -30,7 +30,7 @@ try {
     $db = new CredentialTestDb('sqlite:' . $directory . '/credentials.db');
     $db->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
     $db->exec('CREATE TABLE app_credentials (credential_id INTEGER PRIMARY KEY, username TEXT, password_hash TEXT)');
-    foreach ([[], ['username' => 'initial'], ['username' => 'initial', 'password' => ''], ['username' => '', 'password' => 'fixture-password'], ['username' => 'initial', 'password' => 123]] as $input) {
+    foreach ([[], ['username' => 'initial'], ['username' => 'initial', 'password' => ''], ['username' => '', 'password' => 'fixture-password'], ['username' => 'initial', 'password' => 123], ['username' => 'initial', 'password' => 'short'], ['username' => 'initial', 'password' => 'change-me-to-a-long-password'], ['username' => 'initial', 'password' => 'your_app_password']] as $input) {
         try {
             life_os_initialize_credentials($db, $input);
             throw new RuntimeException('Invalid first-run credentials were accepted.');

@@ -183,12 +183,6 @@ async function fixturePage(opts = {}) {
   await context.route('**/*', route => {
     const url = new URL(route.request().url())
     if (url.origin === base) return route.continue()
-    if (url.hostname === 'cdn.jsdelivr.net' && /^\/npm\/chart\.js(?:@[^/]+)?(?:\/|$)/.test(url.pathname)) {
-      return route.fulfill({ contentType:'text/javascript',body:'window.Chart=class { constructor() {} destroy() {} update() {} resize() {} };' })
-    }
-    if (url.hostname === 'cdn.jsdelivr.net' && url.pathname === '/npm/xlsx@0.18.5/dist/xlsx.full.min.js') {
-      return route.fulfill({ contentType:'text/javascript',body:'window.XLSX={};' })
-    }
     // External weather/fonts/plugins are intentionally not exercised live.
     return route.fulfill({status:200,body:'',contentType:'.css' === path.extname(url.pathname) ? 'text/css' : 'text/plain'})
   })

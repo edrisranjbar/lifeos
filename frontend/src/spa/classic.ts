@@ -2,14 +2,13 @@
 const loaded = new Map<string, Promise<void>>()
 const sameOrigin = new Set([
   '/assets/goal-progress.js', '/assets/record-uuid.js', '/assets/voice-input.js',
+  '/assets/third-party/xlsx-0.20.3.full.min.js',
 ])
 
 export function loadClassicScript(src: string): Promise<void> {
   const url = new URL(src, location.origin)
   const own = url.origin === location.origin && sameOrigin.has(url.pathname)
-  const library = url.origin === 'https://cdn.jsdelivr.net' &&
-    /^\/npm\/(?:chart\.js(?:@[0-9.]+)?(?:\/dist\/chart\.umd(?:\.min)?\.js)?|xlsx@0\.18\.5\/dist\/xlsx\.full\.min\.js)$/.test(url.pathname)
-  if (url.username || url.password || (!own && !library)) return Promise.reject(new Error('Unapproved feature dependency'))
+  if (url.username || url.password || !own) return Promise.reject(new Error('Unapproved feature dependency'))
   if (loaded.has(url.href)) return loaded.get(url.href)!
   const promise = new Promise<void>((resolve, reject) => {
     const script = document.createElement('script')

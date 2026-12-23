@@ -43,6 +43,7 @@ jobs:
           npm ci --prefix frontend
           npm run build --prefix frontend
       - run: composer install --working-dir=laravel --no-interaction --prefer-dist
+      - run: php laravel/tests/security_middleware_test.php
       - run: find laravel/app laravel/bootstrap laravel/routes -name '*.php' -print0 | xargs -0 -n1 php -l
       - name: Install Chromium for disposable account smoke tests
         run: |

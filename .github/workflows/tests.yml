@@ -5,6 +5,9 @@ on:
     branches: [main]
   pull_request:
 
+permissions:
+  contents: read
+
 jobs:
   tests:
     runs-on: ubuntu-latest
@@ -81,6 +84,11 @@ jobs:
         run: php tests/obligations_test.php
       - name: Run Kanban card to goal tests
         run: php tests/kanban_goal_test.php
+      - name: Run outbound network security tests
+        run: |
+          php tests/security_network_test.php
+          php tests/security_key_test.php
+
       - name: Run email and summary tests
         run: php tests/mail_test.php
 

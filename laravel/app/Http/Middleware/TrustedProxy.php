@@ -25,7 +25,7 @@ final class TrustedProxy
                     return false;
                 }
 
-                return $prefix === null || (ctype_digit($prefix) && (int) $prefix <= (str_contains($address, ':') ? 128 : 32));
+                return $prefix === null || (ctype_digit($prefix) && (int) $prefix > 0 && (int) $prefix <= (str_contains($address, ':') ? 128 : 32));
             }));
         } else {
             // Compatibility with operators who enabled the existing single-proxy mode.

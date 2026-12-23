@@ -2,6 +2,9 @@
 
 declare(strict_types=1);
 
+require_once __DIR__.'/outbound_network.php';
+require_once __DIR__.'/runtime_config.php';
+
 /** Providers a user can pick for summaries; each user brings their own API key. */
 const AI_PROVIDERS = [
     'anthropic' => 'Anthropic (Claude)',
@@ -14,42 +17,85 @@ const AI_ANTHROPIC_FALLBACK_MODELS = ['claude-fable-5-1', 'claude-opus-5-5', 'cl
 
 final class AiException extends RuntimeException {}
 
-/** @return array{status:int, body:string} */
-function ai_http(string $method, string $url, array $headers, ?string $body, ?string $resolve = null): array
+/** Validate the actual request URL and pin its address; never let a proxy re-resolve it. */
+function ai_request_target(string $url, ?callable $resolve = null): array
 {
+    if (preg_match('/[\x00-\x20\x7f]/', $url) || str_contains($url, "\\")) throw new AiException('Invalid AI provider address.');
+    $parts = parse_url($url);
+    $host = strtolower($parts['host'] ?? '');
+    $scheme = $parts['scheme'] ?? '';
+    if (!$parts || !in_array($scheme, ['http', 'https'], true) || $host === '' || isset($parts['user']) || isset($parts['pass']) || isset($parts['fragment'])) {
+        throw new AiException('Invalid AI provider address.');
+    }
+    $local = in_array($host, ['localhost', '127.0.0.1', '[::1]'], true);
+    if ($local) {
+        // A local model server is an operator decision, not a browser user's permission to reach arbitrary loopback services.
+        $allowed = rtrim((string) life_os_setting('local_ai_base_url', 'LIFEOS_LOCAL_AI_BASE_URL', ''), '/');
+        if ($allowed === '' || !in_array($url, [$allowed.'/models', $allowed.'/chat/completions'], true)) {
+            throw new AiException('Local AI is disabled unless the operator configures its exact base address.');
+        }
+        $ip = $host === '[::1]' ? '::1' : '127.0.0.1';
+    } else {
+        if ($scheme !== 'https') throw new AiException('Use an HTTPS AI provider address.');
+        try { $ip = lifeos_public_ip($host, $resolve); }
+        catch (RuntimeException) { throw new AiException('AI provider address must resolve to a public server.'); }
+    }
+    $port = $parts['port'] ?? ($scheme === 'https' ? 443 : 80);
+    return ['ip' => $ip, 'resolve' => filter_var(trim($host, '[]'), FILTER_VALIDATE_IP) ? null : $host.':'.$port.':'.lifeos_socket_address($ip), 'protocol' => $scheme === 'https' ? CURLPROTO_HTTPS : CURLPROTO_HTTP];
+}
+
+/** @return array{status:int, body:string} */
+function ai_http(string $method, string $url, array $headers, ?string $body): array
+{
+    foreach ($headers as $header) {
+        if (!is_string($header) || preg_match('/[\x00-\x1f\x7f]/', $header)) throw new AiException('Invalid AI provider header.');
+    }
+    $target = ai_request_target($url);
     $handle = curl_init($url);
-    $local = (bool) preg_match('#^http://(localhost|127\.0\.0\.1|\[::1\])(:\d+)?/#i', $url);
+    $response = '';
     $options = [
         CURLOPT_CUSTOMREQUEST => $method,
-        CURLOPT_RETURNTRANSFER => true,
         CURLOPT_CONNECTTIMEOUT => 10,
         CURLOPT_TIMEOUT => 150,
         CURLOPT_FOLLOWLOCATION => false,
-        CURLOPT_PROTOCOLS => $local ? CURLPROTO_HTTP : CURLPROTO_HTTPS,
+        CURLOPT_PROTOCOLS => $target['protocol'],
+        CURLOPT_PROXY => '',
+        CURLOPT_SSL_VERIFYPEER => true,
+        CURLOPT_SSL_VERIFYHOST => 2,
+        CURLOPT_WRITEFUNCTION => static function ($handle, string $chunk) use (&$response): int {
+            if (strlen($response) + strlen($chunk) > 8 * 1024 * 1024) return 0;
+            $response .= $chunk;
+            return strlen($chunk);
+        },
         CURLOPT_HTTPHEADER => array_merge(['Accept: application/json'], $body === null ? [] : ['Content-Type: application/json'], $headers),
         CURLOPT_USERAGENT => 'Edi Life OS mail summary/1.0',
     ];
-    if ($resolve !== null) $options[CURLOPT_RESOLVE] = [$resolve];
+    if ($target['resolve'] !== null) $options[CURLOPT_RESOLVE] = [$target['resolve']];
     if ($body !== null) $options[CURLOPT_POSTFIELDS] = $body;
     // Windows PHP often lacks a configured CA bundle; use the OS certificate store.
     if (PHP_OS_FAMILY === 'Windows' && defined('CURLSSLOPT_NATIVE_CA')) $options[CURLOPT_SSL_OPTIONS] = CURLSSLOPT_NATIVE_CA;
     curl_setopt_array($handle, $options);
-    $response = curl_exec($handle);
+    $ok = curl_exec($handle);
     $status = (int) curl_getinfo($handle, CURLINFO_RESPONSE_CODE);
-    if ($response === false) throw new AiException('Could not reach the AI provider. Check the connection and try again.');
-    return ['status' => $status, 'body' => (string) $response];
+    if ($ok === false) throw new AiException('Could not reach the AI provider or the response exceeded the size limit.');
+    return ['status' => $status, 'body' => $response];
 }
 
-/** HTTPS only, except a model server on this machine (for example Ollama). */
+/** HTTPS only, except an explicitly configured local model server. */
 function ai_base_url(string $url): string
 {
     $url = rtrim(trim($url), '/');
+    if (preg_match('/[\x00-\x20\x7f]/', $url) || str_contains($url, "\\")) throw new AiException('Invalid AI provider address.');
     $parts = parse_url($url);
     $host = strtolower($parts['host'] ?? '');
     $local = in_array($host, ['localhost', '127.0.0.1', '[::1]'], true);
-    if (!$parts || !in_array($parts['scheme'] ?? '', ['https', 'http'], true) || $host === '' || isset($parts['user']) || isset($parts['query']) || isset($parts['fragment'])
+    if (!$parts || !in_array($parts['scheme'] ?? '', ['https', 'http'], true) || $host === '' || isset($parts['user']) || isset($parts['pass']) || isset($parts['query']) || isset($parts['fragment'])
         || (($parts['scheme'] ?? '') === 'http' && !$local) || strlen($url) > 255) {
         throw new AiException('Use an https:// API address (http:// only for a model server on this machine).');
+    }
+    if (!$local) {
+        try { lifeos_outbound_host($host); }
+        catch (RuntimeException) { throw new AiException('Invalid AI provider address.'); }
     }
     return $url;
 }

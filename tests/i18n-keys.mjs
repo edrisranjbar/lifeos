@@ -48,7 +48,7 @@ export const EXTRA_KEYS = [
 function files(directory, pattern) {
   return fs.readdirSync(directory, {withFileTypes: true}).flatMap(entry => {
     const file = path.join(directory, entry.name);
-    if (entry.isDirectory()) return entry.name === 'music' || entry.name === 'i18n' || vueOutputs.has(file) ? [] : files(file, pattern);
+    if (entry.isDirectory()) return entry.name === 'music' || entry.name === 'i18n' || (vueOutputs.has(file) || file === path.join(root, 'assets', 'third-party')) ? [] : files(file, pattern);
     return pattern.test(entry.name) ? [file] : [];
   });
 }

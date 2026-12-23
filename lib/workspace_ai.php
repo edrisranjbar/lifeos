@@ -11,14 +11,8 @@ function workspace_ai_slot(): string
 
 function workspace_ai_http(string $base): callable
 {
-    // The URL was validated at save time. Pin a public address for each call.
-    $host = parse_url($base, PHP_URL_HOST);
-    $ip = gethostbyname($host);
-    if (!filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4 | FILTER_FLAG_GLOBAL_RANGE)) {
-        throw new AiException('Check the provider address.');
-    }
-    return static fn ($method, $url, $headers, $payload) =>
-        ai_http($method, $url, $headers, $payload, "$host:443:$ip");
+    // The shared HTTP transport validates and pins each actual destination.
+    return 'ai_http';
 }
 
 function workspace_chat_intent(array $config, string $message, ?callable $http = null): array

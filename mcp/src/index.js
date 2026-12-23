@@ -42,7 +42,7 @@ try {
   for (const definition of toolDefinitions(createClient())) {
     // Advertise object properties; executeTool also checks cross-field refinements.
     const jsonSchema = z.object({ data: z.unknown() });
-    const inputSchema = definition.schema instanceof z.ZodEffects ? definition.schema.innerType() : definition.schema;
+    const inputSchema = definition.schema;
     server.registerTool(definition.name, { description: definition.description, inputSchema, outputSchema: jsonSchema, annotations: definition.annotations }, args => executeTool(definition, args));
   }
   await server.connect(new StdioServerTransport());
