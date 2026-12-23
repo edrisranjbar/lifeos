@@ -36,13 +36,30 @@ const report=computed<Day[]>(()=>{
 })
 const bar=(map:Map<string,number>)=>[...map].sort((a,b)=>b[1]-a[1])
 const totals=computed<[string,number][]>(()=>report.value[0]?bar(dashboardTime(report.value[0].rows)):[])
+const selectedKey=ref('')
+const selected=computed(()=>report.value.find(day=>day.key===selectedKey.value)??report.value[0])
+const dayTotal=(day:Day)=>[...day.categories.values()].reduce((sum,value)=>sum+value,0)
+const maxTime=computed(()=>Math.max(1,...report.value.map(dayTotal)))
+const dayLabel=(day:Day,weekdayOnly=false)=>date(browser.lifeOsDates.utcDate(day.key),{
+  weekday:'short',...(!weekdayOnly && {month:'short',day:'numeric'}),timeZone:'UTC',calendar:browser.lifeOsDates.calendar()
+})
+const weekText=(day:Day)=>document.documentElement.lang==='fa'
+  ? date(browser.lifeOsDates.utcDate(day.key),{day:'numeric',timeZone:'UTC',calendar:browser.lifeOsDates.calendar()})
+  : dayLabel(day,true)
+const icons={
+  clock:'M12 7v5l3 2 M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0',
+  close:'M6 6l12 12M6 18L18 6',
+  edit:'M16 4l4 4M4 20l4-1L21 6l-4-4L4 15z',
+  delete:'M4 6h16M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7',
+  play:'M7 4v16l13-8z',stop:'M5 5h14v14H5z'
+}
 const clock=computed(()=>{
   const seconds=active.value?Math.max(0,Math.floor((now.value-Date.parse(active.value.started_at))/1000)):0
   return [Math.floor(seconds/3600),Math.floor(seconds/60)%60,seconds%60].map(v=>n(v,{minimumIntegerDigits:2,useGrouping:false})).join(':')
 })
 const recent=computed(()=>{
   const unique=new Map<string,Entry>()
-  for(const entry of state.value?.entries??[]){const key=JSON.stringify([entry.title,entry.category]);if(entry.title&&!unique.has(key))unique.set(key,entry)}
+  for(const entry of state.value?.entries??[]){const key=JSON.stringify([entry.title,entry.category]);if(entry.title&&!(active.value?.title===entry.title&&active.value.category===entry.category)&&!unique.has(key))unique.set(key,entry)}
   return [...unique.values()].slice(0,4)
 })
 const tasks=computed<Task[]>(()=>{
@@ -67,7 +84,7 @@ async function open(refresh=true){
   if(refresh&&!busy.value){error.value='';await load()}
 }
 function close(){if(!busy.value)dialog.value?.close()}
-function closed(){opened.value=false;form.value=undefined;error.value=''}
+function closed(){selectedKey.value='';opened.value=false;form.value=undefined;error.value=''}
 async function change(path:string,method:string,body?:object){
   if(busy.value)return
   busy.value=true;++request;error.value=''
@@ -152,7 +169,10 @@ onBeforeUnmount(()=>{life.abort();clearInterval(tick);dialog.value?.close()})
   </template>
   <Teleport to="body">
     <dialog ref="dialog" class="log-dialog workspace-log-dialog" aria-labelledby="log-heading" :data-lifeos-draft="form||busy?'':undefined" @close="closed" @cancel.prevent="close">
-      <header class="log-dialog-heading"><h2 id="log-heading">{{ t('Time log') }}</h2><button type="button" :disabled="busy" @click="close">{{ t('Close') }}</button></header>
+      <header class="log-dialog-heading">
+        <h2 id="log-heading"><svg aria-hidden="true" viewBox="0 0 24 24"><path :d="icons.clock"/></svg>{{ t('Time log') }}</h2>
+        <button type="button" class="icon" :aria-label="t('Close')" :disabled="busy" @click="close"><svg aria-hidden="true" viewBox="0 0 24 24"><path :d="icons.close"/></svg></button>
+      </header>
       <section class="log-dialog-body">
       <p class="log-notice" role="status">{{ error }}</p>
       <template v-if="form">
@@ -166,23 +186,71 @@ onBeforeUnmount(()=>{life.abort();clearInterval(tick);dialog.value?.close()})
         </form>
       </template>
       <template v-else>
-        <p v-if="active" class="log-running"><span>{{ label(active) }}</span><strong dir="ltr" data-log-clock>{{ clock }}</strong></p>
-        <div class="log-actions" v-if="active"><button type="button" class="log-primary" :disabled="busy" @click="change('/stop','POST',{id:active.id})">{{ t('Stop') }}</button>
-          <button type="button" :disabled="busy" @click="edit()">{{ t('Switch activity') }}</button><button type="button" :disabled="busy" @click="edit(active)">{{ t('Edit activity') }}</button><button type="button" class="log-delete" :disabled="busy" @click="deleteRow(active)">{{ t('Delete') }}</button></div>
-        <div v-else class="log-actions"><button type="button" class="log-primary" :disabled="busy" @click="start()">{{ t('Start logging') }}</button></div>
-        <template v-if="recent.length"><h3>{{ t('Recent activities') }}</h3><div class="log-actions"><button v-for="row in recent" :key="row.id" type="button" :disabled="busy" dir="auto" @click="start({title:row.title,category:row.category})">{{ row.title }}</button></div></template>
-        <details v-if="state" open><summary>{{ t('Last seven days') }}</summary>
-          <details v-for="group in report" :key="group.key" class="log-day" :open="group===report[0]">
-            <summary>{{ group===report[0]?t('Today'):date(browser.lifeOsDates.utcDate(group.key),{weekday:'short',month:'short',day:'numeric',timeZone:'UTC',calendar:browser.lifeOsDates.calendar()}) }}</summary>
-            <template v-if="group.rows.length">
-              <ul class="log-totals"><li v-for="[id,ms] in bar(group.categories)" :key="id"><span>{{ category(id) }}</span><strong>{{ human(ms) }}</strong></li></ul>
-              <ul class="log-rows"><li v-for="row in group.rows" :key="row.id"><div><strong>{{ label(row) }}</strong><small>{{ category(row.category||'') }} · {{ shortTime(row.started_at) }} → {{ row.ended_at?shortTime(row.ended_at):t('Running') }} · {{ human(row.sessionDuration??0) }}</small></div>
-                <div class="log-actions"><button type="button" :disabled="busy" @click="edit(row)">{{ t('Edit') }}</button><button v-if="row.ended_at" type="button" class="log-delete" :disabled="busy" @click="deleteRow(row)">{{ t('Delete') }}</button></div>
-              </li></ul>
-            </template>
-            <p v-else>{{ t('No time logged.') }}</p>
-          </details>
-        </details>
+
+        <div class="timer" :class="{live:active}">
+          <div class="timer-top">
+            <div>
+              <span class="caption">{{ active?t('Running'):t('Time today') }}</span>
+              <strong v-if="active" dir="ltr" data-log-clock>{{ clock }}</strong>
+              <strong v-else>{{ report[0] && dayTotal(report[0]) ? human(dayTotal(report[0])) : t('{minutes} min',{minutes:n(0)}) }}</strong>
+            </div>
+            <button v-if="active" type="button" class="stop" :disabled="busy" @click="change('/stop','POST',{id:active.id})">
+              <svg aria-hidden="true" viewBox="0 0 24 24"><path :d="icons.stop"/></svg>{{ t('Stop') }}
+            </button>
+            <button v-else type="button" class="log-primary" :disabled="busy||!state" @click="start()">
+              <svg aria-hidden="true" viewBox="0 0 24 24"><path :d="icons.play"/></svg>{{ t('Start logging') }}
+            </button>
+          </div>
+          <div v-if="active" class="current">
+            <bdi>{{ label(active) }}</bdi>
+            <button type="button" :disabled="busy" @click="edit()">{{ t('Switch activity') }}</button>
+            <button type="button" class="icon" :aria-label="t('Edit activity')" :title="t('Edit activity')" :disabled="busy" @click="edit(active)"><svg aria-hidden="true" viewBox="0 0 24 24"><path :d="icons.edit"/></svg></button>
+            <button type="button" class="icon log-delete" :aria-label="t('Delete')" :title="t('Delete')" :disabled="busy" @click="deleteRow(active)"><svg aria-hidden="true" viewBox="0 0 24 24"><path :d="icons.delete"/></svg></button>
+          </div>
+        </div>
+        <template v-if="recent.length">
+          <h3>{{ t('Recent activities') }}</h3>
+          <div class="quick">
+            <button v-for="row in recent" :key="row.id" type="button" :disabled="busy" :title="row.title" @click="start({title:row.title,category:row.category})">
+              <svg aria-hidden="true" viewBox="0 0 24 24"><path :d="icons.play"/></svg><bdi>{{ row.title }}</bdi>
+            </button>
+          </div>
+        </template>
+        <template v-if="selected">
+          <h3>{{ t('Last seven days') }}</h3>
+          <div class="week" role="group" :aria-label="t('Last seven days')">
+            <button v-for="day in [...report].reverse()" :key="day.key" type="button"
+              :aria-pressed="day===selected" :title="dayLabel(day)"
+              :aria-label="dayLabel(day)+' — '+(dayTotal(day)?human(dayTotal(day)):t('No time logged.'))"
+              @click="selectedKey=day===report[0]?'':day.key">
+              <span class="bars"><span :style="{height:dayTotal(day)/maxTime*100+'%'}"></span></span>
+              <span>{{ day===report[0]?t('Today'):weekText(day) }}</span>
+            </button>
+          </div>
+          <div class="day-heading">
+            <h3>{{ dayLabel(selected) }}</h3>
+            <b v-if="dayTotal(selected)">{{ human(dayTotal(selected)) }}</b>
+          </div>
+          <template v-if="selected.rows.length">
+            <ul class="breakdown">
+              <li v-for="[id,ms] in bar(selected.categories)" :key="id">{{ category(id) }} <b>{{ human(ms) }}</b></li>
+            </ul>
+            <ul class="log-rows">
+              <li v-for="row in selected.rows" :key="row.id">
+                <div class="activity">
+                  <strong dir="auto">{{ label(row) }}</strong>
+                  <small>{{ category(row.category||'') }} &middot; <bdi dir="ltr">{{ shortTime(row.started_at) }} &ndash; {{ row.ended_at?shortTime(row.ended_at):t('Running') }}</bdi></small>
+                </div>
+                <b class="duration">{{ human(row.sessionDuration??0) }}</b>
+                <div class="row-controls">
+                  <button type="button" class="icon" :title="t('Edit')" :aria-label="t('Edit')" :disabled="busy" @click="edit(row)"><svg aria-hidden="true" viewBox="0 0 24 24"><path :d="icons.edit"/></svg></button>
+                  <button v-if="row.ended_at" type="button" class="icon log-delete" :title="t('Delete')" :aria-label="t('Delete')" :disabled="busy" @click="deleteRow(row)"><svg aria-hidden="true" viewBox="0 0 24 24"><path :d="icons.delete"/></svg></button>
+                </div>
+              </li>
+            </ul>
+          </template>
+          <p v-else class="empty">{{ t('No time logged.') }}</p>
+        </template>
       </template>
       </section>
     </dialog>
@@ -241,15 +309,6 @@ onBeforeUnmount(()=>{life.abort();clearInterval(tick);dialog.value?.close()})
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
-.workspace-log-dialog .log-running {
-  padding: .8rem;
-  margin-block: 0 .75rem;
-  border: 1px solid var(--border);
-  border-radius: .625rem;
-  background: var(--surface-2);
-  color: var(--text);
-}
-.log-running strong { flex: none; font-variant-numeric: tabular-nums; }
 .workspace-log-dialog .log-form { gap: .75rem; }
 .workspace-log-dialog .log-form label {
   display: grid;
@@ -262,17 +321,62 @@ onBeforeUnmount(()=>{life.abort();clearInterval(tick);dialog.value?.close()})
   inline-size: 100%;
   min-block-size: 44px;
 }
-.workspace-log-dialog summary { padding-block: .3rem; }
-.workspace-log-dialog .log-day { margin-block-start: .4rem; }
-.workspace-log-dialog .log-rows li + li { border-block-start: 1px solid var(--border); }
-.workspace-log-dialog .log-rows li { padding-block: .45rem; }
-.workspace-log-dialog .log-notice:not(:empty) { margin-block: 0 .75rem; color: var(--danger, #dc5555); }
-@media (max-width: 480px) {
-  .log-dialog.workspace-log-dialog {
-    inline-size: calc(100vw - 1rem);
-    max-block-size: calc(100dvh - 1rem);
-  }
-  .workspace-log-dialog .log-rows li { align-items: flex-start; }
-  .workspace-log-dialog .log-rows .log-actions { flex: 0 1 auto; justify-content: flex-start; }
+.workspace-log-dialog { --tint:color-mix(in srgb,var(--accent) 10%,var(--surface)); }
+.log-dialog-body { padding:1.25rem; font-size:.875rem; line-height:1.5; }
+.log-dialog-heading h2,.workspace-log-dialog button,.timer-top,.current,.day-heading,.quick,.row-controls,.breakdown {
+  display:flex; align-items:center; gap:.55rem;
+}
+.log-dialog-heading h2 { font-weight:650; }
+.workspace-log-dialog svg { width:18px; height:18px; flex:none; stroke:currentColor; stroke-width:1.8; fill:none; stroke-linecap:round; stroke-linejoin:round; }
+.log-dialog-heading h2 svg { color:var(--accent); width:23px; height:23px; }
+.workspace-log-dialog button { justify-content:center; font-size:.875rem; font-weight:550; }
+.workspace-log-dialog button:hover:not(:disabled) { background:var(--tint); color:var(--accent); border-color:var(--accent); }
+.workspace-log-dialog button.icon { padding:0; width:44px; background:transparent; color:var(--text-secondary); border:0; }
+.workspace-log-dialog button.log-delete:hover:not(:disabled),.workspace-log-dialog .stop { background:color-mix(in srgb,var(--danger,#ee6475) 12%,var(--surface)); color:var(--danger,#ee6475); }
+.timer { border:1px solid color-mix(in srgb,var(--accent) 28%,var(--border)); border-radius:16px; padding:1.1rem; background:linear-gradient(120deg,var(--tint),var(--surface-2)); }
+.timer-top,.day-heading { justify-content:space-between; flex-wrap:wrap; }
+.caption,.activity small,.log-form label span { font-size:.8rem; color:var(--text-secondary); }
+.live .caption::before { content:""; display:inline-block; width:7px; height:7px; background:var(--accent); border-radius:50%; margin-inline-end:.45rem; }
+.timer-top strong { display:block; font-size:clamp(1.35rem,5vw,1.8rem); font-variant-numeric:tabular-nums; line-height:1.3; }
+.timer-top button svg,.quick svg { fill:currentColor; stroke:none; }
+.current { border-top:1px solid var(--border); padding-top:.7rem; margin-top:.8rem; gap:.25rem; flex-wrap:wrap; }
+.current bdi { flex:1 1 7rem; overflow-wrap:anywhere; }
+.workspace-log-dialog h3 { margin:1.3rem 0 .55rem; font-size:.88rem; font-weight:650; }
+.quick,.breakdown { flex-wrap:wrap; gap:.4rem; }
+.workspace-log-dialog .quick button { font-size:.8rem; padding:.45rem .7rem; min-height:36px; border-radius:2rem; gap:.3rem; }
+.quick bdi { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.quick svg { color:var(--accent); width:14px; }
+.week { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:4px; }
+.week button { padding:.6rem 0; flex-direction:column; color:var(--text-secondary); font-size:.74rem; border-color:transparent; }
+.week button[aria-pressed=true] { border-color:var(--accent); color:var(--accent); background:var(--tint); }
+.bars { height:36px; width:12px; border-radius:4px; background:var(--border); display:flex; align-items:end; }
+.bars span { background:var(--accent); width:100%; border-radius:4px; }
+.day-heading { margin:1.25rem 0 .55rem; }
+.day-heading h3 { margin:0; }
+.day-heading b,.breakdown b { color:var(--accent); }
+.breakdown { list-style:none; margin:0; padding:0; }
+.breakdown li { padding:.25rem .55rem; background:var(--surface-2); border-radius:6px; font-size:.78rem; overflow-wrap:anywhere; }
+.breakdown b { margin-inline-start:.35rem; }
+.workspace-log-dialog .log-rows li { display:grid; grid-template-columns:minmax(0,1fr) auto auto; padding:.75rem 0; border-top:1px solid var(--border); gap:.6rem; }
+.row-controls { gap:0; }
+.activity strong { display:block; text-align:start; font-weight:600; }
+.duration { font-size:.8rem; font-variant-numeric:tabular-nums; }
+.empty { text-align:center; padding:1rem; background:var(--surface-2); border-radius:10px; }
+.log-notice:not(:empty) { color:var(--danger,#ee6475); margin-bottom:.75rem; }
+.log-form .log-actions { margin-top:.5rem; }
+.log-form .log-primary { flex:1; }
+.log-form :is(input,select) { font-size:1rem; }
+@media(max-width:520px) {
+  .log-dialog.workspace-log-dialog { inline-size:calc(100vw - 1rem); max-block-size:calc(100dvh - 1rem); }
+  .log-dialog-body { padding:.85rem; }
+  .timer { padding:.8rem; }
+  .current bdi { flex-basis:100%; }
+  .current button:not(.icon) { flex:1; }
+  .week { gap:2px; }
+  .week button { font-size:.69rem; }
+  .workspace-log-dialog .log-rows li { grid-template-columns:minmax(0,1fr) auto; gap:.2rem; }
+  .row-controls { grid-column:2; grid-row:1/3; }
+  .duration { grid-column:1; }
+  .workspace-log-dialog .quick button { min-height:44px; }
 }
 </style>
