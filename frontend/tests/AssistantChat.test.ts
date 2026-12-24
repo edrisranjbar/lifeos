@@ -128,3 +128,57 @@ it('reads back a spoken expense and waits for explicit confirmation', async () =
   await w.get('.ac-confirm').trigger('click')
   expect(decide).toHaveBeenCalledWith(true, item)
 })
+
+it('dictates finalized segments into an editable existing draft with selected Persian locale', async () => {
+  let session: any
+  vi.stubGlobal('webkitSpeechRecognition', class {
+    lang = ''
+    continuous = false
+    onresult: any
+    onend: any
+    start() { session = this }
+    stop() { this.onend() }
+    abort() {}
+  })
+  const message = vi.fn().mockResolvedValue({reply:'OK',proposal:null})
+  const w = setup({message,decide:vi.fn()})
+  await w.get('.ac-launch').trigger('click')
+  await w.get('select').setValue('fa-IR')
+  await w.get('.ac-input').setValue('Existing draft')
+  await w.get('.ac-dictation').trigger('click')
+  expect(session.lang).toBe('fa-IR')
+  expect(session.continuous).toBe(true)
+  session.onresult({resultIndex:0,results:[{0:{transcript:'ignore interim'},isFinal:false},{0:{transcript:'first part'},isFinal:true}]})
+  session.onresult({resultIndex:2,results:[{}, {}, {0:{transcript:'second part'},isFinal:true}]})
+  await w.get('.ac-dictation').trigger('click')
+  await flushPromises()
+  expect(w.get<HTMLTextAreaElement>('.ac-input').element.value).toBe('Existing draft first part second part')
+  expect(message).not.toHaveBeenCalled()
+  await w.get('.ac-input').setValue('Edited draft')
+  await w.get('form').trigger('submit')
+  await flushPromises()
+  expect(message).toHaveBeenCalledExactlyOnceWith('Edited draft')
+})
+
+it('recovers from voice network errors and ignores stale callbacks', async () => {
+  const sessions: any[] = []
+  vi.stubGlobal('SpeechRecognition', class {
+    onresult: any
+    onerror: any
+    start() { sessions.push(this) }
+    abort() {}
+  })
+  const message = vi.fn().mockResolvedValue({reply:'OK',proposal:null})
+  const w = setup({message,decide:vi.fn()})
+  await w.get('.ac-launch').trigger('click')
+  await w.get('.ac-voice').trigger('click')
+  sessions[0].onerror({error:'network'})
+  await flushPromises()
+  expect(w.get('.ac-status').text()).toContain('could not connect')
+  expect(w.get('.ac-input').attributes('disabled')).toBeUndefined()
+  await w.get('.ac-voice').trigger('click')
+  sessions[0].onresult({results:[[{transcript:'stale'}]]})
+  sessions[1].onresult({results:[[{transcript:'new message'}]]})
+  await flushPromises()
+  expect(message).toHaveBeenCalledExactlyOnceWith('new message')
+})

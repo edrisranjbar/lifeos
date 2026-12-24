@@ -23,7 +23,7 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Set up PHP
         uses: shivammathur/setup-php@v2
@@ -33,7 +33,7 @@ jobs:
           coverage: none
 
       - name: Set up Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: '22'
           cache: npm
@@ -67,7 +67,9 @@ jobs:
         run: composer install --no-interaction --prefer-dist
 
       - name: Check finance chat proposals
-        run: php tests/chat_finance_test.php
+        run: |
+          php tests/chat_finance_test.php
+          php tests/workspace_chat_query_test.php
 
       - name: Run PHPUnit library tests
         run: vendor/bin/phpunit

@@ -1,9 +1,9 @@
 const CHAT_ICON = '<svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11.5a7.5 7.5 0 0 1-7.5 7.5H5l1.5-3A7.5 7.5 0 1 1 20 11.5Z"/><path d="M9 10h6m-6 3h4"/></svg>';
 const CLOSE_ICON = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>';
 const SEND_ICON = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5m-6 6 6-6 6 6"/></svg>';
-const allowedKeys = ['edi_todos_v1','edi_goals_v1'];
+const allowedKeys = ['edi_todos_v1','edi_goals_v1','daramd_periods_v1','edi_notes_v1','edi_notepad_v1','habit_completion'];
 const MAX_MESSAGES = 20;
-const MAX_INPUT = 500;
+const MAX_INPUT = 2000;
 
 export function mountAssistantChat() {
   const {t} = window.lifeOsI18n;
@@ -41,14 +41,14 @@ export function mountAssistantChat() {
   const headerText = make('div','ac-header-text');
   const title = make('h2','',t('LifeOS chat'));
   title.id = 'ac-title';
-  const desc = make('p','',t('Tasks, goals and quick updates'));
+  const desc = make('p','',t('Your workspace assistant'));
   desc.id = 'ac-description';
   headerText.append(title,desc);
   const close = button('ac-icon-button',t('Close LifeOS chat'),CLOSE_ICON);
   top.append(badge,headerText,close);
   const centre = make('div','ac-centre');
   const intro = make('section','ac-intro');
-  intro.append(make('p','ac-intro-copy',t('Add a task or update a goal. Changes always need your confirmation.')));
+  intro.append(make('p','ac-intro-copy',t('Describe what you need. Your message goes to your AI provider. Changes require confirmation.')));
   const chips = make('div','ac-chips');
   for (const [label,prompt] of [
     ['Add a task','Add task: Call Alex'],
@@ -92,7 +92,7 @@ export function mountAssistantChat() {
   retry.hidden = true;
   const statusRow = make('div','ac-status-row');
   statusRow.append(status,retry);
-  footer.append(form,statusRow);
+  footer.append(make('p','ac-status',t('Relevant workspace data may be sent to your configured AI provider. Secret notes and credentials are excluded.')),form,statusRow);
   dialog.append(top,centre,footer);
   document.body.append(dock,dialog);
 
@@ -164,6 +164,7 @@ export function mountAssistantChat() {
     showStatus(t('Sending…'));
     syncControls();
     try {
+      await store.flush?.();
       const result = await api('message',{message});
       showStatus();
       showMessage('assistant',result.reply);
@@ -187,10 +188,15 @@ export function mountAssistantChat() {
     syncControls();
     let result;
     try {
-      if (apply) {
+      if (apply && item.key === 'habit_completion') {
+        result = await api('apply',{id:item.id,revision:null});
+        if (result.habitChanged !== true) throw new Error(t('LifeOS could not verify the saved change. Check the workspace before trying again.'));
+        window.dispatchEvent(new Event('lifeos-habits-change'));
+      } else if (apply) {
+        await store.sync();
         await store.mutateItems([item.key], async ({csrf,revisions}) => {
-          result = await api('apply',{id:item.id,revision:revisions[item.key]},csrf);
-          if (result.changed?.key !== item.key) throw new Error(t('LifeOS could not verify the saved change. Check the workspace before trying again.'));
+          result = await api('apply',{id:item.id,revision:revisions[item.key] ?? null},csrf);
+          if (result.changed?.key !== item.key || typeof result.changed.value !== 'string' || !/^[a-f0-9]{64}$/.test(result.changed.revision)) throw new Error(t('LifeOS could not verify the saved change. Check the workspace before trying again.'));
           return {updates:{[item.key]:result.changed}};
         });
       } else result = await api('cancel',{id:item.id});
@@ -201,18 +207,12 @@ export function mountAssistantChat() {
         document.getElementById('goals')?.contentWindow?.postMessage({type:'goals-refresh'},location.origin);
       }
     } catch (error) {
-      if (error.status === 409 || error.status === 410 || error.status === 404) {
-        showProposal(null);
-        showStatus(error.message);
-        // Preserve local edits: sync() skips pending or conflicted documents.
-        void store.sync();
-      } else if (result && apply) {
-        showProposal(null);
-        showStatus(t('LifeOS could not verify the saved change. Check the workspace before trying again.'));
-        void store.sync();
-      } else {
-        showStatus(error.status ? error.message : t('No confirmation received. Check the workspace before retrying.'),()=>resolveProposal(apply,item));
-      }
+      // Never replay an apply after a lost response: its proposal may be consumed.
+      showProposal(null);
+      showStatus(error.status && error.status < 500 ? error.message : t(apply
+        ? 'LifeOS could not verify the saved change. Check the workspace before trying again.'
+        : 'No confirmation received. Check the workspace before retrying.'));
+      if (apply) void Promise.resolve().then(()=>store.sync()).catch(()=>{});
     } finally {
       busy = false;
       syncControls();

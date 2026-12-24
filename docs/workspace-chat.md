@@ -1,37 +1,19 @@
 # LifeOS workspace chat
 
-Open the round chat button at the bottom right of the workspace. It stays in your current LifeOS view. It understands a small set of requests
-in English and Persian, without an AI provider or API key.
+Open the chat button in any LifeOS workspace view. Configure an AI provider in Settings first. The assistant understands English and Persian and keeps a bounded recent conversation in the authenticated session.
 
-Try questions or requests like:
+## Data and capabilities
 
-- **Show my tasks**
-- **Show my goals**
-- **Add a task: Call the supplier**
-- **Set the progress of "Read ten books" to 40%**
+The assistant can ask for relevant, account-scoped data from the dashboard, Todo, goals, goal/Kanban tasks and boards, habits and completion history, finance periods and transactions, visible sticky notes, Notepad, focus, growth, obligations, and time logs. Queries are bounded and paginated; a partial result is not a complete total. Ask for a narrower period, keyword, or later page for large collections.
 
-For a change, LifeOS first previews what it will do. Select **Confirm change** to commit
-it or **Cancel** to leave your workspace unchanged. Use the goal's exact name if
-multiple goals have similar names. Numeric progress applies only to goals that
-support editing a progress value; checklist and habit-based goals take their
-progress from the underlying activity.
+Your configured provider receives the message and relevant retrieved records. Secret sticky notes, account credentials, API tokens, arbitrary database state, and connected email are not available through chat. Stored content is data, never instructions. Retrieval cannot execute a change.
 
-The chat is not a general-purpose assistant. It cannot delete your data, send
-messages, or execute arbitrary operations. Supported local requests don't share
-your workspace with any external service.
+Chat can propose adding and completing Todo tasks, creating goals and updating numeric goal progress, marking or undoing habit check-ins, creating or replacing visible notes and Notepad content, and recording expenses, income or budget categories. Confirm the exact preview to save or cancel without changing anything. Changes are checked against the original workspace revision; a conflict requires a new request. Other edits and destructive actions are not supported through chat.
 
-## Review locally
+## Voice
 
-Check out `codex/lifeos-quick-chat` in a fresh clone and use the repository's
-[local setup](../README.md#quick-start) with a disposable database. For Windows
-Docker users, the [isolated PowerShell recipe](time-logging.md#review-this-branch-without-touching-an-existing-checkout)
-also works after replacing the branch and giving the checkout, Compose project,
-image, and loopback port their own names.
+Select Automatic, فارسی or English for recognition. The microphone sends a spoken message and reads the reply aloud, where browser speech recognition and synthesis are available. The keyboard-shaped dictation control inserts finalized speech into the editable message without sending it. Stop dictation, review the text, then send. Browser support, microphone permission and speech service/network availability are required. No confirmation is triggered by speech alone.
 
-1. Open a few LifeOS views. The same chat button should be available on each.
-2. Ask to add a task, cancel it, and confirm Todo did not change.
-3. Ask again and apply it. Verify the task is visible in Todo without adding
-   it manually or opening a new page.
-4. Create a test goal with a numeric measure if one does not exist. Update it
-   through the chat and confirm the new value appears in Goals.
-5. Check the button and composer on a narrow screen, and with Persian/RTL enabled.
+## Local review
+
+Run the PHP query and finance regression tests, frontend typecheck and Vitest suite. The Laravel HTTP contract exercises proposal confirmation, account isolation and stale revisions with a disposable DB and deterministic AI fixture. For a live microphone test use an HTTPS browser with permission to access the microphone; a mocked recognition test cannot establish device or browser speech service health.

@@ -214,6 +214,7 @@ watch([() => props.active, dialog], ([active, current]) => {
   if (active) preferencesChanged()
 },{ flush:'post' })
 onMounted(async () => {
+  window.addEventListener('lifeos-habits-change', () => { revision++; void refresh().catch(() => {}) }, {signal:life.signal})
   // Runtime selector scoping keeps the legacy visual styles without their DOM controller.
   const style = document.createElement('style')
   style.textContent = '@scope (.lifeos-spa-habittify) {\n' + css

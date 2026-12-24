@@ -14,6 +14,7 @@ final class AssistantChatController extends BrowserEndpoint
 {
     private const TODOS = 'edi_todos_v1';
     private const PENDING = 'assistant_chat_pending';
+    private const HISTORY = 'assistant_chat_history_';
 
     public function handle(Request $request): Response
     {
@@ -33,9 +34,15 @@ final class AssistantChatController extends BrowserEndpoint
             $store = new StateStore($db);
             return $this->reply(life_os_with_workspace_dates($store, function () use ($request, $store, $db): array {
                 $body = $this->body($request);
-                return $request->route('action') === 'message'
+                $result = $request->route('action') === 'message'
                     ? $this->message($request, $store, $db, $body)
-                    : $this->decision($request, $store, $body);
+                    : $this->decision($request, $store, $db, $body);
+                $historyKey = $this->historyKey($request);
+                $history = $request->session()->get($historyKey, []);
+                if ($request->route('action') === 'message') $history[] = ['role'=>'user', 'text'=>mb_substr($body['message'], 0, 1000)];
+                $history[] = ['role'=>'assistant', 'text'=>mb_substr($result['reply'].(isset($result['proposal']) ? ' (Proposed, not applied: '.$result['proposal']['label'].')' : ''), 0, 1000)];
+                $request->session()->put($historyKey, array_slice($history, -8));
+                return $result;
             }));
         } catch (ApiException $error) {
             return $this->reply(['error' => $error->getMessage()], $error->status);
@@ -48,12 +55,19 @@ final class AssistantChatController extends BrowserEndpoint
     private function message(Request $request, StateStore $store, \PDO $db, array $body): array
     {
         api_fields($body, ['message']);
-        $text = api_text($body['message'] ?? '', 'message', 500, true);
+        $text = api_text($body['message'] ?? '', 'message', 2000, true);
         $fa = (bool) preg_match('/[\p{Arabic}]/u', $text);
         $session = $request->session();
         $session->forget(self::PENDING);
-        $intent = workspace_chat_intent($session->get(workspace_ai_slot()), $text);
+        $history = $session->get($this->historyKey($request), []);
+        $intent = workspace_chat_intent($session->get(workspace_ai_slot()), $text, null, $history, ['today'=>api_today(), ...life_os_effective_dates()]);
         $action = $intent['action'];
+        if ($action === 'query') {
+            require_once dirname(__DIR__, 4).'/lib/workspace_chat_query.php';
+            if (!is_array($intent['queries'] ?? null)) throw new ApiException(422, 'validation_error', 'Invalid workspace query.');
+            $context = workspace_chat_query($store, $db, $intent['queries']);
+            return ['reply' => workspace_chat_answer($session->get(workspace_ai_slot()), $text, $context + ['recent_conversation'=>$history])];
+        }
         if ($action === 'reply') {
             return ['reply' => api_text($intent['text'] ?? '', 'text', 4000, true)];
         }
@@ -98,9 +112,61 @@ final class AssistantChatController extends BrowserEndpoint
         }
 
         $title = api_text($intent['title'] ?? '', 'title', 200, true);
+        if (in_array($action, ['create_note','create_notepad','update_note','update_notepad'], true)) {
+            require_once dirname(__DIR__, 4).'/lib/notes.php';
+            require_once dirname(__DIR__, 4).'/lib/notepad.php';
+            $notepad = str_ends_with($action, 'notepad');
+            $create = str_starts_with($action, 'create');
+            $key = $notepad ? NOTEPAD_KEY : NOTES_KEY;
+            $raw = $store->raw($key);
+            $body = api_text($intent['body'] ?? '', 'body', 1500, true);
+            $doc = $this->decode($raw, ['notes'=>[]]);
+            if ($notepad) $doc = notepad_document($doc);
+            $target = null;
+            if (!$create) {
+                $matches = array_values(array_filter($doc['notes'], fn ($note) =>
+                    ($notepad || notes_visible($note, false, false)) && $this->normalize($note['title'] ?? '') === $this->normalize($title)));
+                if (count($matches) !== 1) return ['reply' => $fa ? 'عنوان دقیق و یکتای یادداشت را وارد کنید.' : 'Use the exact unique title of a visible note.'];
+                $target = $matches[0];
+            }
+            $fields = $create ? ['title'=>$title, 'body'=>$body] : ['body'=>$body];
+            $record = $notepad ? notepad_validate($fields, $target ?? []) : notes_validate($fields, $target ?? [], $create);
+            $label = ($create ? ($fa ? 'ایجاد: ' : 'Create: ') : ($fa ? 'جایگزینی متن: ' : 'Replace body: ')).$record['title']."\n".$body;
+            return $this->propose($request, $store, $key, 'save_note', ['record'=>$record, 'create'=>$create], $fa, $label, $raw);
+        }
+        if (in_array($action, ['complete_habit', 'uncomplete_habit'], true)) {
+            require_once dirname(__DIR__, 4).'/lib/habits.php';
+            $matches = array_values(array_filter(habits_active($db), fn ($habit) => $this->normalize($habit['name']) === $this->normalize($title)));
+            if (count($matches) !== 1) return ['reply' => $fa ? 'نام دقیق و یکتای عادت فعال را وارد کنید.' : 'Use the exact unique name of an active habit.'];
+            $date = api_date($intent['date'] ?? api_today(), 'date');
+            if (!$date || $date > api_today()) throw new ApiException(422, 'validation_error', 'Select today or a past date.');
+            $done = $action === 'complete_habit';
+            $habit = $matches[0];
+            return $this->propose($request, $store, 'habit_completion', 'habit_completion', ['id'=>(int)$habit['id'], 'name'=>$habit['name'], 'date'=>$date, 'done'=>$done], $fa,
+                ($done ? ($fa ? 'ثبت عادت: ' : 'Complete habit: ') : ($fa ? 'لغو ثبت عادت: ' : 'Undo habit completion: ')).$habit['name'].' ('.$date.')');
+        }
+        if ($action === 'create_goal') {
+            $fields = ['title'=>$title];
+            if (isset($intent['deadline'])) $fields['deadline'] = api_date($intent['deadline'], 'deadline');
+            $goal = goals_validate($fields, [], true);
+            return $this->propose($request, $store, GOALS_KEY, 'create_goal', ['goal'=>$goal], $fa,
+                ($fa ? 'ایجاد هدف: ' : 'Create goal: ').$title.($goal['deadline'] ? ' ('.$goal['deadline'].')' : ''));
+        }
+        if ($action === 'complete_todo') {
+            $raw = $store->raw(self::TODOS);
+            $tasks = $this->decode($raw, ['tasks'=>[]])['tasks'] ?? [];
+            $matches = array_values(array_filter($tasks, fn ($task) => empty($task['done']) && $this->normalize($task['title'] ?? '') === $this->normalize($title)));
+            if (count($matches) !== 1) return ['reply' => $fa ? 'عنوان دقیق و یکتای کار باز را وارد کنید.' : 'Use the exact unique title of an open Todo task.'];
+            return $this->propose($request, $store, self::TODOS, 'complete_todo', ['id'=>$matches[0]['id']], $fa,
+                ($fa ? 'تکمیل کار: ' : 'Complete task: ').$matches[0]['title'], $raw);
+        }
         if ($action === 'add_task') {
-            return $this->propose($request, $store, self::TODOS, 'add_task', ['title' => $title], $fa,
-                $fa ? "افزودن به ورودی کارها: «{$title}»" : "Add to Todo inbox: “{$title}”");
+            $notes = api_text($intent['notes'] ?? '', 'notes', 500);
+            $due = api_date($intent['due'] ?? null, 'due');
+            $priority = api_enum($intent['priority'] ?? 'none', 'priority', ['none','low','medium','high']);
+            $details = ($due ? "\nDue: ".$due : '').($priority !== 'none' ? "\nPriority: ".$priority : '').($notes !== '' ? "\n".$notes : '');
+            return $this->propose($request, $store, self::TODOS, 'add_task', compact('title', 'notes', 'due', 'priority'), $fa,
+                ($fa ? "افزودن به ورودی کارها: «{$title}»" : "Add to Todo inbox: “{$title}”").$details);
         }
         if ($action === 'set_goal') {
             $percent = (float) $intent['percent'];
@@ -145,7 +211,7 @@ final class AssistantChatController extends BrowserEndpoint
         return ['reply' => $fa ? 'برای انجام این تغییر تأیید کن.' : 'Confirm to make this change.', 'proposal' => $proposal];
     }
 
-    private function decision(Request $request, StateStore $store, array $body): array
+    private function decision(Request $request, StateStore $store, \PDO $db, array $body): array
     {
         $cancel = $request->route('action') === 'cancel';
         api_fields($body, $cancel ? ['id'] : ['id', 'revision']);
@@ -160,6 +226,16 @@ final class AssistantChatController extends BrowserEndpoint
         if ($cancel) {
             return ['reply' => $fa ? 'لغو شد. چیزی تغییر نکرد.' : 'Cancelled. Nothing changed.'];
         }
+        if ($pending['operation'] === 'habit_completion' && $pending['key'] === 'habit_completion') {
+            if (!array_key_exists('revision', $body) || $body['revision'] !== null) throw new ApiException(409, 'proposal_stale', 'Ask again.');
+            require_once dirname(__DIR__, 4).'/lib/habits.php';
+            $input = $pending['input'];
+            $matches = array_filter(habits_active($db), fn ($habit) => (int)$habit['id'] === $input['id'] && $habit['name'] === $input['name']);
+            if (count($matches) !== 1) throw new ApiException(409, 'proposal_stale', 'Habit changed. Ask again.');
+            habits_set_completion($db, $input['id'], $input['date'], $input['done']);
+            return ['reply'=>$fa ? 'وضعیت عادت ذخیره شد.' : 'Habit completion saved.', 'habitChanged'=>true];
+        }
+
         $previous = $pending['revision'];
         $key = $pending['key'];
         if (!array_key_exists('revision', $body) || $body['revision'] !== $previous) {
@@ -181,10 +257,54 @@ final class AssistantChatController extends BrowserEndpoint
         } elseif ($pending['operation'] === 'add_task' && $key === self::TODOS) {
             $doc = $this->decode($raw, ['tasks' => [], 'lists' => []]);
             $now = api_now();
-            $doc['tasks'][] = ['id' => api_uuid(), 'title' => $input['title'], 'notes' => '', 'due' => null,
-                'priority' => 'none', 'listId' => null, 'done' => false, 'subtasks' => [], 'createdAt' => $now,
+            $doc['tasks'][] = ['id' => api_uuid(), 'title' => $input['title'], 'notes' => $input['notes'] ?? '', 'due' => $input['due'] ?? null,
+                'priority' => $input['priority'] ?? 'none', 'listId' => null, 'done' => false, 'subtasks' => [], 'createdAt' => $now,
                 'updatedAt' => $now, 'completedAt' => null];
             $reply = $fa ? 'به ورودی کارها اضافه شد.' : 'Added to your Todo inbox.';
+        } elseif ($pending['operation'] === 'complete_todo' && $key === self::TODOS) {
+            $doc = $this->decode($raw, ['tasks'=>[], 'lists'=>[]]);
+            $found = false;
+            foreach ($doc['tasks'] as &$task) {
+                if ($task['id'] !== $input['id'] || !empty($task['done'])) continue;
+                $task['done'] = true;
+                $task['completedAt'] = $task['updatedAt'] = api_now();
+                $found = true;
+                break;
+            }
+            unset($task);
+            if (!$found) throw new ApiException(409, 'proposal_stale', 'Task changed. Ask again.');
+            $reply = $fa ? 'کار تکمیل شد.' : 'Task completed.';
+        } elseif ($pending['operation'] === 'create_goal' && $key === GOALS_KEY) {
+            $doc = $this->decode($raw, ['goals'=>[]]);
+            $doc['goals'][] = $input['goal'];
+            $reply = $fa ? 'هدف ایجاد شد.' : 'Goal created.';
+        } elseif ($pending['operation'] === 'save_note' && in_array($key, ['edi_notes_v1','edi_notepad_v1'], true)) {
+            require_once dirname(__DIR__, 4).'/lib/notepad.php';
+            $doc = $this->decode($raw, ['notes'=>[]]);
+            if ($key === 'edi_notepad_v1') $doc = notepad_document($doc);
+            $record = $input['record'];
+            if ($input['create']) {
+                if ($key === 'edi_notes_v1') {
+                    $doc['connections'] ??= [];
+                    $record['z'] = max(array_merge([0], array_column($doc['notes'], 'z'))) + 1;
+                } else {
+                    if (count($doc['notes']) >= 1000) throw new ApiException(422, 'limit_reached', 'Notepad supports at most 1000 documents.');
+                    $doc['activeId'] ??= $record['id'];
+                }
+                $doc['notes'][] = $record;
+            } else {
+                $found = false;
+                foreach ($doc['notes'] as &$note) {
+                    if ($note['id'] !== $record['id'] || ($key === 'edi_notes_v1' && !empty($note['secret']))) continue;
+                    $note = $record;
+                    $found = true;
+                    break;
+                }
+                unset($note);
+                if (!$found) throw new ApiException(409, 'proposal_stale', 'Note changed. Ask again.');
+            }
+            if ($key === 'edi_notepad_v1' && strlen(json_encode($doc, JSON_THROW_ON_ERROR)) > 1900000) throw new ApiException(422, 'limit_reached', 'Notepad storage limit reached.');
+            $reply = $fa ? 'یادداشت ذخیره شد.' : 'Note saved.';
         } elseif ($pending['operation'] === 'set_goal_percent' && $key === GOALS_KEY) {
             $doc = $this->decode($raw, ['goals' => []]);
             $found = false;
@@ -222,6 +342,12 @@ final class AssistantChatController extends BrowserEndpoint
         $revision = $store->compareAndSwap($key, $value, $previous);
 
         return ['reply' => $reply, 'changed' => ['key' => $key, 'value' => $value, 'revision' => $revision]];
+    }
+
+    private function historyKey(Request $request): string
+    {
+        $config = $request->session()->get(workspace_ai_slot(), []);
+        return self::HISTORY.life_os_user_id().'_'.hash('sha256', json_encode([$config['provider'] ?? '', $config['model'] ?? '', $config['baseUrl'] ?? ''], JSON_THROW_ON_ERROR));
     }
 
     private function decode(?string $raw, array $default): array
