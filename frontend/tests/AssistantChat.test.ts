@@ -182,3 +182,29 @@ it('recovers from voice network errors and ignores stale callbacks', async () =>
   await flushPromises()
   expect(message).toHaveBeenCalledExactlyOnceWith('new message')
 })
+
+
+it('recognizes French automatically or when explicitly chosen', async () => {
+  const previous = document.documentElement.lang
+  const sessions: any[] = []
+  vi.stubGlobal('SpeechRecognition', class {
+    lang = ''
+    onresult: any
+    onend: any
+    start() { sessions.push(this) }
+    abort() {}
+    stop() { this.onend() }
+  })
+  try {
+    document.documentElement.lang = 'fr'
+    const w = setup({message:vi.fn(),decide:vi.fn()})
+    await w.get('.ac-launch').trigger('click')
+    await w.get('.ac-dictation').trigger('click')
+    expect(sessions[0].lang).toBe('fr-FR')
+    await w.get('.ac-dictation').trigger('click')
+    document.documentElement.lang = 'en'
+    await w.get('select').setValue('fr-FR')
+    await w.get('.ac-dictation').trigger('click')
+    expect(sessions[1].lang).toBe('fr-FR')
+  } finally { document.documentElement.lang = previous }
+})

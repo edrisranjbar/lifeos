@@ -33,6 +33,9 @@ const browser = window as unknown as {
   lifeOsSpa?: { navigate(route: string, params: Record<string,string>): void }
 }
 const { t, number, digits } = browser.lifeOsI18n
+// Unambiguous short day names for French; preserve the Sunday-first grid.
+const miniWeekdays = document.documentElement.lang === 'fr'
+  ? ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'] : ['S','M','T','W','T','F','S']
 const dates = browser.lifeOsDates
 const displayDate = (date: Date, options: Intl.DateTimeFormatOptions) => browser.lifeOsI18n.date(date, {...options, calendar:dates.calendar(), timeZone:'UTC'})
 const { clock, iso, addDays, calendarDay, monthStart, shiftMonth } = dates
@@ -240,7 +243,7 @@ onBeforeUnmount(() => { gone = true; deactivate(); clearInterval(interval); life
   </header>
   <main class="calendar-layout">
     <aside class="calendar-sidebar">
-      <div class="mini-calendar"><h3 id="miniMonthTitle">{{ monthName }}</h3><div class="mini-weekdays" aria-hidden="true"><span v-for="(day,i) in ['S','M','T','W','T','F','S']" :key="i">{{ t(day) }}</span></div><div id="miniDays">
+      <div class="mini-calendar"><h3 id="miniMonthTitle">{{ monthName }}</h3><div class="mini-weekdays" aria-hidden="true"><span v-for="(day,i) in miniWeekdays" :key="i">{{ t(day) }}</span></div><div id="miniDays">
         <button v-for="day in days" :key="day.key" type="button" :class="{outside:day.outside,today:day.key===today,selected:day.key===selectedDay}" :aria-label="day.label" :aria-pressed="String(day.key===selectedDay) as 'true'|'false'" @click="selectDay(day.date)">{{ number(calendarDay(day.date)) }}</button>
       </div></div>
       <section class="boards-section"><div class="sidebar-heading"><h3>{{ t('Calendars') }}</h3><button id="allBoardsBtn" @click="included.clear()">{{ t('Show all') }}</button></div><div id="boardFilters">

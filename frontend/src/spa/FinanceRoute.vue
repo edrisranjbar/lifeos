@@ -323,7 +323,6 @@ onMounted(()=>{
   style=document.createElement('style')
   style.textContent='@scope (.lifeos-spa-finance) {\n'+(css+'\n'+obligationsCss).replace(/^@import.*$/gm,'').replace(/html\[dir="rtl"\]\s+body/g,':scope[dir="rtl"]').replace(/html\[dir="rtl"\]/g,':scope[dir="rtl"]').replace(/(?<![\w\]])\[data-theme="(dark|light)"\]/g,':scope[data-theme="$1"]').replace(/:root|(?<![-\w.#])(?:html|body)\b/g,':scope')+'\n}'
   document.head.append(style)
-  if(root.value)runtime.lifeOsI18n.apply?.(root.value)
 })
 watch(()=>props.active,async active=>{if(active&&draft.value){await nextTick();root.value?.querySelector<HTMLElement>('#modalOverlay [data-first]')?.focus()}})
 onBeforeUnmount(()=>{monitor.disconnect();style?.remove();clearTimeout(timer)})

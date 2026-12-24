@@ -11,11 +11,13 @@ const input=ref<HTMLInputElement>()
 const open=ref(false)
 const query=ref('')
 const selected=ref(-1)
-const fa=document.documentElement.lang==='fa'
-const text=fa ? {label:'دسته‌بندی',placeholder:'انتخاب دسته‌بندی',search:'جستجوی دسته‌بندی…',empty:'دسته‌بندی پیدا نشد',remaining:'باقی‌مانده',noBudget:'بدون بودجه',count:'دسته‌بندی',unlimited:'نامحدود'} : {label:'Category',placeholder:'Choose a category',search:'Search categories…',empty:'No categories found',remaining:'remaining',noBudget:'No budget set',count:'categories',unlimited:'Unlimited'}
+const i18n=window.lifeOsI18n as (typeof window.lifeOsI18n & {number?:(value:number)=>string}) | undefined
+const t=i18n?.t ?? ((key:string)=>key)
+const formatNumber=(value:number)=>i18n?.number?.(value) ?? value.toLocaleString()
+const text={label:t('Category'),placeholder:t('Choose a category'),search:t('Search categories…'),empty:t('No categories found'),remaining:t('remaining'),noBudget:t('No budget set'),count:t('categories'),unlimited:t('Unlimited')}
 const normalize=(value:string)=>value.normalize('NFKC').toLocaleLowerCase().replace(/ي/g,'ی').replace(/ك/g,'ک').trim()
 const label=computed(()=>props.cards.find(card=>card.category.id===model.value)?.name ?? text.placeholder)
-const filtered=computed(()=>props.cards.filter(card=>normalize(card.category.label).includes(normalize(query.value))))
+const filtered=computed(()=>props.cards.filter(card=>[card.category.label,card.name].some(name=>normalize(name).includes(normalize(query.value)))))
 function close(focus=false) { open.value=false; if(focus)trigger.value?.focus() }
 async function toggle() {
   if (open.value) return close()
@@ -49,7 +51,7 @@ function focusout(event:FocusEvent) { if (!wrapper.value?.contains(event.related
     <div class="category-popover" :hidden="!open">
       <div class="category-search"><input ref="input" v-model="query" type="text" role="combobox" :aria-label="text.search" :placeholder="text.search" :aria-controls="id+'-options'" aria-autocomplete="list" :aria-expanded="open" :aria-activedescendant="selected>=0?id+'-option-'+selected:undefined" autocomplete="off" @input="selected=-1"></div>
       <div :id="id+'-options'" class="category-options" role="listbox" :aria-label="text.label">
-        <div v-for="(card,index) in filtered" :id="id+'-option-'+index" :key="card.category.id" class="category-option" :class="{'is-active':index===selected}" role="option" :aria-selected="model===card.category.id" @mousedown.prevent @click="choose(card.category.id)"><span class="category-icon"><FinanceIcon :glyph="card.icon" :size="15" /></span><span class="category-option-copy"><strong>{{ card.name }}</strong><small :class="{'is-over':card.over}">{{ card.unlimited ? text.unlimited : card.category.target>0 ? Math.abs(card.remaining).toLocaleString(fa?'fa-IR':undefined)+' '+currency+' · '+text.remaining : text.noBudget }}</small></span><span class="category-check">{{ model===card.category.id ? '✓' : '' }}</span></div>
+        <div v-for="(card,index) in filtered" :id="id+'-option-'+index" :key="card.category.id" class="category-option" :class="{'is-active':index===selected}" role="option" :aria-selected="model===card.category.id" @mousedown.prevent @click="choose(card.category.id)"><span class="category-icon"><FinanceIcon :glyph="card.icon" :size="15" /></span><span class="category-option-copy"><strong>{{ card.name }}</strong><small :class="{'is-over':card.over}">{{ card.unlimited ? text.unlimited : card.category.target>0 ? formatNumber(Math.abs(card.remaining))+' '+currency+' · '+text.remaining : text.noBudget }}</small></span><span class="category-check">{{ model===card.category.id ? '✓' : '' }}</span></div>
         <div v-if="!filtered.length" class="category-empty">{{ text.empty }}</div>
       </div>
       <div class="category-count">{{ filtered.length }} {{ text.count }}</div>

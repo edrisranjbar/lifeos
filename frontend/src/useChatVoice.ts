@@ -22,7 +22,7 @@ export function useChatVoice(send: (message:string) => void, error: (message:str
   const speaking = ref(false)
   const dictating = ref(false)
   const voiceLanguage = ref('')
-  const language = () => voiceLanguage.value || (/^fa(?:-|$)/i.test(document.documentElement.lang) ? 'fa-IR' : document.documentElement.lang || navigator.language || 'en-US')
+  const language = () => voiceLanguage.value || (/^fa(?:-|$)/i.test(document.documentElement.lang) ? 'fa-IR' : document.documentElement.lang === 'fr' ? 'fr-FR' : document.documentElement.lang || navigator.language || 'en-US')
   let current: Recognizer | undefined
   let voiceTurn = false
   let speechGeneration = 0

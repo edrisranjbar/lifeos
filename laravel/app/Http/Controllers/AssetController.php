@@ -66,7 +66,7 @@ final class AssetController
         }
 
         $ext = strtolower(pathinfo($resolved, PATHINFO_EXTENSION));
-        $mime = self::MIME[$ext] ?? (preg_match('~^assets/i18n/(fa|ar)\.json$~D', $relative) ? 'application/json; charset=utf-8' : null);
+        $mime = self::MIME[$ext] ?? (preg_match('~^assets/i18n/(fa|ar|fr)\.json$~D', $relative) ? 'application/json; charset=utf-8' : null);
         if ($mime === null) {
             abort(404);
         }

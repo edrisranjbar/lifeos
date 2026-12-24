@@ -5,10 +5,11 @@
   const KEY = 'edi_language_v1';
   // Per-device hint so the first paint already has the right direction.
   const HINT = 'lifeos-language';
-  const VERSION = 'spa-safe-language-1';
+  const VERSION = 'french-locale-1';
   // Only list translations that this build actually ships.
   const LANGUAGES = [
     { code: 'en', name: 'English', dir: 'ltr', locale: null },
+    { code: 'fr', name: 'Français', dir: 'ltr', locale: 'fr-FR' },
     { code: 'fa', name: 'فارسی', dir: 'rtl', locale: 'fa-IR-u-ca-gregory' },
   ];
   const find = code => LANGUAGES.find(language => language.code === code) || LANGUAGES[0];
@@ -36,7 +37,7 @@
   const date = (value, options, english) => new Intl.DateTimeFormat(locale(english), options).format(value);
   // Replace Latin digits in already-built strings such as "25:00".
   const digits = text => {
-    if (current.code === 'en') return String(text);
+    if (current.dir !== 'rtl') return String(text);
     const zero = current.code === 'fa' ? 0x06F0 : current.code === 'ar' ? 0x0660 : 0x0030;
     return String(text).replace(/[0-9]/g, digit => String.fromCharCode(zero + Number(digit)));
   };
