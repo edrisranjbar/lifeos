@@ -29,6 +29,25 @@ To edit module structure, update the matching file under `frontend/src/views/`, 
 
 The generated fallback is checked in so rollback does not require the Vue bundle. Do not edit the duplicated body markup by hand. Page head scripts, stylesheets and post-view controller bootstraps remain in their corresponding HTML files. Node is build-only: container and release workflows package the generated assets for PHP.
 
+### TypeScript 7 compiler compatibility
+
+The frontend pins `typescript-native-bridge` as the `typescript` npm alias.
+It runs the TypeScript 7.1.2 native checker while retaining the TypeScript 6
+JavaScript compiler interfaces needed by stable `vue-tsc`/Volar. The official
+TypeScript 7 npm package has no `typescript/lib/tsc` JavaScript entry, so a
+plain dependency bump breaks Vue single-file component checks. Keep the
+`typescript` override paired with the exact bridge version; do not skip
+`vue-tsc --noEmit` in the build. The checker prints `TNB ACTIVE` when used.
+
+The bridge supports the project's existing Node 22/24 and glibc-based Linux
+build runners. Re-evaluate the official TypeScript package when Vue's stable
+SFC tooling supports it directly; validate CLI type checks (including Vue
+templates), tests, the production build and Docker/release checks before
+changing the alias.
+
+Upstream: [Vue's TypeScript 7 compatibility discussion](https://github.com/vuejs/language-tools/issues/5381)
+and [the native checker bridge](https://github.com/johnsoncodehk/typescript-native-bridge).
+
 ## Regression checks
 
 The [browser test guide](../frontend/e2e/README.md) covers browser fixtures and the optional real Laravel fixture. Check startup errors, direct links, Vue navigation, small-screen Persian RTL, focus restoration, add/complete tasks, two-stage confirmed chat updates, time-log mutations, and linked Calendar destinations. Unit/component tests separately exercise Goals, Habits, Growth review, settings and Finance fields, Notes/Notepad and Kanban.
