@@ -23,10 +23,10 @@ const state = new Map([['kanban_boards_v1', JSON.stringify({
     {id:'fixture-done',name:'Done',cards:[]},
   ]}],
 })]])
-const persian = new Intl.DateTimeFormat('en-US-u-ca-persian',{year:'numeric', month:'numeric',timeZone:'Asia/Tehran'})
-const monthPart = Object.fromEntries(persian.formatToParts(new Date()).map(x=>[x.type,Number(x.value)]))
+const gregorian = new Intl.DateTimeFormat('en-US-u-ca-gregory',{year:'numeric', month:'numeric',timeZone:'Asia/Tehran'})
+const monthPart = Object.fromEntries(gregorian.formatToParts(new Date()).map(x=>[x.type,Number(x.value)]))
 state.set('daramd_periods_v1',JSON.stringify({Current:{
-  calendarPeriod:{calendar:'persian',year:monthPart.year,month:monthPart.month},
+  calendarPeriod:{calendar:'gregorian',year:monthPart.year,month:monthPart.month},
   categories:[{id:'fruits',label:'Fruit',target:1000}],
   incomes:[{id:'fixture-income',name:'Fixture salary',amount:1500,dateISO:day}],
   expenses:[{id:'fixture-expense',categoryId:'fruits',desc:'Fixture fruit',amount:200,dateISO:day}],
@@ -232,6 +232,7 @@ try {
     }
     state.set('daramd_periods_v1',JSON.stringify(periods))
     state.set('daramd_active_period_v1','Current')
+    state.set('edi_obligations_v1',JSON.stringify({version:1,plans:[],decisions:{'fixture-payment':paidFixture.decision}}))
     linkedPaymentFixture = true
     const pilot = await fixturePage({viewport:{width:1366,height:900}})
     const p = pilot.page
@@ -418,9 +419,51 @@ try {
     assert.equal(await ledger.locator('#periodSelect').inputValue(),historicalPeriod)
     await ledger.locator('[data-expense-id="archived-payment-expense"].ob-expense-highlight').waitFor()
     assert.equal(await p.evaluate(() => typeof window.switchPeriod),'undefined')
+    await ledger.getByRole('button',{name:'Edit period',exact:true}).click()
+    let periodDialog=ledger.getByRole('dialog',{name:'Edit period'})
+    await periodDialog.locator('#editPeriodName').fill('Unsafe linked rename')
+    await periodDialog.getByRole('button',{name:'Save changes'}).click()
+    await periodDialog.getByRole('alert').filter({hasText:/Undo the payments or receipts/}).waitFor()
+    await periodDialog.locator('#deletePeriodAction').click()
+    await periodDialog.getByRole('alert').filter({hasText:/Undo the payments or receipts/}).waitFor()
+    await periodDialog.getByRole('button',{name:'Cancel'}).click()
+    assert.ok(Object.hasOwn(JSON.parse(state.get('daramd_periods_v1')),historicalPeriod))
     await ledger.locator('#periodSelect').selectOption({label:'Current'})
     await p.evaluate(() => window.appStorage.flush())
-    report('Native Finance history opens and highlights an expense in another ledger period')
+    await ledger.getByRole('button',{name:'Edit period',exact:true}).click()
+    periodDialog=ledger.getByRole('dialog',{name:'Edit period'})
+    await periodDialog.locator('#deletePeriodAction').click()
+    await periodDialog.getByRole('alert').filter({hasText:/current month is created automatically/}).waitFor()
+    await periodDialog.getByRole('button',{name:'Cancel'}).click()
+    await ledger.locator('#periodSelect').selectOption('__create_period__')
+    periodDialog=ledger.getByRole('dialog')
+    await periodDialog.locator('#periodName').fill('2025/06')
+    await periodDialog.getByRole('button',{name:/Create period/}).click()
+    await periodDialog.waitFor({state:'hidden'})
+    await p.evaluate(() => window.appStorage.flush())
+    await ledger.locator('#periodSelect option[value="June 2025"]').waitFor({state:'attached'})
+    assert.equal(await ledger.locator('#periodSelect').inputValue(),'June 2025')
+    await ledger.getByRole('button',{name:'Edit period',exact:true}).click()
+    periodDialog=ledger.getByRole('dialog',{name:'Edit period'})
+    await periodDialog.locator('#editPeriodName').fill('Renamed fixture period')
+    await periodDialog.getByRole('button',{name:'Save changes'}).click()
+    await periodDialog.waitFor({state:'hidden'})
+    await p.evaluate(() => window.appStorage.flush())
+    await ledger.locator('#periodSelect option[value="Renamed fixture period"]').waitFor({state:'attached'})
+    assert.deepEqual(JSON.parse(state.get('daramd_periods_v1'))['Renamed fixture period'].calendarPeriod,{calendar:'gregorian',year:2025,month:6})
+    await ledger.getByRole('button',{name:'Edit period',exact:true}).click()
+    periodDialog=ledger.getByRole('dialog',{name:'Edit period'})
+    p.once('dialog',dialog=>dialog.accept())
+    await periodDialog.locator('#deletePeriodAction').click()
+    await periodDialog.waitFor({state:'hidden'})
+    assert.equal(await ledger.locator('#periodSelect').inputValue(),'Current')
+    assert.ok(!Object.hasOwn(JSON.parse(state.get('daramd_periods_v1')),'Renamed fixture period'))
+    await ledger.getByRole('button',{name:'Settings',exact:true}).click()
+    await ledger.getByRole('button',{name:'Save defaults for this currency'}).click()
+    await ledger.getByRole('dialog').waitFor({state:'hidden'})
+    await p.evaluate(() => window.appStorage.flush())
+    assert.equal(JSON.parse(state.get('daramd_budget_defaults_v1')).IRT[0].target,1000)
+    report('Native Finance preserves linked history and manages Gregorian periods and currency defaults without rewriting historical records')
 
 
     await nav('calendar').click()

@@ -189,7 +189,7 @@ function obligation_mutate(StateStore $store, array $body): array
     $action = api_enum($body['action'] ?? null, 'action', ['create', 'update', 'delete', 'cancel', 'pay', 'undo', 'reject', 'restore']);
     $financial = in_array($action, ['pay', 'undo'], true);
     $defaults = [OBLIGATIONS_KEY => obligations_default()];
-    if ($financial) $defaults += [FINANCE_KEY => [], FINANCE_LEGACY_KEY => finance_default()];
+    if ($financial) $defaults += [FINANCE_KEY => [], FINANCE_LEGACY_KEY => finance_default_for_store($store)];
     $result = $store->mutate($defaults, function (array &$docs) use ($store, $body, $action, $financial): array {
         $docs[OBLIGATIONS_KEY] = obligation_doc($docs[OBLIGATIONS_KEY]);
         $doc =& $docs[OBLIGATIONS_KEY];

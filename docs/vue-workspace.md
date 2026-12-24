@@ -48,6 +48,25 @@ changing the alias.
 Upstream: [Vue's TypeScript 7 compatibility discussion](https://github.com/vuejs/language-tools/issues/5381)
 and [the native checker bridge](https://github.com/johnsoncodehk/typescript-native-bridge).
 
+### Finance periods and currency defaults
+
+New month names and navigation follow the saved Gregorian or Jalali calendar
+and workspace timezone. Historical periods keep their original keys, records
+and calendar metadata; changing calendar does not migrate or convert them.
+The edit-period control renames or deletes an unlinked historical period.
+The last period and the automatically generated current month cannot be
+deleted (the current month can be reset); undo any linked payments/receipts
+before renaming or deleting their ledger. Delete requires explicit confirmation.
+
+New non-Toman ledgers start with editable, uncapped category targets instead
+of Toman-scale numbers. In Finance Settings, **Save defaults for this
+currency** copies the selected period's category templates for future new
+periods in that currency. No existing records or amounts are changed or
+currency-converted. If no template is configured, budgets roll forward only
+when their currency is known to match (legacy untagged budgets retain their
+Toman behavior). API/MCP fresh-ledger defaults use the same account template
+and currency preference.
+
 ## Regression checks
 
 The [browser test guide](../frontend/e2e/README.md) covers browser fixtures and the optional real Laravel fixture. Check startup errors, direct links, Vue navigation, small-screen Persian RTL, focus restoration, add/complete tasks, two-stage confirmed chat updates, time-log mutations, and linked Calendar destinations. Unit/component tests separately exercise Goals, Habits, Growth review, settings and Finance fields, Notes/Notepad and Kanban.

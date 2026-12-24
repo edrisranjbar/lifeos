@@ -4,8 +4,40 @@ declare(strict_types=1);
 
 const FINANCE_KEY = 'daramd_periods_v1';
 const FINANCE_LEGACY_KEY = 'daramd_v1';
+const FINANCE_BUDGET_DEFAULTS_KEY = 'daramd_budget_defaults_v1';
 
-function finance_default(): array
+/** Validate the account's currency-keyed category templates, not transaction data. */
+function finance_budget_defaults_valid(string $raw): bool
+{
+    $document = json_decode($raw);
+    if (!$document instanceof stdClass || count(get_object_vars($document)) > 100) return false;
+    foreach (get_object_vars($document) as $currency => $categories) {
+        if (!is_string($currency) || !preg_match('/^[A-Z]{3}$/D', $currency) || !is_array($categories) || !count($categories) || count($categories) > 200) return false;
+        $ids = [];
+        foreach ($categories as $row) {
+            if (!$row instanceof stdClass || array_diff(array_keys(get_object_vars($row)), ['id','label','target','icon','unlimited'])) return false;
+            if (!is_string($row->id ?? null) || $row->id === '' || mb_strlen($row->id, 'UTF-8') > 128 || isset($ids[$row->id])) return false;
+            if (!is_string($row->label ?? null) || trim($row->label) === '' || mb_strlen($row->label, 'UTF-8') > 200) return false;
+            if (property_exists($row,'icon') && (!is_string($row->icon) || mb_strlen($row->icon,'UTF-8') > 64)) return false;
+            if (property_exists($row,'unlimited') && !is_bool($row->unlimited)) return false;
+            $target = $row->target ?? null;
+            if ((!is_int($target) && !is_float($target)) || !is_finite((float)$target) || $target < 0 || $target > 1e15) return false;
+            $ids[$row->id] = true;
+        }
+    }
+    return true;
+}
+
+function finance_default_for_store(StateStore $store): array
+{
+    $currency = $store->raw('edi_currency_v1') ?? 'IRT';
+    if (!preg_match('/^[A-Z]{3}$/D', $currency)) $currency = 'IRT';
+    $raw = $store->raw(FINANCE_BUDGET_DEFAULTS_KEY);
+    $templates = $raw !== null && finance_budget_defaults_valid($raw) ? json_decode($raw, true) : [];
+    return finance_default($currency, $templates[$currency] ?? null);
+}
+
+function finance_default(string $currency = 'IRT', ?array $template = null): array
 {
     // Same defaults as the browser; used only when no finance state exists yet.
     $labels = [
@@ -16,13 +48,17 @@ function finance_default(): array
         ['bills', '📡 Bills, Internet, VPN', 1000000], ['clothing', '👕 Clothing', 1000000],
         ['charity', '🕌 Charity & Donation', 500000], ['health', '💊 Health & Beauty', 500000],
     ];
-    return ['incomes' => [], 'expenses' => [], 'categories' => array_map(fn ($row) => ['id' => $row[0], 'label' => $row[1], 'target' => $row[2]], $labels)];
+    $categories = $template ?? array_map(static function ($row) use ($currency) {
+        return ['id' => $row[0], 'label' => $row[1], 'target' => $currency === 'IRT' ? $row[2] : 0]
+            + ($currency === 'IRT' ? [] : ['unlimited' => true]);
+    }, $labels);
+    return ['incomes' => [], 'expenses' => [], 'categories' => $categories, 'budgetCurrency' => $currency];
 }
 
 function finance_periods(StateStore $store): array
 {
     $periods = $store->get(FINANCE_KEY, []);
-    return $periods ?: ['Current' => $store->get(FINANCE_LEGACY_KEY, finance_default())];
+    return $periods ?: ['Current' => $store->get(FINANCE_LEGACY_KEY, finance_default_for_store($store))];
 }
 
 function finance_active(StateStore $store, array $periods): string
@@ -78,7 +114,7 @@ function finance_api(StateStore $store, string $method, string $resource, array 
         $date = api_date($body['date'] ?? api_today(), 'date');
         if ($date === null) throw new ApiException(422, 'validation_error', 'Income date is required.');
     }
-    return $store->mutate([FINANCE_KEY => [], FINANCE_LEGACY_KEY => finance_default()], function (array &$docs) use ($store, $resource, $body, $amount, $category, $description, $date, $name) {
+    return $store->mutate([FINANCE_KEY => [], FINANCE_LEGACY_KEY => finance_default_for_store($store)], function (array &$docs) use ($store, $resource, $body, $amount, $category, $description, $date, $name) {
         if (!$docs[FINANCE_KEY]) $docs[FINANCE_KEY] = ['Current' => $docs[FINANCE_LEGACY_KEY]];
         $period = finance_select($store, $docs[FINANCE_KEY], $body['period'] ?? null);
         $state =& $docs[FINANCE_KEY][$period];

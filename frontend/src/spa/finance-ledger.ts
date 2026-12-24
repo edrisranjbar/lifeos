@@ -3,8 +3,11 @@ import { shallowRef, type InjectionKey } from 'vue'
 export type Income = { id:string; name:string; amount:number; dateISO?:string; date?:string }
 export type Expense = { id:string; categoryId:string; desc?:string; amount:number; dateISO?:string; date?:string }
 export type Category = { id:string; label:string; icon?:string; target:number; unlimited?:boolean }
-export type FinanceState = { incomes:Income[]; expenses:Expense[]; categories:Category[]; calendarPeriod?: PersianMonth & {calendar:'persian'} }
+export type FinanceState = { incomes:Income[]; expenses:Expense[]; categories:Category[]; calendarPeriod?: CalendarMonth; budgetCurrency?:string }
 export type PersianMonth = {year:number; month:number}
+export type FinanceCalendar = 'gregorian'|'persian'
+export type CalendarMonth = PersianMonth & {calendar:FinanceCalendar}
+export type BudgetDefaults = Record<string,Category[]>
 export type FinancePeriods = Record<string, FinanceState>
 export type LedgerSnapshot = { allPeriods?:FinancePeriods; state:FinanceState; period:string; periods:string[]; currency:string }
 type Action = (...args: never[]) => unknown
@@ -36,9 +39,40 @@ const DEFAULT_CATEGORIES = [
 ];
 
 export const FINANCE_MONTHS = ['فروردین', 'اردیبهشت', 'خرداد', 'تیر', 'مرداد', 'شهریور', 'مهر', 'آبان', 'آذر', 'دی', 'بهمن', 'اسفند'];
-export const financeKeys = {periods:'daramd_periods_v1', selected:'daramd_active_period_v1', legacy:'daramd_v1', obligations:'edi_obligations_v1'} as const
+export const GREGORIAN_MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December']
+export const financeKeys = {defaults:'daramd_budget_defaults_v1', periods:'daramd_periods_v1', selected:'daramd_active_period_v1', legacy:'daramd_v1', obligations:'edi_obligations_v1'} as const
 export const isoLedgerDate = /^\d{4}-\d{2}-\d{2}$/
-export const freshLedger = (): FinanceState => ({ incomes:[], expenses:[], categories: DEFAULT_CATEGORIES.map(category => ({...category})) })
+export function currencyCode(raw:string|null):string { return /^[A-Z]{3}$/.test(raw??'') ? raw! : 'IRT' }
+
+export function budgetTemplate(categories:Category[]):Category[] {
+  if (!Array.isArray(categories) || !categories.length || categories.length>200) throw new Error('Invalid budget defaults.')
+  const ids=new Set<string>()
+  return categories.map(category=>{
+    if (!isRecord(category) || typeof category.id!=='string' || !category.id || [...category.id].length>128 || ids.has(category.id) ||
+        typeof category.label!=='string' || !category.label.trim() || [...category.label].length>200 ||
+        (category.icon!==undefined && (typeof category.icon!=='string'||[...category.icon].length>64)) ||
+        (category.unlimited!==undefined && typeof category.unlimited!=='boolean') ||
+        typeof category.target!=='number' || !Number.isFinite(category.target) || category.target<0 || category.target>1e15) throw new Error('Invalid budget defaults.')
+    ids.add(category.id)
+    return {id:category.id,label:category.label,target:category.target,
+      ...(category.icon!==undefined?{icon:category.icon}:{}),
+      ...(category.unlimited!==undefined?{unlimited:category.unlimited}:{})}
+  })
+}
+export function readBudgetDefaults(raw:string|null):BudgetDefaults {
+  if (raw===null) return {}
+  const decoded:unknown=JSON.parse(raw)
+  if (!isRecord(decoded)||Object.keys(decoded).length>100) throw new Error('Invalid budget defaults.')
+  return Object.fromEntries(Object.entries(decoded).map(([code,categories])=>{
+    if (!/^[A-Z]{3}$/.test(code)||!Array.isArray(categories)) throw new Error('Invalid budget defaults.')
+    return [code,budgetTemplate(categories as Category[])]
+  }))
+}
+const neutral = (categories:Category[])=>categories.map(category=>({...category,target:0,unlimited:true}))
+export const freshLedger = (code='IRT',defaults:BudgetDefaults={}): FinanceState => ({
+  incomes:[], expenses:[], budgetCurrency:code,
+  categories:defaults[code]?.map(category=>({...category})) ?? (code==='IRT' ? DEFAULT_CATEGORIES.map(category=>({...category})) : neutral(DEFAULT_CATEGORIES)),
+})
 function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value)
 }
@@ -51,7 +85,7 @@ function ledgerRows<T>(rows: T[] | undefined): T[] {
   return rows
 }
 
-export function normalizeLedger(value: unknown): FinanceState {
+export function normalizeLedger(value: unknown, code='IRT', defaults:BudgetDefaults={}): FinanceState {
   if (!isRecord(value)) throw new Error('Invalid finance ledger')
   const entry = value as Partial<FinanceState>
   const transactions = <T extends Income | Expense>(rows: T[] | undefined) => ledgerRows(rows).map(row => {
@@ -64,41 +98,100 @@ export function normalizeLedger(value: unknown): FinanceState {
     ...entry,
     incomes: transactions(entry.incomes),
     expenses: transactions(entry.expenses),
-    categories: categories.length ? categories : freshLedger().categories,
+    categories: categories.length ? categories : freshLedger(code,defaults).categories,
+    ...(!categories.length ? {budgetCurrency:code} : {}),
   }
 }
 
-export function readCanonicalPeriods(raw: string | null): FinancePeriods | null {
+export function readCanonicalPeriods(raw: string | null, code='IRT', defaults:BudgetDefaults={}): FinancePeriods | null {
   const decoded: unknown = JSON.parse(raw ?? 'null')
   if (decoded === null || (Array.isArray(decoded) && !decoded.length)) return null
   if (!isRecord(decoded)) throw new Error('Invalid finance periods')
   const entries = Object.entries(decoded)
   if (!entries.length) return null
-  return Object.fromEntries(entries.map(([name, ledger]) => [name, normalizeLedger(ledger)]))
+  return Object.fromEntries(entries.map(([name, ledger]) => [name, normalizeLedger(ledger,code,defaults)]))
 }
 
-export function parseFinancePeriods(periods: string | null, legacy: string | null): FinancePeriods {
-  return readCanonicalPeriods(periods) ?? {Current: normalizeLedger(JSON.parse(legacy ?? 'null') ?? {})}
+export function parseFinancePeriods(periods: string | null, legacy: string | null, code='IRT',defaults:BudgetDefaults={}): FinancePeriods {
+  return readCanonicalPeriods(periods,code,defaults) ?? {Current: normalizeLedger(JSON.parse(legacy ?? 'null') ?? {},code,defaults)}
+}
+export function financeMonth(calendar:FinanceCalendar, zone:string, date=new Date()):CalendarMonth {
+  const values = new Intl.DateTimeFormat('en-US',{calendar:calendar==='persian'?'persian':'gregory',numberingSystem:'latn',timeZone:zone,year:'numeric',month:'numeric'}).formatToParts(date)
+  return {calendar,year:Number(values.find(value=>value.type==='year')?.value),month:Number(values.find(value=>value.type==='month')?.value)}
 }
 export function persianMonth(zone: string, date = new Date()): PersianMonth {
-  const values = new Intl.DateTimeFormat('en-US-u-ca-persian',{timeZone:zone,year:'numeric',month:'numeric'}).formatToParts(date)
-  return {year:Number(values.find(value=>value.type==='year')?.value),month:Number(values.find(value=>value.type==='month')?.value)}
+  const {year,month}=financeMonth('persian',zone,date)
+  return {year,month}
 }
-export function monthName(value: PersianMonth) { return `${FINANCE_MONTHS[value.month-1]} ${value.year}` }
-export function findPeriod(periods: FinancePeriods, value: PersianMonth) {
-  return Object.keys(periods).find(name => name === monthName(value) || (periods[name].calendarPeriod?.calendar === 'persian' && periods[name].calendarPeriod?.year === value.year && periods[name].calendarPeriod?.month === value.month))
+export function monthName(value: CalendarMonth) { return (value.calendar==='persian'?FINANCE_MONTHS:GREGORIAN_MONTHS)[value.month-1]+' '+value.year }
+export function legacyPeriodMonth(name:string):CalendarMonth|undefined {
+  const numeric=parsePeriodName(name)
+  if(numeric){
+    // Historical numeric names predate explicit metadata. Infer only the
+    // unambiguous modern year ranges, not arbitrary renamed labels.
+    if(numeric.year>=1300&&numeric.year<1500)return {...numeric,calendar:'persian'}
+    if(numeric.year>=1900&&numeric.year<2100)return {...numeric,calendar:'gregorian'}
+    return
+  }
+  const normalized=name.trim().replace(/[\u06f0-\u06f9\u0660-\u0669]/g,d=>String(d.charCodeAt(0)&15))
+  const match=normalized.match(/^(.+?)\s+(\d{4})$/)
+  if(!match)return
+  const persian=FINANCE_MONTHS.indexOf(match[1])+1
+  if(persian)return {calendar:'persian',year:Number(match[2]),month:persian}
+  const english=match[1].toLowerCase()
+  const gregorian=GREGORIAN_MONTHS.findIndex(month=>month.toLowerCase()===english||month.slice(0,3).toLowerCase()===english)+1
+  if(gregorian)return {calendar:'gregorian',year:Number(match[2]),month:gregorian}
 }
-export function newPeriod(value: PersianMonth, previous: FinanceState): FinanceState {
-  return {...freshLedger(), categories:previous.categories.map(category => ({...category})), calendarPeriod:{calendar:'persian',...value}}
+export function findPeriod(periods: FinancePeriods, value: CalendarMonth) {
+  return Object.keys(periods).find(name=>{
+    const calendar=periods[name].calendarPeriod??legacyPeriodMonth(name)
+    return calendar?.calendar===value.calendar&&calendar.year===value.year&&calendar.month===value.month
+  })
 }
-export function shiftMonth(value: PersianMonth, delta:number): PersianMonth {
+export function uniquePeriodName(periods:FinancePeriods,value:CalendarMonth) {
+  const name=monthName(value)
+  let result=name, index=2
+  while(Object.hasOwn(periods,result)) result=name+' ('+(index++)+')'
+  return result
+}
+export function newPeriod(value: CalendarMonth, previous: FinanceState, code='IRT',defaults:BudgetDefaults={}): FinanceState {
+  const state=freshLedger(code,defaults)
+  if(!Object.hasOwn(defaults,code)) state.categories=previous.budgetCurrency===code || (!previous.budgetCurrency&&code==='IRT')
+    ? previous.categories.map(category=>({...category}))
+    : neutral(previous.categories)
+  return {...state,calendarPeriod:value}
+}
+export function shiftMonth<M extends PersianMonth>(value: M, delta:number): M {
   const index = value.year * 12 + value.month - 1 + delta
-  return {year:Math.floor(index/12), month:((index%12)+12)%12+1}
+  return {...value,year:Math.floor(index/12), month:((index%12)+12)%12+1}
+}
+export function renameFinancePeriod(periods:FinancePeriods, previous:string, next:string, current:CalendarMonth) {
+  next=next.trim()
+  if(!next||[...next].length>120||/^[0-9]+$|[\x00-\x1f\x7f]/.test(next)||['__create_period__','__proto__','constructor','prototype'].includes(next)) throw new Error('Enter a valid period name.')
+  if(!Object.hasOwn(periods,previous)) throw new Error('Period not found.')
+  if(next===previous)return previous
+  if(Object.hasOwn(periods,next))throw new Error('A period with that name already exists.')
+  const state=periods[previous]
+  // Metadata keeps renamed current-month ledgers discoverable on reload.
+  const calendarPeriod=state.calendarPeriod??legacyPeriodMonth(previous)??(findPeriod(periods,current)===previous?current:undefined)
+  Object.defineProperty(periods,next,{value:{...state,...(calendarPeriod?{calendarPeriod}:{})},enumerable:true,writable:true,configurable:true})
+  delete periods[previous]
+  return next
+}
+export function assertPeriodMayBeDeleted(periods:FinancePeriods,name:string,current:CalendarMonth) {
+  if(!Object.hasOwn(periods,name))throw new Error('Period not found.')
+  if(Object.keys(periods).length<=1)throw new Error('At least one finance period must remain.')
+  if(findPeriod(periods,current)===name)throw new Error('The current month is created automatically. Reset its data or delete it after the month ends.')
+}
+export function deleteFinancePeriod(periods:FinancePeriods,name:string,current:CalendarMonth) {
+  assertPeriodMayBeDeleted(periods,name,current)
+  delete periods[name]
+  return findPeriod(periods,current)??Object.keys(periods)[0]
 }
 export function parsePeriodName(raw: string): PersianMonth | undefined {
   const normalized = raw.replace(/[۰-۹]/g, c => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(c))).replace(/[٠-٩]/g, c => String('٠١٢٣٤٥٦٧٨٩'.indexOf(c)))
-  const match = normalized.trim().match(/^(\d{4})\/(\d{1,2})$/)
-  if (!match || Number(match[2]) < 1 || Number(match[2]) > 12) return
+  const match = normalized.trim().match(/^(\d{4})[\/-](\d{1,2})$/)
+  if (!match || Number(match[1]) < 1 || Number(match[2]) < 1 || Number(match[2]) > 12) return
   return {year:Number(match[1]),month:Number(match[2])}
 }
 export function categoryName(label: string) {

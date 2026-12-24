@@ -1,4 +1,4 @@
-import { FINANCE_MONTHS, categoryName, type Category, type FinanceState } from './finance-ledger'
+import { legacyPeriodMonth, categoryName, type Category, type FinanceState } from './finance-ledger'
 
 export function periodYear(name:string, state:FinanceState) {
   if (state.calendarPeriod?.year) return String(state.calendarPeriod.year)
@@ -29,13 +29,10 @@ export function combinePeriods(states:FinanceState[]):FinanceState {
 
 type Period = {name:string;state:FinanceState}
 function monthIndex({name,state}:Period) {
-  const calendar=state.calendarPeriod
-  if(calendar) return calendar.year*12+calendar.month
-  const normalized=name.replace(/[۰-۹٠-٩]/g,d=>String(d.charCodeAt(0)&15))
-  const year=Number(periodYear(name,state))
-  const numeric=normalized.match(/(?:^|\D)\d{4}[-/.](\d{1,2})(?!\d)/)
-  const month=numeric?Number(numeric[1]):FINANCE_MONTHS.findIndex(m=>name.includes(m))+1
-  if(year && month>=1 && month<=12)return year*12+month
+  const calendar=state.calendarPeriod??legacyPeriodMonth(name)
+  // Persian months start around the twentieth of the corresponding
+  // Gregorian month; order mixed calendars in civil chronology.
+  if(calendar)return calendar.calendar==='persian'?(calendar.year+621)*12+calendar.month+2+0.65:calendar.year*12+calendar.month
 }
 
 export function incomeTrend(all:Period[],selected:Period[]) {
