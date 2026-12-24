@@ -2,5 +2,5 @@
   "name": "edrisranjbar/lifeos",
   "description": "Life OS development tests",
   "license": "MIT",
-  "require-dev": { "phpunit/phpunit": "^10.5" }
+  "require-dev": { "phpunit/phpunit": "^13.5" }
 }
