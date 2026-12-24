@@ -63,16 +63,10 @@ jobs:
       - name: Lint PHP
         run: git ls-files '*.php' | xargs -n 1 php -l
 
-      - name: Install PHPUnit
-        run: composer install --no-interaction --prefer-dist
-
       - name: Check finance chat proposals
         run: |
           php tests/chat_finance_test.php
           php tests/workspace_chat_query_test.php
-
-      - name: Run PHPUnit library tests
-        run: vendor/bin/phpunit
 
       - name: Run MySQL migration regressions
         env:
@@ -102,3 +96,24 @@ jobs:
 
       - name: Run MCP tests
         run: npm test --prefix mcp
+
+  phpunit:
+    # PHPUnit 13 is a dev-only dependency and requires PHP >= 8.4.1.
+    # Keep application compatibility tests above on production PHP 8.3.
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Set up PHP for PHPUnit
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.5'
+          extensions: pdo_sqlite, mbstring
+          coverage: none
+
+      - name: Install PHPUnit
+        run: composer install --no-interaction --prefer-dist
+
+      - name: Run PHPUnit library tests
+        run: vendor/bin/phpunit

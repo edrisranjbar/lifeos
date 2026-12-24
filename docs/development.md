@@ -29,12 +29,17 @@ An invalid or expired Laravel session is unauthenticated. Backend errors are log
 
 Settings includes a **Sign out** button that sends `POST /logout.php` with the session's `X-CSRF-Token`. Other methods return `405` with `Allow: POST`; a missing or invalid token returns `403` without ending the session. A valid request destroys the session and expires its cookie, returning `{ "ok": true }` when `Accept: application/json` is sent, or a `303` redirect to `/login.php` otherwise. The Laravel HTTP fixture exercises both logout response modes with a disposable MySQL database.
 
-Tests never load the repository config.php or production credentials:
+Tests never load the repository config.php or production credentials. The root Composer package is test tooling only; PHPUnit 13.5.4 requires PHP 8.4.1 or later. CI runs its library tests with PHP 8.5 in the separate `phpunit` job. The application and all existing PHP application/integration checks still support PHP 8.3, which is also the Docker runtime. Use PHP 8.5 for the root `composer install` and PHPUnit commands (not the Laravel Composer install above):
+
+```sh
+composer install
+vendor/bin/phpunit
+```
+
+Run the application tests on PHP 8.3 as before:
 
 ```sh
 node --test tests/*.test.mjs
-composer install
-vendor/bin/phpunit
 php tests/api_test.php
 php tests/obligations_test.php
 php tests/credentials_test.php
