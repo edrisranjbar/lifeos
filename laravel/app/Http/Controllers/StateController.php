@@ -14,7 +14,7 @@ use Throwable;
 final class StateController extends BrowserEndpoint
 {
     private const KEYS = [
-        'edi_focus_v1', 'daramd_periods_v1', 'daramd_active_period_v1', 'daramd_v1',
+        'edi_focus_v1', 'daramd_periods_v1', 'daramd_active_period_v1', 'daramd_v1', 'daramd_budget_defaults_v1',
         'kanban_boards_v1', 'edi_goals_v1', 'edi_goals_drafts_v1', 'edi_notes_v1', 'edi_notepad_v1',
         'edi_todos_v1', 'edi_growth_v1', 'edi_currency_v1', 'edi_language_v1', 'edi_calendar_v1', 'edi_timezone_v1',
         'edi_os_theme', 'edifinance_theme', 'habittify_theme', 'edi_kanban_theme', 'edi_goals_theme', 'edi_notes_theme',
@@ -54,6 +54,12 @@ final class StateController extends BrowserEndpoint
             $value = $payload['value'] ?? null;
             if (! is_string($key) || (! in_array($key, self::KEYS, true) && ! preg_match('/^legacy_backup_[0-9a-f]{32}$/D', $key)) || ! is_string($value)) {
                 return $this->reply(['error' => 'Invalid data'], 400);
+            }
+            if ($key === 'daramd_budget_defaults_v1') {
+                require_once dirname(__DIR__, 4).'/lib/finance.php';
+                if (!finance_budget_defaults_valid($value)) {
+                    return $this->reply(['error' => 'Invalid budget defaults.'], 422);
+                }
             }
             if (! life_os_date_preference_valid($key, $value)) {
                 return $this->reply(['error' => 'Invalid date preference.'], 422);

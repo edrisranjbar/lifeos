@@ -7,23 +7,23 @@ import { ledgerSummary, type FinanceState } from './finance-ledger'
 import { formId, type FinanceDraft } from './finance-editor'
 
 const props = defineProps<{draft:FinanceDraft; state:FinanceState; currency:string; period:string; theme:string; today:string; saving:boolean; t:(value:string,args?:Record<string,string>)=>string}>()
-const emit = defineEmits<{close:[];save:[];remove:[];reset:[];theme:[value:string];file:[value:File];sheets:[values:string[]]}>()
+const emit = defineEmits<{close:[];save:[];remove:[];reset:[];defaults:[];theme:[value:string];file:[value:File];sheets:[values:string[]]}>()
 const prefix=computed(()=>formId(props.draft))
 const cards=computed(()=>ledgerSummary(props.state).cards.map(card=>({...card,icon:categoryGlyph(card.category)})))
 const title=computed(()=>({
   income:props.draft.id?'Edit income':'Add income',expense:props.draft.id?'Edit expense':'Add expense',
-  category:props.draft.id?'Edit budget':'Add category',period:'Create period…',settings:'Settings',
+  category:props.draft.id?'Edit budget':'Add category',period:props.draft.id?'Edit period':'Create period…',settings:'Settings',
   import:props.draft.sheets.length>1?'Multiple sheets found':'Import from Excel',
 })[props.draft.kind])
 const copy=computed(()=>({
   income:props.draft.id?'':'Record money received. Reusing a name updates that stream.',
   expense:props.draft.id?'':'Record what you paid, when, and where it belongs in the budget.',
   category:props.draft.id?'Change its name, icon, or monthly limit. Existing expenses stay attached.':'Give this category a name, an optional icon and a monthly limit.',
-  period:'Enter a Persian month as YYYY/MM (for example 1405/08).',settings:'',
+  period:props.draft.id?'Rename this period without changing its records.':props.draft.calendar==='persian'?'Enter a Persian month as YYYY/MM (for example 1405/08).':'Enter a Gregorian month as YYYY/MM (for example 2026/12).',settings:'',
   import:props.draft.sheets.length?'Choose a sheet with categories, income sources, and transactions.':'Upload your finance workbook. Sheets matching the Budget structure (category totals, income sources, and a transaction list) will be parsed automatically.',
 })[props.draft.kind])
 const submitLabel=computed(()=>props.draft.id ? 'Save changes' : ({income:'Save income',expense:'Add expense',category:'Add category',period:'Create period…',settings:'Save',import:'Save'})[props.draft.kind])
-const deleteId=computed(()=>props.draft.kind==='category'?'deleteCategoryAction':props.draft.kind==='income'?'deleteIncomeAction':'deleteExpenseAction')
+const deleteId=computed(()=>props.draft.kind==='category'?'deleteCategoryAction':props.draft.kind==='income'?'deleteIncomeAction':props.draft.kind==='period'?'deletePeriodAction':'deleteExpenseAction')
 const submitId=computed(()=>props.draft.id ? ({income:'saveEditedIncomeAction',expense:'saveEditedExpenseAction',category:'saveEditedBudgetAction',period:'savePeriod',settings:'saveSettings',import:'saveImport'})[props.draft.kind]:undefined)
 const node=ref<HTMLElement>()
 const dragging=ref(false)
@@ -48,7 +48,7 @@ onMounted(async()=>{await nextTick(); node.value?.querySelector<HTMLElement>('[d
       <div v-if="draft.kind==='income'||draft.kind==='expense'||draft.kind==='category'||draft.kind==='period'" class="modal-fields">
         <div v-if="draft.kind==='income'||draft.kind==='category'||draft.kind==='period'">
           <label class="field-label" :for="prefix+'Name'">{{ draft.kind==='income' ? t('Stream name') : draft.kind==='category' ? t('Category name') : t('Period') }}</label>
-          <input :id="prefix+'Name'" v-model="draft.name" required data-first autocomplete="off" :placeholder="draft.kind==='income' ? t('e.g. Salary') : draft.kind==='category' ? t('e.g. Entertainment') : 'YYYY/MM'" />
+          <input :id="prefix+'Name'" v-model="draft.name" required data-first autocomplete="off" :placeholder="draft.kind==='income' ? t('e.g. Salary') : draft.kind==='category' ? t('e.g. Entertainment') : draft.id ? t('Period name') : 'YYYY/MM'" />
         </div>
         <div v-if="draft.kind==='category'">
           <p class="field-label">{{ t('Icon') }}</p><div class="icon-picker" role="radiogroup" :aria-label="t('Icon')">
@@ -73,6 +73,7 @@ onMounted(async()=>{await nextTick(); node.value?.querySelector<HTMLElement>('[d
       </div>
       <template v-else-if="draft.kind==='settings'">
         <div class="settings-section" style="margin-top:20px"><span class="field-label">{{ t('Appearance') }}</span><div class="seg" role="group" :aria-label="t('Appearance')"><button type="button" class="seg-btn" :class="{active:theme==='dark'}" :aria-pressed="theme==='dark'" @click="emit('theme','dark')">{{ t('Dark') }}</button><button type="button" class="seg-btn" :class="{active:theme==='light'}" :aria-pressed="theme==='light'" @click="emit('theme','light')">{{ t('Light') }}</button></div></div>
+        <div class="settings-section"><span class="field-label">{{ t("Default category targets") }}</span><p class="modal-copy">{{ t("Use this period’s budgets as defaults for future new periods in {unit}. Existing periods are unchanged; amounts are not converted.",{unit:currency}) }}</p><button type="button" class="btn-ghost" :disabled="saving" @click="emit('defaults')">{{ t("Save defaults for this currency") }}</button></div>
         <div class="danger-zone"><div class="danger-copy"><strong>{{ t('Reset all data') }}</strong><p>{{ t('Every income stream, expense and budget in "{period}" will be wiped and replaced with defaults. This cannot be undone.',{period}) }}</p></div><button type="button" class="btn-danger-solid" :disabled="saving" @click="emit('reset')">{{ t('Reset period data') }}</button></div>
       </template>
       <template v-else>

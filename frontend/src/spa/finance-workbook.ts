@@ -1,4 +1,4 @@
-import { freshLedger, ledgerSummary, type FinanceState } from './finance-ledger'
+import { freshLedger, ledgerSummary, type FinanceState, type BudgetDefaults } from './finance-ledger'
 import { loadClassicScript } from './classic'
 
 export type Workbook = { SheetNames: string[]; Sheets: Record<string, Sheet> }
@@ -66,7 +66,7 @@ function categoryId(value:unknown) {
   return Object.hasOwn(IMPORT_CAT_MAP,key) ? IMPORT_CAT_MAP[key] : undefined
 }
 export const importPeriod = (sheet:string) => sheet.replace(/\s+Budget$/i,'').trim() || sheet
-export function foldSpreadsheet(rows:unknown[][], sheet:string, newId:()=>string) {
+export function foldSpreadsheet(rows:unknown[][], sheet:string, newId:()=>string,code='IRT',defaults:BudgetDefaults={}) {
   const idx = rows.slice(0,25).findIndex(row => {
     const labels = row.map(lower)
     return labels.includes('id') && labels.some((label,index) => label==='name' && labels[index+1]==='total')
@@ -78,7 +78,7 @@ export function foldSpreadsheet(rows:unknown[][], sheet:string, newId:()=>string
   const incomeColumn = names[1]
   const txIndex = header.indexOf('id')
   const txCategory = header[txIndex+3]==='type' ? txIndex+4 : txIndex+3
-  const state = freshLedger()
+  const state = freshLedger(code,defaults)
   const incomeById = new Map<string,FinanceState['incomes'][number]>()
   let expenses = 0, incomes = 0, budgets = 0
   const ensureCategory = (id:string,label:unknown) => {

@@ -107,6 +107,32 @@ check(request('GET', 'habits/today')['habits'][0]['done'], 'today habit complete
 request('DELETE', 'habits/1/complete'); request('DELETE', 'habits/1/complete');
 check(!request('GET', 'habits/today')['habits'][0]['done'], 'habit uncomplete idempotent');
 fails(fn () => request('POST', 'habits/2/complete'), 404, 'archived completion rejected');
+// The browser and API/MCP share currency-aware defaults for new ledgers.
+$initialUser = $GLOBALS['life_os_request_user_id'] ?? null;
+$GLOBALS['life_os_request_user_id'] = 97;
+$store->compareAndSwap('edi_currency_v1', 'GBP', null);
+$gbp = request('GET', 'finance');
+check($gbp['budget_total'] === 0 && $gbp['categories'][0]['target'] === 0 && $gbp['categories'][0]['unlimited'] === true, 'fresh GBP ledger has neutral category targets');
+request('POST', 'finance/expenses', ['category_id'=>'food','amount'=>12,'description'=>'Fixture']);
+check($store->get(FINANCE_KEY,[])['Current']['budgetCurrency'] === 'GBP', 'API initializes GBP ledger with currency tag');
+$historical = $store->raw(FINANCE_KEY);
+$store->compareAndSwap('edi_currency_v1', 'IRT', hash('sha256','GBP'));
+check($store->raw(FINANCE_KEY) === $historical && request('GET','finance')['expense_total'] === 12, 'currency change does not convert or overwrite existing records');
+$GLOBALS['life_os_request_user_id'] = 98;
+$store->compareAndSwap('edi_currency_v1', 'EUR', null);
+$template = '{"EUR":[{"id":"food","label":"Food","target":300}]}';
+check(finance_budget_defaults_valid($template), 'valid per-currency budget template accepted');
+foreach (['[]','{"0":[{"id":"food","label":"Food","target":30}]}','{"EUR":[{"id":"food","label":"Food","target":-1}]}','{"EUR":[{"id":"food","label":"Food","target":30},{"id":"food","label":"Duplicate","target":40}]}','{"EUR":[{"id":"food","label":"Food","target":30,"expenses":[1]}]}'] as $invalid) {
+    check(!finance_budget_defaults_valid($invalid), 'invalid budget template rejected');
+}
+$store->compareAndSwap(FINANCE_BUDGET_DEFAULTS_KEY, $template, null);
+check(request('GET','finance')['budget_total'] === 300, 'fresh EUR API uses account template');
+request('POST','finance/incomes',['name'=>'Fixture','amount'=>70]);
+check($store->get(FINANCE_KEY,[])['Current']['categories'][0]['target'] === 300, 'API write persists configured default');
+$GLOBALS['life_os_request_user_id'] = 97;
+check($store->raw(FINANCE_BUDGET_DEFAULTS_KEY) === null, 'budget templates isolated between accounts');
+if ($initialUser === null) unset($GLOBALS['life_os_request_user_id']); else $GLOBALS['life_os_request_user_id'] = $initialUser;
+
 seed(FINANCE_KEY, ['Oct 2026' => ['incomes' => [], 'expenses' => [], 'categories' => [['id' => 'food', 'label' => 'Food', 'target' => 1000]], 'unknown' => 'keep']]);
 $expense = request('POST', 'finance/expenses', ['category_id' => 'food', 'amount' => 450, 'description' => 'Dinner', 'date' => '2026-10-07']);
 check($expense['date'] === 'Oct 7' && $expense['dateISO'] === '2026-10-07' && $expense['desc'] === 'Dinner' && $expense['categoryId'] === 'food', 'expense UI shape');

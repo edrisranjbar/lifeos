@@ -105,6 +105,12 @@ await saveDate('edi_timezone_v1', '+03:30', null, 422);
 await saveDate('edi_calendar_v1', 'invalid', null, 422);
 await saveDate('edi_timezone_v1', 'Pacific/Kiritimati');
 await saveDate('edi_calendar_v1', 'jalali');
+const defaultBudgetKey = 'daramd_budget_defaults_v1';
+const validBudgetTemplate = JSON.stringify({GBP:[{id:'food',label:'Food',target:100}]});
+await saveDate(defaultBudgetKey, JSON.stringify({GBP:[{id:'food',label:'Food',target:-1}]}), null, 422);
+await saveDate(defaultBudgetKey, validBudgetTemplate);
+await saveDate(defaultBudgetKey, validBudgetTemplate, null, 409);
+
 const changedDates = await dashboard();
 assert.equal(changedDates.timezone, 'Pacific/Kiritimati');
 assert.equal(changedDates.calendar, 'jalali');
@@ -113,6 +119,7 @@ const anotherSession = await login('parallel', owner, secret);
 assert.equal(anotherSession.default_timezone, 'America/New_York');
 assert.equal(anotherSession.data.edi_timezone_v1, 'Pacific/Kiritimati');
 assert.equal(anotherSession.data.edi_calendar_v1, 'jalali');
+assert.equal(anotherSession.data[defaultBudgetKey], validBudgetTemplate);
 await request('/state.php', {session:'parallel', csrf:anotherSession.csrf, method:'PUT', want:422,
     body:{key:'edi_timezone_v1', value:'invalid', revision:anotherSession.revisions.edi_timezone_v1}});
 await request('/state.php', {session:'parallel', csrf:anotherSession.csrf, method:'PUT',
@@ -213,6 +220,7 @@ await chat('message',{message:'Show my goals'},{want:403});
 assert.equal(second.data.edi_notes_v1, undefined);
 assert.equal(second.data.edi_timezone_v1, undefined);
 assert.equal(second.data.edi_calendar_v1, undefined);
+assert.equal(second.data[defaultBudgetKey], undefined);
 await request('/api/v1/notes', {session:'other', want:401});
 
 // Exercise date validation, account isolation and transaction rollback through Laravel, not a second PHP router.

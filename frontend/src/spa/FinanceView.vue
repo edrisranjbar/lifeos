@@ -101,6 +101,7 @@ onBeforeUnmount(() => lifetime.abort())
           <p class="page-sub">
             <span data-i18n="Income, spending and budgets in one place. Values in">Income, spending and budgets in one place. Values in</span>
             <span>{{ snapshot.currency }}</span>.
+            <span>{{ t('Changing the currency does not convert saved amounts.') }}</span>
           </p>
           <div v-if="!analysis" id="printMeta" class="print-only print-meta">{{ printMeta }}</div>
         </div>
@@ -120,6 +121,8 @@ onBeforeUnmount(() => lifetime.abort())
           </div>
 
           <div class="tool-group" role="group" aria-label="Ledger tools">
+            <button type="button" class="tool-btn" :disabled="!ready||saving" @click="ledger.run('openEditPeriodModal')" :title="t('Edit period')" :aria-label="t('Edit period')"><FinanceIcon glyph="calendar" :size="16"/></button>
+            <button type="button" class="tool-btn" :disabled="!ready||saving" @click="ledger.run('openSettingsModal')" :title="t('Settings')" :aria-label="t('Settings')"><FinanceIcon glyph="wallet" :size="16"/></button>
             <button class="tool-btn" :disabled="!ready||saving" @click="ledger.run('openImportModal')" title="Import Excel" aria-label="Import Excel">
               <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
             </button>

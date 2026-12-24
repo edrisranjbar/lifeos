@@ -6,9 +6,9 @@ import FinanceEditor from './FinanceEditor.vue'
 import FinanceObligations from './FinanceObligations.vue'
 import css from '../../../public_html/finance/assets/styles/style.css?raw'
 import obligationsCss from '../../../public_html/finance/assets/styles/obligations.css?raw'
-import { categoryName, createFinanceLedger, financeKeys, financeLedgerKey, findPeriod, freshLedger, isoLedgerDate, ledgerPayments, linkedPayment, monthName, newPeriod, normalizeLedger, parsePeriodName, persianMonth, shiftMonth, type FinancePeriods, type PersianMonth } from './finance-ledger'
+import { assertPeriodMayBeDeleted, categoryName, createFinanceLedger, deleteFinancePeriod, financeLedgerKey, findPeriod, isoLedgerDate, ledgerPayments, linkedPayment, newPeriod, normalizeLedger, parsePeriodName, readBudgetDefaults, renameFinancePeriod, shiftMonth, uniquePeriodName, type FinancePeriods, type CalendarMonth } from './finance-ledger'
 import { categoryGlyph } from './finance-icons'
-import { financeToday, useFinanceStorage, workspaceFinanceTimezone, type FinanceStamp } from './useFinanceStorage'
+import { financeToday, useFinanceStorage, workspaceFinanceMonth, type FinanceStamp } from './useFinanceStorage'
 import { exportWorkbook, foldSpreadsheet, importPeriod, workbookTools, type Workbook } from './finance-workbook'
 import type { EditorKind, FinanceDraft } from './finance-editor'
 
@@ -69,8 +69,9 @@ function displayEditor(kind:EditorKind,id?:string) {
       model.name=categoryName(row.label);model.amount=row.target;model.icon=categoryGlyph(row);model.unlimited=row.unlimited===true
     }
     if(kind==='period'){
-      const current=persianMonth(workspaceFinanceTimezone())
-      model.name=String(current.year)+'/'+String(current.month).padStart(2,'0')
+      const current=workspaceFinanceMonth()
+      model.name=id??String(current.year)+'/'+String(current.month).padStart(2,'0')
+      model.calendar=current.calendar
     }
     draft.value=model
   } catch {
@@ -105,17 +106,18 @@ function periodFor(map:FinancePeriods,name:string) {
   if(!Object.hasOwn(map,name))throw new Error('Data changed in another client. Your latest edits were not saved. Copy them, then reload before editing again.')
   return map[name]
 }
-async function openMonth(value:PersianMonth,item?:FinanceDraft) {
+async function openMonth(value:CalendarMonth,item?:FinanceDraft) {
   const base=item?.base||storage.stamp()
   const map=storage.readPeriods()
   const match=findPeriod(map,value)
   if(match){storage.choose(match);if(item)cancel();return}
-  const name=monthName(value)
-  await changeLedger(base,periods=>{periods[name]=newPeriod(value,periodFor(periods,base.period));return name},item,t('New period "{period}" created.',{period:name}),false)
+  const name=uniquePeriodName(map,value)
+  await changeLedger(base,periods=>{periods[name]=newPeriod(value,periodFor(periods,base.period),base.currency,readBudgetDefaults(base.defaults.value));return name},item,t('New period "{period}" created.',{period:name}),false)
 }
 function goPeriod(delta:number) {
   if(!ready.value||saving.value)return
-  const value=snapshot.value.state.calendarPeriod?.calendar==='persian'?snapshot.value.state.calendarPeriod:persianMonth(workspaceFinanceTimezone())
+  const current=workspaceFinanceMonth()
+  const value=snapshot.value.state.calendarPeriod?.calendar===current.calendar?snapshot.value.state.calendarPeriod:current
   return openMonth(shiftMonth(value,delta))
 }
 async function saveEditor() {
@@ -126,9 +128,14 @@ async function saveEditor() {
   const amount=Number(item.amount)
   try{
     if(kind==='period'){
-      const value=parsePeriodName(name)
-      if(!value)throw new Error('Enter a valid Persian year and month.')
-      await openMonth(value,item)
+      if(id){
+        if(name!==id && hasPeriodLinks(base,id))throw new Error('Undo the payments or receipts in Debts & credits before renaming or deleting this period.')
+        await changeLedger(base,periods=>renameFinancePeriod(periods,id,name,workspaceFinanceMonth()),item,'Period renamed.')
+      }else{
+        const value=parsePeriodName(name)
+        if(!value)throw new Error('Enter a valid year and month.')
+        await openMonth({...value,calendar:base.calendar},item)
+      }
       return
     }
     if(kind==='category'){
@@ -186,7 +193,7 @@ async function remove(kind:RowKind|'category',id:string,item?:FinanceDraft) {
       if(kind==='category'){
         state.categories=state.categories.filter(entry=>recordId(entry.id)!==id)
         state.expenses=state.expenses.filter(entry=>recordId(entry.categoryId)!==id)
-        periods[base.period]=normalizeLedger(state)
+        periods[base.period]=normalizeLedger(state,base.currency,readBudgetDefaults(base.defaults.value))
       }else if(kind==='expense')state.expenses=state.expenses.filter(entry=>recordId(entry.id)!==id)
       else state.incomes=state.incomes.filter(entry=>recordId(entry.id)!==id)
     },item)
@@ -194,7 +201,29 @@ async function remove(kind:RowKind|'category',id:string,item?:FinanceDraft) {
 }
 function removeEdited(){
   const item=draft.value
-  if(item?.id&&(item.kind==='category'||item.kind==='income'||item.kind==='expense'))void remove(item.kind,item.id,item)
+  if(item?.id&&item.kind==='period')void removePeriod(item)
+  else if(item?.id&&(item.kind==='category'||item.kind==='income'||item.kind==='expense'))void remove(item.kind,item.id,item)
+}
+async function removePeriod(item:FinanceDraft) {
+  const name=item.id
+  if(!name||saving.value)return
+  try {
+    assertPeriodMayBeDeleted(storage.readPeriods(),name,workspaceFinanceMonth())
+    if(hasPeriodLinks(item.base,name))throw new Error('Undo the payments or receipts in Debts & credits before renaming or deleting this period.')
+    if(!confirm(t('Delete period "{period}" and all its data? This cannot be undone.',{period:name})))return
+    await changeLedger(item.base,periods=>deleteFinancePeriod(periods,name,workspaceFinanceMonth()),item,'Period deleted.')
+  }catch(error){sayError(error,item)}
+}
+async function saveBudgetDefaults() {
+  const item=draft.value
+  if(!item||saving.value)return
+  try {
+    item.error=''
+    if(await storage.saveBudgetDefaults(item.base)){
+      cancel()
+      notify('Default category targets saved for this currency.')
+    }
+  }catch(error){sayError(error,item)}
 }
 async function reset() {
   const item=draft.value
@@ -202,7 +231,7 @@ async function reset() {
   try {
     if(hasPeriodLinks(item.base))throw new Error('Undo the payments or receipts in Debts & credits before replacing this period.')
     if(!confirm(t('Reset all data in "{period}" to defaults?',{period:item.base.period})))return
-    await changeLedger(item.base,periods=>{periods[item.base.period]={...freshLedger(),calendarPeriod:periodFor(periods,item.base.period).calendarPeriod}},item)
+    await changeLedger(item.base,periods=>{periods[item.base.period]={...storage.fresh(),calendarPeriod:periodFor(periods,item.base.period).calendarPeriod}},item)
   }catch(error){sayError(error,item)}
 }
 async function openWorkbook(file:File) {
@@ -229,7 +258,7 @@ async function submitSheets(sheets:string[]) {
     if(draft.value!==item)return
     const chosen=sheets.filter(name=>item.sheets.includes(name)).map(sheet=>{
       if(!Object.hasOwn(book.Sheets,sheet))throw new Error(t('Sheet not found: ')+sheet)
-      const part=foldSpreadsheet(tools.utils.sheet_to_json(book.Sheets[sheet],{header:1,defval:null}),sheet,newId)
+      const part=foldSpreadsheet(tools.utils.sheet_to_json(book.Sheets[sheet],{header:1,defval:null}),sheet,newId,item.base.currency,readBudgetDefaults(item.base.defaults.value))
       if(!part.hasRecords)throw new Error(t('No matching data found in "{sheet}"',{sheet}))
       const period=importPeriod(sheet)
       if(hasPeriodLinks(item.base,period))throw new Error('Undo the payments or receipts in Debts & credits before replacing this period.')
@@ -276,7 +305,7 @@ async function viewLedger(period:string,id:string,kind:RowKind) {
   ;(row||root.value?.querySelector('#txTable'))?.scrollIntoView({block:'center'})
 }
 ledger.setActions({
-  gotoPeriod:goPeriod,selectFinancePeriod:(name:string)=>name==='__create_period__'?displayEditor('period'):storage.choose(name),
+  gotoPeriod:goPeriod,openEditPeriodModal:()=>displayEditor('period',snapshot.value.period),selectFinancePeriod:(name:string)=>name==='__create_period__'?displayEditor('period'):storage.choose(name),
   openAddIncomeModal:()=>displayEditor('income'),openAddExpenseModal:()=>displayEditor('expense'),openAddBudgetModal:()=>displayEditor('category'),
   openEditIncomeModal:(id:string)=>displayEditor('income',id),openEditExpenseModal:(id:string)=>displayEditor('expense',id),openEditBudgetModal:(id:string)=>displayEditor('category',id),
   deleteIncome:(id:string)=>remove('income',id),deleteExpense:(id:string)=>remove('expense',id),
@@ -305,7 +334,7 @@ onBeforeUnmount(()=>{monitor.disconnect();style?.remove();clearTimeout(timer)})
     <FinanceView v-if="snapshot.period" v-show="ready" :active="active && ready" :ready="ready" :saving="saving" :message="notice" :message-kind="noticeKind" :print-meta="printMeta" :highlighted="highlighted">
       <template #obligations><FinanceObligations ref="obligations" :active="active" :params="params" @view-ledger="viewLedger" /></template>
     </FinanceView>
-    <FinanceEditor v-if="draft" :key="draft.kind+'-'+draft.id" :draft="draft" :saving="saving" :state="snapshot.state" :currency="snapshot.currency" :period="snapshot.period" :today="financeToday()" :theme="theme" :t="t" @close="cancel" @save="saveEditor" @remove="removeEdited" @reset="reset" @theme="setTheme" @file="openWorkbook" @sheets="submitSheets" />
+    <FinanceEditor v-if="draft" :key="draft.kind+'-'+draft.id" :draft="draft" :saving="saving" :state="snapshot.state" :currency="snapshot.currency" :period="snapshot.period" :today="financeToday()" :theme="theme" :t="t" @close="cancel" @save="saveEditor" @remove="removeEdited" @reset="reset" @defaults="saveBudgetDefaults" @theme="setTheme" @file="openWorkbook" @sheets="submitSheets" />
   </div>
 </template>
 <style>
