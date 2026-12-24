@@ -20,7 +20,7 @@
     "@vue/test-utils": "^2.4.0",
     "jsdom": "^29.1.1",
     "postcss": "^8.5.35",
-    "typescript": "~5.9.0",
+    "typescript": "~7.1.2",
     "vite": "^8.4.4",
     "vitest": "^5.1.2",
     "vue-tsc": "^3.0.0"
