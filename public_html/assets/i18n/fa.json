@@ -1955,5 +1955,10 @@
   "Voice input is unavailable in this browser.": "این مرورگر از ورودی صوتی پشتیبانی نمی‌کند.",
   "No speech detected. Try again.": "صدایی تشخیص داده نشد. دوباره تلاش کن.",
   "Check microphone access and try again.": "دسترسی به میکروفون را بررسی کن و دوباره تلاش کن.",
-  "Try a shorter voice message.": "پیام صوتی کوتاه‌تری بفرست."
+  "Try a shorter voice message.": "پیام صوتی کوتاه‌تری بفرست.",
+  "Your workspace assistant": "دستیار فضای کاری شما",
+  "Voice language": "زبان ورودی صوتی",
+  "Automatic": "خودکار",
+  "Relevant workspace data may be sent to your configured AI provider. Secret notes and credentials are excluded.": "داده‌های مرتبط فضای کاری ممکن است به ارائه‌دهندهٔ هوش مصنوعی تنظیم‌شده ارسال شوند. یادداشت‌های محرمانه و اطلاعات ورود مستثنا هستند.",
+  "Voice recognition could not connect. Try again or type your message.": "اتصال تشخیص گفتار برقرار نشد. دوباره تلاش کنید یا پیام را بنویسید."
 }

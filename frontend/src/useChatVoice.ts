@@ -2,14 +2,17 @@ import { onBeforeUnmount, ref } from 'vue'
 
 interface Recognizer {
   lang: string
-  onresult: (event: {results: ArrayLike<ArrayLike<{transcript:string}>>}) => void
-  onerror: () => void
+  continuous: boolean
+  interimResults: boolean
+  onresult: (event: {resultIndex?: number; results: ArrayLike<ArrayLike<{transcript:string}> & {isFinal?: boolean}>}) => void
+  onerror: (event?: {error?: string}) => void
   onend: () => void
   start(): void
+  stop?(): void
   abort(): void
 }
 
-export function useChatVoice(send: (message:string) => void, error: (message:string) => void) {
+export function useChatVoice(send: (message:string) => void, error: (message:string) => void, dictate: (message:string) => void = () => {}) {
   const browser = window as Window & {
     SpeechRecognition?: new() => Recognizer
     webkitSpeechRecognition?: new() => Recognizer
@@ -17,43 +20,76 @@ export function useChatVoice(send: (message:string) => void, error: (message:str
   const Recognition = browser.SpeechRecognition ?? browser.webkitSpeechRecognition
   const listening = ref(false)
   const speaking = ref(false)
-  const language = () => document.documentElement.lang === 'fa' ? 'fa-IR' : document.documentElement.lang || navigator.language
+  const dictating = ref(false)
+  const voiceLanguage = ref('')
+  const language = () => voiceLanguage.value || (/^fa(?:-|$)/i.test(document.documentElement.lang) ? 'fa-IR' : document.documentElement.lang || navigator.language || 'en-US')
   let current: Recognizer | undefined
   let voiceTurn = false
+  let speechGeneration = 0
 
-  function stop() {
-    voiceTurn = false
+  function clearSession() {
     const session = current
     current = undefined
     listening.value = false
-    session?.abort()
+    dictating.value = false
+    return session
+  }
+
+  function stop() {
+    voiceTurn = false
+    const session = clearSession()
+    try { session?.abort() } catch { /* Already stopped. */ }
+    speechGeneration++
     if (speaking.value) window.speechSynthesis?.cancel()
     speaking.value = false
   }
 
-  function toggle() {
-    if (listening.value || speaking.value) return stop()
+  function toggle(mode: 'message' | 'dictation' = 'message') {
+    if (speaking.value) return stop()
+    if (listening.value) {
+      // A deliberate stop keeps finalized dictation. Closing/unmounting aborts.
+      if (dictating.value && current?.stop) {
+        try { current.stop() } catch { stop() }
+      } else stop()
+      return
+    }
     if (!Recognition) return error('Voice input is unavailable in this browser.')
-    const session = new Recognition()
+    voiceTurn = false
+    let session: Recognizer
+    try { session = new Recognition() } catch { error('Check microphone access and try again.'); return }
     current = session
     listening.value = true
+    dictating.value = mode === 'dictation'
     session.lang = language()
+    session.continuous = mode === 'dictation'
+    session.interimResults = false
+    let received = false
     session.onend = () => {
       if (current !== session) return
-      current = undefined
-      listening.value = false
-      error('No speech detected. Try again.')
+      clearSession()
+      if (!received) error('No speech detected. Try again.')
     }
-    session.onerror = () => {
+    session.onerror = event => {
       if (current !== session) return
-      stop()
+      clearSession()
+      if (event?.error === 'aborted') return
+      if (event?.error === 'no-speech') return error('No speech detected. Try again.')
+      if (event?.error === 'network') return error('Voice recognition could not connect. Try again or type your message.')
       error('Check microphone access and try again.')
     }
     session.onresult = event => {
       if (current !== session) return
-      const text = event.results[0]?.[0]?.transcript.trim()
+      const parts: string[] = []
+      for (let i = event.resultIndex ?? 0; i < event.results.length; i++) {
+        const result = event.results[i]
+        if (result?.isFinal !== false && result?.[0]?.transcript.trim()) parts.push(result[0].transcript.trim())
+      }
+      const text = parts.join(' ')
+      if (!text) return
+      received = true
+      if (mode === 'dictation') { dictate(text); return }
       stop()
-      if (!text || text.length > 500) return error('Try a shorter voice message.')
+      if (text.length > 2000) return error('Try a shorter voice message.')
       voiceTurn = true
       send(text)
     }
@@ -65,12 +101,13 @@ export function useChatVoice(send: (message:string) => void, error: (message:str
     voiceTurn = false
     if (!window.speechSynthesis || !window.SpeechSynthesisUtterance) return
     const speech = new SpeechSynthesisUtterance(text)
-    speech.lang = language()
+    speech.lang = /[\u0600-\u06ff]/.test(text) ? 'fa-IR' : language()
+    const generation = ++speechGeneration
     speaking.value = true
-    speech.onend = speech.onerror = () => { speaking.value = false }
-    window.speechSynthesis.speak(speech)
+    speech.onend = speech.onerror = () => { if (speechGeneration === generation) speaking.value = false }
+    try { window.speechSynthesis.speak(speech) } catch { speaking.value = false }
   }
 
   onBeforeUnmount(stop)
-  return { listening, speaking, toggle, stop, readReply }
+  return { listening, speaking, dictating, voiceLanguage, toggle, stop, readReply }
 }

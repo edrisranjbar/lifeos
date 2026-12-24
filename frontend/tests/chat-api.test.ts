@@ -131,3 +131,17 @@ it('accepts finance proposals and publishes only the confirmed ledger revision',
   await chat.decide(true, item)
   expect(publish).toHaveBeenCalledWith({[item.key]:changed})
 })
+
+it('confirms a habit check-in without treating it as an app state document', async () => {
+  const {chat, request, publish} = setup()
+  const item: Proposal = {id:'habit', key:'habit_completion', label:'Reading today'}
+  request.mockResolvedValueOnce(response({reply:'Review', proposal:item}))
+  expect((await chat.message('Mark reading done')).proposal).toEqual(item)
+  const refresh = vi.fn()
+  window.addEventListener('lifeos-habits-change', refresh, {once:true})
+  request.mockResolvedValueOnce(response({reply:'Saved', habitChanged:true}))
+  expect(await chat.decide(true, item)).toBe('Saved')
+  expect(request.mock.calls[1][1]?.body).toBe(JSON.stringify({id:'habit',revision:null}))
+  expect(publish).not.toHaveBeenCalled()
+  expect(refresh).toHaveBeenCalledOnce()
+})

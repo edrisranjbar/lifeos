@@ -181,6 +181,32 @@ const goalResult = (await chat('apply',{id:goalProposal.id,revision:goalsBefore.
 assert.equal(JSON.parse(goalResult.value).goals.find(goal=>goal.id===chatGoal.id).measures[0].current,15);
 assert.match((await chat('message',{message:'Show my goals'})).data.reply,/مطالعهٔ آزمایشی — 30%/);
 assert.equal((await chat('message',{message:'Delete every goal'})).data.proposal,undefined);
+const applyChatProposal = async (message) => {
+    const before = (await request('/state.php',auth)).data;
+    const proposal = (await chat('message',{message})).data.proposal;
+    assert.ok(proposal);
+    return (await chat('apply',{id:proposal.id,revision:before.revisions[proposal.key] ?? null})).data.changed;
+};
+const noteChange = await applyChatProposal('Create a note');
+assert.equal(noteChange.key,'edi_notes_v1');
+assert.equal(JSON.parse(noteChange.value).notes.find(n=>n.title==='Assistant fixture').body,'Notes fixture body');
+const noteUpdate = await applyChatProposal('Update the note');
+assert.equal(JSON.parse(noteUpdate.value).notes.find(n=>n.title==='Assistant fixture').body,'Updated fixture');
+assert.match((await chat('message',{message:'Find my stored note'})).data.reply,/Updated fixture/);
+const datedTask = await applyChatProposal('Create a dated task');
+assert.equal(JSON.parse(datedTask.value).tasks.at(-1).due,'2027-01-19');
+const completedTask = await applyChatProposal('Complete dated task');
+assert.equal(JSON.parse(completedTask.value).tasks.find(t=>t.title==='Dated task').done,true);
+const createdGoal = await applyChatProposal('Create goal');
+assert.equal(JSON.parse(createdGoal.value).goals.at(-1).title,'New goal');
+const assistantHabit = (await request('/habittify/api.php?route=habits',{...auth,method:'POST',want:201,body:{name:'Assistant Reading'}})).data.habit;
+const habitProposal = (await chat('message',{message:'Mark reading done'})).data.proposal;
+assert.equal(habitProposal.key,'habit_completion');
+assert.equal((await chat('apply',{id:habitProposal.id,revision:null})).data.habitChanged,true);
+const habitData = (await request('/api/v1/habits/today',{token:bearer})).data.data;
+assert.equal(habitData.habits.find(h=>h.id===assistantHabit.id).done,true);
+
+
 assert.notEqual(second.user_id, first.user_id);
 await request('/finance-analysis.php',{...auth,method:'POST',body:{action:'clear'}});
 await chat('message',{message:'Show my goals'},{want:403});
