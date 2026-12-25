@@ -96,10 +96,10 @@ onBeforeUnmount(() => lifetime.abort())
       <!-- ═══ HEADER ═══ -->
       <header class="page-heading">
         <div class="page-heading-copy">
-          <p class="eyebrow" data-i18n="Private ledger">Private ledger</p>
-          <h1>Finance</h1>
+          <p class="eyebrow">{{ t('Private ledger') }}</p>
+          <h1>{{ t('Finance') }}</h1>
           <p class="page-sub">
-            <span data-i18n="Income, spending and budgets in one place. Values in">Income, spending and budgets in one place. Values in</span>
+            <span>{{ t('Income, spending and budgets in one place. Values in') }}</span>
             <span>{{ snapshot.currency }}</span>.
             <span>{{ t('Changing the currency does not convert saved amounts.') }}</span>
           </p>
@@ -108,28 +108,28 @@ onBeforeUnmount(() => lifetime.abort())
 
         <div v-if="!analysis" class="page-tools">
           <div class="period-nav">
-            <button class="nav-chev" :disabled="!ready||saving" @click="ledger.run('gotoPeriod', -1)" aria-label="Previous period" title="Previous period">
+            <button class="nav-chev" :disabled="!ready||saving" @click="ledger.run('gotoPeriod', -1)" :aria-label="t('Previous period')" :title="t('Previous period')">
               <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"/></svg>
             </button>
             <label class="period-picker" for="periodSelect">
-              <span class="sr-only" data-i18n="Period">Period</span>
+              <span class="sr-only">{{ t('Period') }}</span>
               <select id="periodSelect" :disabled="!ready||saving" :value="snapshot.period" @change="selectPeriod"><option v-for="period in snapshot.periods" :key="period" :value="period">{{ period }}</option><option value="" disabled>────────</option><option value="__create_period__">{{ t('Create period…') }}</option></select>
             </label>
-            <button class="nav-chev" :disabled="!ready||saving" @click="ledger.run('gotoPeriod', 1)" aria-label="Next period" title="Next period">
+            <button class="nav-chev" :disabled="!ready||saving" @click="ledger.run('gotoPeriod', 1)" :aria-label="t('Next period')" :title="t('Next period')">
               <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>
             </button>
           </div>
 
-          <div class="tool-group" role="group" aria-label="Ledger tools">
+          <div class="tool-group" role="group" :aria-label="t('Ledger tools')">
             <button type="button" class="tool-btn" :disabled="!ready||saving" @click="ledger.run('openEditPeriodModal')" :title="t('Edit period')" :aria-label="t('Edit period')"><FinanceIcon glyph="calendar" :size="16"/></button>
             <button type="button" class="tool-btn" :disabled="!ready||saving" @click="ledger.run('openSettingsModal')" :title="t('Settings')" :aria-label="t('Settings')"><FinanceIcon glyph="wallet" :size="16"/></button>
-            <button class="tool-btn" :disabled="!ready||saving" @click="ledger.run('openImportModal')" title="Import Excel" aria-label="Import Excel">
+            <button class="tool-btn" :disabled="!ready||saving" @click="ledger.run('openImportModal')" :title="t('Import Excel')" :aria-label="t('Import Excel')">
               <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
             </button>
-            <button class="tool-btn" :disabled="!ready||saving" @click="ledger.run('exportToExcel')" title="Export Excel" aria-label="Export Excel">
+            <button class="tool-btn" :disabled="!ready||saving" @click="ledger.run('exportToExcel')" :title="t('Export Excel')" :aria-label="t('Export Excel')">
               <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
             </button>
-            <button class="tool-btn" :disabled="!ready||saving" @click="ledger.run('printLedger')" title="Print" aria-label="Print">
+            <button class="tool-btn" :disabled="!ready||saving" @click="ledger.run('printLedger')" :title="t('Print')" :aria-label="t('Print')">
               <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
             </button>
           </div>
@@ -161,26 +161,26 @@ onBeforeUnmount(() => lifetime.abort())
         </div>
       </details>
       <p v-if="analysis && !included.length">{{ t('Select at least one period.') }}</p>
-      <section v-else class="metric-grid" aria-label="Period totals">
+      <section v-else class="metric-grid" :aria-label="t('Period totals')">
         <div class="metric">
-          <span class="metric-label"><FinanceIcon glyph="down" :size="17"/> <span data-i18n="Income">Income</span></span>
+          <span class="metric-label"><FinanceIcon glyph="down" :size="17"/> <span>{{ t('Income') }}</span></span>
           <strong class="metric-value num" id="metricIncome" style="color: var(--jade)">{{ fmt(totals.income) }}</strong>
-          <span class="metric-note"><span>{{ snapshot.currency }}</span> <span data-i18n="received">received</span></span>
+          <span class="metric-note"><span>{{ snapshot.currency }}</span> <span>{{ t('received') }}</span></span>
         </div>
         <div class="metric">
-          <span class="metric-label"><FinanceIcon glyph="wallet" :size="17"/> <span data-i18n="Allocated">Allocated</span></span>
+          <span class="metric-label"><FinanceIcon glyph="wallet" :size="17"/> <span>{{ t('Allocated') }}</span></span>
           <strong class="metric-value num" id="metricBudget" style="color: var(--brass)">{{ totals.allUnlimited ? t('Unlimited') : fmt(totals.budget) }}</strong>
           <span class="metric-note" id="metricBudgetNote">{{ totals.allUnlimited ? t('No capped categories') : t(totals.unlimitedCount ? '{unit} across capped categories' : '{unit} across all categories', { unit: snapshot.currency }) }}</span>
         </div>
         <div class="metric">
-          <span class="metric-label"><FinanceIcon glyph="up" :size="17"/> <span data-i18n="Spent">Spent</span></span>
+          <span class="metric-label"><FinanceIcon glyph="up" :size="17"/> <span>{{ t('Spent') }}</span></span>
           <strong class="metric-value num" id="metricSpent" style="color: var(--rust)">{{ fmt(totals.spent) }}</strong>
-          <span class="metric-note"><span>{{ snapshot.currency }}</span> <span data-i18n="paid out">paid out</span></span>
+          <span class="metric-note"><span>{{ snapshot.currency }}</span> <span>{{ t('paid out') }}</span></span>
         </div>
         <div class="metric">
-          <span class="metric-label"><FinanceIcon glyph="coins" :size="17"/> <span data-i18n="Balance">Balance</span></span>
+          <span class="metric-label"><FinanceIcon glyph="coins" :size="17"/> <span>{{ t('Balance') }}</span></span>
           <strong class="metric-value num" id="metricBalance" :style="{ color: totals.balance < 0 ? 'var(--rust)' : 'var(--jade)' }">{{ (totals.balance < 0 ? '−' : '') + fmt(totals.balance) }}</strong>
-          <span class="metric-note"><span>{{ snapshot.currency }}</span> <span data-i18n="remaining">remaining</span></span>
+          <span class="metric-note"><span>{{ snapshot.currency }}</span> <span>{{ t('remaining') }}</span></span>
         </div>
       </section>
 
@@ -191,11 +191,11 @@ onBeforeUnmount(() => lifetime.abort())
         <section class="panel" aria-labelledby="incomeHeading">
           <div class="panel-head">
             <div>
-              <h2 id="incomeHeading" data-i18n="Income streams">Income streams</h2>
+              <h2 id="incomeHeading">{{ t('Income streams') }}</h2>
             </div>
             <button class="btn-ghost btn-small" :disabled="!ready||saving" @click="ledger.run('openAddIncomeModal')">
               <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
-              <span data-i18n="Add income">Add income</span>
+              <span>{{ t('Add income') }}</span>
             </button>
           </div>
           <div id="incomeList" class="stream-list" role="list">
@@ -210,13 +210,13 @@ onBeforeUnmount(() => lifetime.abort())
         <section class="panel" aria-labelledby="expenseHeading">
           <div class="panel-head">
             <div>
-              <h2 id="expenseHeading" class="screen-only" data-i18n="Recent expenses">Recent expenses</h2>
-              <h2 class="print-only" data-i18n="Expenses">Expenses</h2>
+              <h2 id="expenseHeading" class="screen-only">{{ t('Recent expenses') }}</h2>
+              <h2 class="print-only">{{ t('Expenses') }}</h2>
             </div>
             <div class="panel-head-actions">
               <button class="btn-ghost btn-small" :disabled="!ready||saving" @click="ledger.run('openAddExpenseModal')">
                 <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
-                <span data-i18n="Add expense">Add expense</span>
+                <span>{{ t('Add expense') }}</span>
               </button>
             </div>
           </div>
@@ -224,11 +224,11 @@ onBeforeUnmount(() => lifetime.abort())
             <table class="ledger-table" id="txTable">
               <thead>
                 <tr>
-                  <th data-i18n="Category">Category</th>
-                  <th data-i18n="Description">Description</th>
-                  <th data-i18n="Date">Date</th>
-                  <th class="num-col" data-i18n="Amount">Amount</th>
-                  <th class="row-actions-col"><span class="sr-only" data-i18n="Actions">Actions</span></th>
+                  <th>{{ t('Category') }}</th>
+                  <th>{{ t('Description') }}</th>
+                  <th>{{ t('Date') }}</th>
+                  <th class="num-col">{{ t('Amount') }}</th>
+                  <th class="row-actions-col"><span class="sr-only">{{ t('Actions') }}</span></th>
                 </tr>
               </thead>
               <tbody id="txBody">
@@ -250,12 +250,12 @@ onBeforeUnmount(() => lifetime.abort())
       <section class="panel budget-panel" aria-labelledby="budgetHeading">
         <div class="panel-head">
           <div>
-            <h2 id="budgetHeading" data-i18n="Budget">Budget</h2>
-            <p class="panel-note" data-i18n="Monthly limits per category. Adjust them at any time.">Monthly limits per category. Adjust them at any time.</p>
+            <h2 id="budgetHeading">{{ t('Budget') }}</h2>
+            <p class="panel-note">{{ t('Monthly limits per category. Adjust them at any time.') }}</p>
           </div>
           <button class="btn-ghost btn-small" :disabled="!ready||saving" @click="ledger.run('openAddBudgetModal')">
             <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
-            <span data-i18n="Add category">Add category</span>
+            <span>{{ t('Add category') }}</span>
           </button>
         </div>
         <div id="budgetSummary" class="summary-strip" :class="{ 'has-unlimited': summary.unlimitedCount }" :aria-label="t('Budget overview')">
@@ -268,7 +268,7 @@ onBeforeUnmount(() => lifetime.abort())
           <article v-for="row in summary.cards" :key="row.category.id" class="budget-item" :class="{'is-over': row.over}">
             <div class="budget-item-head"><span class="budget-name"><FinanceIcon :glyph="icon(row.category)" :size="15" /><span dir="auto">{{ row.name }}</span></span><button type="button" class="icon-btn" :title="t('Edit budget')" :aria-label="t('Edit {label} budget', { label: row.name })" @click="ledger.run('openEditBudgetModal', row.category.id)"><FinanceIcon glyph="edit" :size="13" /></button></div>
             <div class="budget-amount-row"><div><span>{{ t('Spent') }}</span><strong class="num">{{ fmt(row.spent) }}</strong></div><div><span>{{ t(row.unlimited ? 'Limit' : row.over ? 'Over' : 'Remaining') }}</span><strong class="num">{{ row.unlimited ? t('Unlimited') : fmt(row.remaining) }}</strong></div></div>
-            <div v-if="!row.unlimited" class="progress-track" role="progressbar" :aria-label="row.category.label + ' budget usage'" aria-valuemin="0" aria-valuemax="100" :aria-valuenow="Math.min(Math.round(row.pct), 100)"><div class="progress-fill" :style="{ width: Math.min(row.pct, 100) + '%', background: row.over ? 'var(--rust)' : 'var(--jade)' }"></div></div>
+            <div v-if="!row.unlimited" class="progress-track" role="progressbar" :aria-label="t('{category} budget usage', {category:row.name})" aria-valuemin="0" aria-valuemax="100" :aria-valuenow="Math.min(Math.round(row.pct), 100)"><div class="progress-fill" :style="{ width: Math.min(row.pct, 100) + '%', background: row.over ? 'var(--rust)' : 'var(--jade)' }"></div></div>
             <span v-if="row.over" class="tag tag-rust over-note">{{ t('↑ {amount} over', { amount: fmt(-row.remaining) }) }}</span>
             <div class="budget-item-foot"><span v-if="row.unlimited">{{ t('No spending cap') }}</span><template v-else><span>{{ Math.round(row.pct) }}% {{ t('used') }}</span><span class="num">{{ fmt(row.category.target) }} {{ t('limit') }}</span><div v-if="menu" id="activeContextMenu" ref="menuElement" class="context-menu" :style="{left:menu.x + 'px',top:menu.y + 'px'}">
   <button type="button" class="context-menu-item" style="width:100%" @click="perform(true)"><FinanceIcon glyph="edit" :size="13" /><span>{{ t('Edit') }}</span></button>
@@ -278,14 +278,14 @@ onBeforeUnmount(() => lifetime.abort())
           </article>
           <FinanceEmpty v-if="!summary.cards.length" glyph="layout" :title="t('No budget categories yet')" :hint="t('Add a category to start tracking where the money goes.')" />
         </div>
-        <table class="print-only print-budget-table" aria-label="Budget report">
+        <table class="print-only print-budget-table" :aria-label="t('Budget report')">
           <thead>
             <tr>
-              <th>Category</th>
-              <th>Budget</th>
-              <th>Spent</th>
-              <th>Remaining</th>
-              <th>Used</th>
+              <th>{{ t('Category') }}</th>
+              <th>{{ t('Budget') }}</th>
+              <th>{{ t('Spent') }}</th>
+              <th>{{ t('Remaining') }}</th>
+              <th>{{ t('Used') }}</th>
             </tr>
           </thead>
           <tbody id="printBudgetBody"><tr v-for="row in summary.cards" :key="row.category.id"><td>{{ row.name }}</td><td class="num">{{ row.unlimited ? t('Unlimited') : fmt(row.category.target) }}</td><td class="num">{{ fmt(row.spent) }}</td><td class="num">{{ row.unlimited ? '—' : (row.remaining < 0 ? '−' : '') + fmt(row.remaining) }}</td><td class="num">{{ row.unlimited ? '—' : Math.round(row.pct) + '%' }}</td></tr></tbody>
@@ -296,7 +296,7 @@ onBeforeUnmount(() => lifetime.abort())
 
       </div>
       <footer class="page-footer screen-only">
-        <span class="page-note" data-i18n="Your ledger is saved in MySQL on this server.">Your ledger is saved in MySQL on this server.</span>
+        <span class="page-note">{{ t('Your ledger is saved in MySQL on this server.') }}</span>
       </footer>
     </div>
 <div v-if="menu" id="activeContextMenu" ref="menuElement" class="context-menu" :style="{left:menu.x + 'px',top:menu.y + 'px'}">

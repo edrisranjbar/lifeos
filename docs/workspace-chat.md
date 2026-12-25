@@ -12,7 +12,7 @@ Chat can propose adding and completing Todo tasks, creating goals and updating n
 
 ## Voice
 
-Select Automatic, فارسی or English for recognition. The microphone sends a spoken message and reads the reply aloud, where browser speech recognition and synthesis are available. The keyboard-shaped dictation control inserts finalized speech into the editable message without sending it. Stop dictation, review the text, then send. Browser support, microphone permission and speech service/network availability are required. No confirmation is triggered by speech alone.
+Select Automatic, فارسی, English or Français for recognition. The microphone sends a spoken message and reads the reply aloud, where browser speech recognition and synthesis are available. The keyboard-shaped dictation control inserts finalized speech into the editable message without sending it. Stop dictation, review the text, then send. Browser support, microphone permission and speech service/network availability are required. No confirmation is triggered by speech alone.
 
 ## Local review
 

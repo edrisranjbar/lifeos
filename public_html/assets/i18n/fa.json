@@ -1980,5 +1980,11 @@
   "Save defaults for this currency": "ذخیرهٔ پیش‌فرض‌های این ارز",
   "Default category targets saved for this currency.": "بودجه‌های پیش‌فرض این ارز ذخیره شد.",
   "Invalid budget defaults.": "بودجه‌های پیش‌فرض نامعتبر هستند.",
-  "Changing the currency does not convert saved amounts.": "تغییر واحد ارز مبلغ‌های ذخیره‌شده را تبدیل نمی‌کند."
+  "Changing the currency does not convert saved amounts.": "تغییر واحد ارز مبلغ‌های ذخیره‌شده را تبدیل نمی‌کند.",
+  "Choose a category": "انتخاب دسته‌بندی",
+  "No categories found": "دسته‌بندی پیدا نشد",
+  "No budget set": "بدون بودجه",
+  "categories": "دسته‌بندی",
+  "Search categories…": "جستجوی دسته‌بندی…",
+  "{category} budget usage": "مصرف بودجهٔ {category}"
 }

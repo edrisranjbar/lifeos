@@ -73,6 +73,10 @@ for (const removed of ['config.php', 'server.php', 'auth.php', 'api_auth.php', '
     await request('/' + removed, { ...auth, want:404 });
 }
 await request('/assets/i18n/fa.json', auth);
+const french = await request('/assets/i18n/fr.json', auth);
+assert.match(french.response.headers.get('content-type'), /application\/json/i);
+await request('/assets/i18n/de.json', {...auth,want:404});
+await request('/assets/package.json', {...auth,want:404});
 await request('/assets/dates.js', {...auth, json:false});
 if (process.env.LIFEOS_TEST_VUE_ASSETS === '1') {
     const loginPage = await request('/login.php', {json:false});

@@ -16,7 +16,7 @@ const props=defineProps<{active:boolean;params:Record<string,string>}>()
 type RowKind='expense'|'income'
 type ObligationView={openPayment:(id:string)=>unknown;openPlan:(id:string)=>unknown}
 type Translate=(key:string,values?:Record<string,string>)=>string
-const runtime=window as unknown as {lifeOsRecordUuid:()=>string; lifeOsI18n:{t:Translate; apply?:(root:HTMLElement)=>void}; appStorage:{getItem(key:string):string|null;setItem(key:string,value:string):void;flush():Promise<void>}}
+const runtime=window as unknown as {lifeOsRecordUuid:()=>string; lifeOsI18n:{t:Translate; date:(value:Date,options:Intl.DateTimeFormatOptions,english?:string)=>string; apply?:(root:HTMLElement)=>void}; appStorage:{getItem(key:string):string|null;setItem(key:string,value:string):void;flush():Promise<void>}}
 const {t}=runtime.lifeOsI18n
 const ledger=createFinanceLedger()
 provide(financeLedgerKey,ledger)
@@ -281,7 +281,7 @@ async function saveWorkbook() {
   finally{exporting.value=false}
 }
 async function printLedger() {
-  printMeta.value=t('{period} financial report · {date} · Values in {unit}',{period:snapshot.value.period,date:new Date().toLocaleDateString('en-GB',{year:'numeric',month:'short',day:'numeric'}),unit:snapshot.value.currency})
+  printMeta.value=t('{period} financial report · {date} · Values in {unit}',{period:snapshot.value.period,date:runtime.lifeOsI18n.date(new Date(),{year:'numeric',month:'short',day:'numeric'},'en-GB'),unit:snapshot.value.currency})
   await nextTick()
   window.print()
 }
@@ -323,7 +323,6 @@ onMounted(()=>{
   style=document.createElement('style')
   style.textContent='@scope (.lifeos-spa-finance) {\n'+(css+'\n'+obligationsCss).replace(/^@import.*$/gm,'').replace(/html\[dir="rtl"\]\s+body/g,':scope[dir="rtl"]').replace(/html\[dir="rtl"\]/g,':scope[dir="rtl"]').replace(/(?<![\w\]])\[data-theme="(dark|light)"\]/g,':scope[data-theme="$1"]').replace(/:root|(?<![-\w.#])(?:html|body)\b/g,':scope')+'\n}'
   document.head.append(style)
-  if(root.value)runtime.lifeOsI18n.apply?.(root.value)
 })
 watch(()=>props.active,async active=>{if(active&&draft.value){await nextTick();root.value?.querySelector<HTMLElement>('#modalOverlay [data-first]')?.focus()}})
 onBeforeUnmount(()=>{monitor.disconnect();style?.remove();clearTimeout(timer)})

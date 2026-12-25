@@ -6,6 +6,7 @@ import { useChatVoice } from './useChatVoice'
 
 const props = defineProps<{ chat: Chat; t: Translate; page?: string }>()
 const t = props.t
+const voiceOptions = [{code:"fa-IR", name:"فارسی"},{code:"en-US", name:"English"},{code:"fr-FR", name:"Français"}]
 const chips = [
   ['Add expense', 'I spent 250000 on groceries at the supermarket.'],
   ['Add income', 'Record 5000000 income from freelance work.'],
@@ -223,7 +224,7 @@ async function decide(apply: boolean) {
       <div class="ac-language">
         <label>{{ t('Voice language') }}
           <select v-model="voiceLanguage" :disabled="listening || speaking || busy" :aria-label="t('Voice language')">
-            <option value="">{{ t('Automatic') }}</option><option value="fa-IR">فارسی</option><option value="en-US">English</option>
+            <option value="">{{ t('Automatic') }}</option><option v-for="option in voiceOptions" :key="option.code" :value="option.code">{{ option.name }}</option>
           </select>
         </label>
         <small>{{ t('Relevant workspace data may be sent to your configured AI provider. Secret notes and credentials are excluded.') }}</small>
