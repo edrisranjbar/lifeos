@@ -9,7 +9,9 @@ function state_document_list(stdClass $document, string $field, bool $required =
     $items = $document->{$field} ?? null;
     if (!is_array($items)) throw new ApiException(422, 'invalid_state_document', 'Invalid workspace document shape.');
     foreach ($items as $item) {
-        if (!$item instanceof stdClass || !get_object_vars($item)) {
+        // Empty or list-shaped objects remain stdClass when decoded by StateStore.
+        // Workspace readers require associative record arrays, not stdClass.
+        if (!$item instanceof stdClass || array_is_list(get_object_vars($item))) {
             throw new ApiException(422, 'invalid_state_document', 'Invalid workspace document shape.');
         }
     }
@@ -51,7 +53,7 @@ function state_validate_document(string $key, string $raw): void
             $ledgers = $key === 'daramd_v1' ? [$document] : get_object_vars($document);
             foreach ($ledgers as $ledger) {
                 // Nested empty objects remain stdClass in the state reader, not ledger arrays.
-                if (!$ledger instanceof stdClass || ($key === 'daramd_periods_v1' && !get_object_vars($ledger))) $invalid();
+                if (!$ledger instanceof stdClass || ($key === 'daramd_periods_v1' && array_is_list(get_object_vars($ledger)))) $invalid();
                 foreach (['incomes', 'expenses', 'categories'] as $field) state_document_list($ledger, $field);
             }
             break;

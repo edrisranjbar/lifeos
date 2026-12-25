@@ -75,6 +75,17 @@ foreach ($invalidStateFixtures as $key => [$valid, $invalidShape]) {
         fails(fn () => $store->compareAndSwap($key, $invalid, $stateRevision), 422, 'invalid replacement rejected: ' . $key);
         check($store->raw($key) === $valid, 'invalid replacement preserves exact data and revision: ' . $key);
     }
+    $numericRecord = match ($key) {
+        'edi_goals_v1' => '{"goals":[{"0":"invalid"}]}',
+        'daramd_periods_v1' => '{"Legacy period":{"0":"invalid"}}',
+        'kanban_boards_v1' => '{"boards":[{"columns":[{"cards":[{"0":"invalid"}]}]}]}',
+        'edi_notes_v1' => '{"notes":[{"0":"invalid"}]}',
+        default => null,
+    };
+    if ($numericRecord !== null) {
+        fails(fn () => $store->compareAndSwap($key, $numericRecord, $stateRevision), 422, 'numeric-list object rejected: ' . $key);
+        check($store->raw($key) === $valid, 'numeric-list object preserves valid prior data: ' . $key);
+    }
     fails(fn () => $store->compareAndSwap($key, $valid, null), 409, 'stale valid write rejected: ' . $key);
     check($store->compareAndSwap($key, $valid, $stateRevision) === $stateRevision, 'prior revision still usable: ' . $key);
     $db->prepare('DELETE FROM app_state WHERE user_id = 1 AND state_key = ?')->execute([$key]);

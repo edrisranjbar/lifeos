@@ -149,7 +149,7 @@ await request('/state.php', { ...auth, method:'PUT', body:{ key:'edi_notes_v1', 
 await request('/state.php', { ...auth, method:'PUT', want:409, body:{ key:'edi_notes_v1', value:'{}', revision:rev } });
 
 const validNotesState = (await request('/state.php', auth)).data;
-for (const invalid of ['{broken', 'null', '[]', '{}', '{"notes":{}}', '{"notes":[false]}']) {
+for (const invalid of ['{broken', 'null', '[]', '{}', '{"notes":{}}', '{"notes":[false]}', '{"notes":[{"0":"invalid"}]}']) {
     await saveDate('edi_notes_v1', invalid, validNotesState.revisions.edi_notes_v1, 422);
 }
 const afterInvalidNotes = (await request('/state.php', auth)).data;
