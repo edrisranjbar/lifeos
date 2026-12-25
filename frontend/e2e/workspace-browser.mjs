@@ -593,6 +593,16 @@ try {
 
     const french = await fixturePage({viewport:{width:1366,height:900}})
     const frPage = french.page
+    async function checkPrintDate(page, label, locale) {
+      const ledger = page.locator('[data-lifeos-native-route="finance"]')
+      const expected = await page.evaluate(locale => new Intl.DateTimeFormat(locale, {year:'numeric', month:'short', day:'numeric'}).format(new Date()), locale)
+      await page.evaluate(() => { window.print = () => {} })
+      await ledger.getByRole('button', {name:label, exact:true}).click()
+      await wait(value => document.querySelector('#printMeta')?.textContent?.includes(value), expected, page)
+      assert.ok((await ledger.locator('#printMeta').textContent()).includes(expected))
+    }
+    await frPage.goto(base+'/#/finance')
+    await checkPrintDate(frPage, 'Print', 'en-GB')
     await frPage.goto(base+'/#/settings')
     const frSelect = frPage.locator('[data-lifeos-native-route="settings"] #language')
     const earlier = await frPage.evaluate(()=>performance.timeOrigin)
@@ -611,6 +621,7 @@ try {
     assert.deepEqual(await frPage.locator('.mini-weekdays span').allTextContents(),['Dim.','Lun.','Mar.','Mer.','Jeu.','Ven.','Sam.'])
     await frPage.locator('.os-nav nav a[href="#finance"]').click()
     const frLedger = frPage.locator('[data-lifeos-native-route="finance"]')
+    await checkPrintDate(frPage, 'Imprimer', 'fr-FR')
     await frLedger.getByRole('button',{name:'Ajouter une dépense',exact:true}).click()
     await frLedger.locator('#expenseCategory-trigger').click()
     await frLedger.getByRole('combobox',{name:'Rechercher une catégorie…'}).waitFor()

@@ -124,7 +124,7 @@ test('French dictionary loads before readiness, keeps LTR and localizes numbers,
   context.window = context;
   vm.runInNewContext(script, context);
   await context.appStorageReady;
-  assert.equal(requests[0][0], '/assets/i18n/fr.json?v=french-locale-1');
+  assert.equal(requests[0][0], '/assets/i18n/fr.json?v=french-locale-2');
   assert.equal(requests[0][1], 'error');
   assert.equal(root.lang, 'fr');
   assert.equal(root.dir, 'ltr');
@@ -139,4 +139,21 @@ test('French dictionary loads before readiness, keeps LTR and localizes numbers,
   assert.equal(i18n.date(new Date('2026-12-24T12:00Z'), {month:'long', timeZone:'UTC'}), 'décembre');
   assert.equal(i18n.t('Signed in as {name}', {name:'Save'}), 'Connecté en tant que Save');
   assert.equal(i18n.t('Unknown custom title'), 'Unknown custom title');
+});
+
+test('French native-review terminology and typography remain intact', () => {
+  const fr = read('fr');
+  assert.equal(fr.Plans, 'Plans');
+  assert.equal(fr.Review, 'Consulter');
+  assert.equal(fr['Unlimited category spending'], 'Dépenses des catégories sans plafond');
+  assert.equal(fr['Good afternoon'], 'Bonjour');
+  assert.equal(fr['Your {cadences} reviews are waiting.'], 'Vos bilans vous attendent : {cadences}.');
+  assert.equal(fr['Every {count} {unit}'], 'à intervalles de {count} {unit}');
+  assert.equal(fr[' (last one {amount})'], ' (dernier : {amount})');
+  assert.equal(fr['{count} active'], '{count} actives');
+  assert.equal(fr['{name} (archived)'], '{name} (archivée)');
+  assert.equal(fr['Over budget'], 'Budget dépassé');
+  assert.equal(fr['Saving…'], 'Enregistrement en cours…');
+  assert.equal(fr.Todo, 'À faire');
+  assert.equal(fr['{value}%'], '{value} %');
 });

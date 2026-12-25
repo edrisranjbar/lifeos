@@ -16,7 +16,7 @@ const props=defineProps<{active:boolean;params:Record<string,string>}>()
 type RowKind='expense'|'income'
 type ObligationView={openPayment:(id:string)=>unknown;openPlan:(id:string)=>unknown}
 type Translate=(key:string,values?:Record<string,string>)=>string
-const runtime=window as unknown as {lifeOsRecordUuid:()=>string; lifeOsI18n:{t:Translate; apply?:(root:HTMLElement)=>void}; appStorage:{getItem(key:string):string|null;setItem(key:string,value:string):void;flush():Promise<void>}}
+const runtime=window as unknown as {lifeOsRecordUuid:()=>string; lifeOsI18n:{t:Translate; date:(value:Date,options:Intl.DateTimeFormatOptions,english?:string)=>string; apply?:(root:HTMLElement)=>void}; appStorage:{getItem(key:string):string|null;setItem(key:string,value:string):void;flush():Promise<void>}}
 const {t}=runtime.lifeOsI18n
 const ledger=createFinanceLedger()
 provide(financeLedgerKey,ledger)
@@ -281,7 +281,7 @@ async function saveWorkbook() {
   finally{exporting.value=false}
 }
 async function printLedger() {
-  printMeta.value=t('{period} financial report · {date} · Values in {unit}',{period:snapshot.value.period,date:new Date().toLocaleDateString('en-GB',{year:'numeric',month:'short',day:'numeric'}),unit:snapshot.value.currency})
+  printMeta.value=t('{period} financial report · {date} · Values in {unit}',{period:snapshot.value.period,date:runtime.lifeOsI18n.date(new Date(),{year:'numeric',month:'short',day:'numeric'},'en-GB'),unit:snapshot.value.currency})
   await nextTick()
   window.print()
 }
