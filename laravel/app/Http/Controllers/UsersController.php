@@ -61,13 +61,13 @@ final class UsersController extends BrowserEndpoint
             if (isset($input['active']) && ! is_bool($input['active'])) {
                 return $this->reply(['error' => 'Invalid account status.'], 400);
             }
-            // Every account is an administrator with a separate private workspace.
-            if (isset($input['role']) && $input['role'] !== 'admin') {
-                return $this->reply(['error' => 'Every account must be an administrator.'], 400);
+            // Members have separate private workspaces. Ownership is never granted by this endpoint.
+            if (isset($input['role']) && $input['role'] !== 'user') {
+                return $this->reply(['error' => 'New and managed accounts must be members.'], 400);
             }
             $id = filter_var($input['id'] ?? 0, FILTER_VALIDATE_INT);
             $active = $input['active'] ?? true;
-            // Serialize account administration, including the last active administrator guard.
+            // Serialize account administration, including the active-owner authorization check.
             $db->beginTransaction();
             $all = $db->query('SELECT id, username, password_hash, role, active FROM app_users ORDER BY id FOR UPDATE')->fetchAll();
             $current = null;
@@ -87,7 +87,7 @@ final class UsersController extends BrowserEndpoint
             }
             if ($action === 'create') {
                 $query = $db->prepare('INSERT INTO app_users(username, password_hash, role, active) VALUES (?, ?, ?, 1)');
-                $query->execute([$name, password_hash($password, PASSWORD_DEFAULT), 'admin']);
+                $query->execute([$name, password_hash($password, PASSWORD_DEFAULT), 'user']);
                 $id = (int) $db->lastInsertId();
             } else {
                 if (! $target) {
@@ -100,17 +100,14 @@ final class UsersController extends BrowserEndpoint
 
                     return $this->reply(['error' => 'Use My account to change your own sign-in details.'], 400);
                 }
-                $role = 'admin';
-                $admins = count(array_filter($all, fn ($u) => (bool) $u['active'] && $u['role'] === 'admin'));
-                $losesAdmin = (bool) $target['active'] && $target['role'] === 'admin' && (! $active || $role !== 'admin');
-                if ($losesAdmin && $admins <= 1) {
+                if ($target['role'] === 'admin') {
                     $db->rollBack();
 
-                    return $this->reply(['error' => 'Keep at least one active administrator.'], 409);
+                    return $this->reply(['error' => 'The owner cannot be managed through account administration.'], 409);
                 }
                 $hash = $password === '' ? $target['password_hash'] : password_hash($password, PASSWORD_DEFAULT);
-                $query = $db->prepare('UPDATE app_users SET username = ?, password_hash = ?, role = ?, active = ? WHERE id = ?');
-                $query->execute([$name, $hash, $role, (int) $active, $id]);
+                $query = $db->prepare('UPDATE app_users SET username = ?, password_hash = ?, active = ? WHERE id = ?');
+                $query->execute([$name, $hash, (int) $active, $id]);
             }
             $db->commit();
 

@@ -8,7 +8,13 @@ function lifeos_public_address(string $address): bool
     $packed = @inet_pton($address);
     if ($packed === false || !filter_var($address, FILTER_VALIDATE_IP, FILTER_FLAG_GLOBAL_RANGE)) return false;
     // FILTER_FLAG_GLOBAL_RANGE alone permits multicast and some IPv6 translation prefixes.
-    return strlen($packed) === 4 ? ord($packed[0]) < 224 : (ord($packed[0]) & 0xe0) === 0x20;
+    if (strlen($packed) === 4) return ord($packed[0]) < 224;
+    if ((ord($packed[0]) & 0xe0) !== 0x20) return false;
+    // PHP's special-purpose ranges vary by version. Exclude all 6to4 (2002::/16),
+    // which can encapsulate private IPv4 addresses, and documentation (3fff::/20).
+    if (str_starts_with($packed, "\x20\x02")) return false;
+    if (str_starts_with($packed, "\x3f\xff") && (ord($packed[2]) & 0xf0) === 0) return false;
+    return true;
 }
 
 function lifeos_outbound_host(string $host): string

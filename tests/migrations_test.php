@@ -50,6 +50,7 @@ try {
     $db->exec('DROP TABLE login_throttle');
     check(life_os_migrate($db) === LIFE_OS_SCHEMA_VERSION - 1, 'Prototype version one upgrades');
     check((int) $db->query('SELECT COUNT(*) FROM login_throttle')->fetchColumn() === 0, 'Throttle table restored by upgrade');
+    check($db->query("SELECT column_name FROM information_schema.statistics WHERE table_schema = DATABASE() AND table_name = 'login_throttle' AND index_name = 'idx_login_throttle_expiry'")->fetchColumn() === 'first_failure_at', 'Throttle expiry cleanup is indexed');
     // A real version 2 installation upgrades to accounts with its data owned by the original account.
     file_put_contents($fixture . '/config.php', '<?php return ' . var_export($fixtureConfig, true) . ';');
     $old = database();
@@ -90,6 +91,45 @@ try {
     $preserved = $v4->query("SELECT user_id, state_value FROM app_state WHERE state_key='edi_notepad_v1' ORDER BY user_id")->fetchAll(PDO::FETCH_KEY_PAIR);
     check($preserved === array_map(static fn(array $note): string => json_encode(['notes' => [$note]], JSON_THROW_ON_ERROR), $documents), 'Original Notepad documents are unchanged');
     check(life_os_migrate($v4) === 0 && (int) $v4->query('SELECT COUNT(*) FROM notepad_revisions')->fetchColumn() === count($documents), 'Repeated runs never duplicate the Notepad revisions');
+
+    // Simulate v5 accounts with different statuses and verify the sole owner
+    // policy does not change sign-in credentials or any workspace state.
+    $roles = database();
+    life_os_migrate($roles);
+    $roles->exec('DELETE FROM schema_migrations WHERE version = 6');
+    $hash2 = password_hash('former-admin-test-only', PASSWORD_DEFAULT);
+    $insertUser = $roles->prepare('INSERT INTO app_users (id, username, password_hash, role, active) VALUES (?, ?, ?, ?, ?)');
+    $insertUser->execute([2, 'active-admin', $hash2, 'admin', 1]);
+    $insertUser->execute([3, 'inactive-admin', $hash2, 'admin', 0]);
+    $insertUser->execute([4, 'existing-member', $hash2, 'user', 1]);
+    $roles->exec("INSERT INTO app_state (user_id, state_key, state_value) VALUES (2, 'preserve', 'second account')");
+    $accountsBefore = $roles->query('SELECT id, username, password_hash, active FROM app_users ORDER BY id')->fetchAll(PDO::FETCH_ASSOC);
+    check(life_os_migrate($roles) === 1, 'Version 5 upgrades to one owner');
+    check($roles->query('SELECT id, role FROM app_users ORDER BY id')->fetchAll(PDO::FETCH_KEY_PAIR) === [1 => 'admin', 2 => 'user', 3 => 'user', 4 => 'user'], 'Only the original active administrator is retained as owner');
+    check($roles->query('SELECT id, username, password_hash, active FROM app_users ORDER BY id')->fetchAll(PDO::FETCH_ASSOC) === $accountsBefore, 'Migration preserves passwords, usernames and all active statuses');
+    check($roles->query("SELECT state_value FROM app_state WHERE user_id = 2 AND state_key = 'preserve'")->fetchColumn() === 'second account', 'Member workspace state is unchanged');
+
+    // With an inactive original owner, reject migration until the operator
+    // explicitly identifies another active administrator. Never elevate a member.
+    $roles->exec('DELETE FROM schema_migrations WHERE version = 6');
+    $roles->exec("UPDATE app_users SET active = 0 WHERE id = 1");
+    $roles->exec("UPDATE app_users SET role = 'admin' WHERE id = 2");
+    $rolesBefore = $roles->query('SELECT id, role FROM app_users ORDER BY id')->fetchAll(PDO::FETCH_KEY_PAIR);
+    try { life_os_migrate($roles); throw new LogicException('Inactive original administrator accepted'); }
+    catch (RuntimeException $error) { check(str_contains($error->getMessage(), 'active administrator'), 'Inactive original administrator requires explicit owner selection'); }
+    check(life_os_schema_version($roles) === 5 && $roles->query('SELECT id, role FROM app_users ORDER BY id')->fetchAll(PDO::FETCH_KEY_PAIR) === $rolesBefore, 'Invalid default owner does not change roles or advance schema');
+    file_put_contents($fixture . '/config.php', '<?php return ' . var_export($fixtureConfig + ['account_owner_id' => 4], true) . ';');
+    try { life_os_migrate($roles); throw new LogicException('Existing member accepted as owner'); }
+    catch (RuntimeException $error) { check(str_contains($error->getMessage(), 'active administrator'), 'Explicit member owner is rejected'); }
+    check(life_os_schema_version($roles) === 5 && $roles->query('SELECT id, role FROM app_users ORDER BY id')->fetchAll(PDO::FETCH_KEY_PAIR) === $rolesBefore, 'Invalid explicit owner does not change roles or advance schema');
+    file_put_contents($fixture . '/config.php', '<?php return ' . var_export($fixtureConfig + ['account_owner_id' => 2], true) . ';');
+    check(life_os_migrate($roles) === 1, 'Explicit active administrator can be retained as owner');
+    check($roles->query('SELECT id, role FROM app_users ORDER BY id')->fetchAll(PDO::FETCH_KEY_PAIR) === [1 => 'user', 2 => 'admin', 3 => 'user', 4 => 'user'], 'Explicit choice leaves exactly one owner');
+    check(life_os_migrate($roles) === 0, 'Re-running migration preserves explicit owner');
+    $credentials = $roles->prepare('INSERT INTO app_users (username, password_hash) VALUES (?, ?)');
+    $credentials->execute(['default-member', $hash2]);
+    check($roles->query("SELECT role FROM app_users WHERE username = 'default-member'")->fetchColumn() === 'user', 'Default database role is member');
+    file_put_contents($fixture . '/config.php', '<?php return ' . var_export($fixtureConfig, true) . ';');
 
     $db->exec('INSERT INTO schema_migrations (version) VALUES (99)');
     try { life_os_migrate($db); throw new LogicException('Future schema accepted'); }

@@ -53,6 +53,50 @@ $store->compareAndSwap('fixture', '{"number":3}', $revision);
 fails(fn () => $store->compareAndSwap('fixture', '{"number":4}', $revision), 409, 'stale whole-document save blocked');
 $store->compareAndSwap('new', '{}', null);
 fails(fn () => $store->compareAndSwap('new', '{}', null), 409, 'missing-row race blocked');
+
+// Browser saves use compareAndSwap; malformed writes must neither overwrite valid data nor create placeholders.
+$invalidStateFixtures = [
+    'edi_focus_v1' => ['{"history":[],"lengths":{}}', '{"history":{}}'],
+    'daramd_periods_v1' => ['{"Legacy period":{"incomes":[],"expenses":[],"categories":[]}}', '{"Legacy period":false}'],
+    'daramd_v1' => ['{"incomes":[],"expenses":[],"categories":[]}', '{"expenses":{}}'],
+    'kanban_boards_v1' => ['{"boards":[],"unknown":{}}', '{"boards":[{"columns":[{"cards":false}]}]}'],
+    'edi_goals_v1' => ['{"goals":[]}', '{"goals":"invalid"}'],
+    'edi_goals_drafts_v1' => ['{"new":{"title":"draft"}}', '{"new":42}'],
+    'edi_notes_v1' => ['{"notes":[],"connections":[],"notepad":"legacy text"}', '{"notes":{"bad":{}}}'],
+    'edi_todos_v1' => ['{"tasks":[],"lists":[]}', '{"tasks":[null]}'],
+    'edi_growth_v1' => ['{"version":1,"plans":[],"reviews":[]}', '{"version":1,"plans":{},"reviews":[]}'],
+    'legacy_backup_0123456789abcdef0123456789abcdef' => ['{"key":"edi_goals_v1","value":"{damaged","importedAt":"2026-01-01T00:00:00Z"}', '{"value":false}'],
+];
+foreach ($invalidStateFixtures as $key => [$valid, $invalidShape]) {
+    fails(fn () => $store->compareAndSwap($key, '{broken', null), 422, 'malformed new state rejected: ' . $key);
+    check($store->raw($key) === null, 'invalid new state leaves no row: ' . $key);
+    $stateRevision = $store->compareAndSwap($key, $valid, null);
+    foreach (['{broken', 'null', 'true', '"text"', '[1]', $invalidShape] as $invalid) {
+        fails(fn () => $store->compareAndSwap($key, $invalid, $stateRevision), 422, 'invalid replacement rejected: ' . $key);
+        check($store->raw($key) === $valid, 'invalid replacement preserves exact data and revision: ' . $key);
+    }
+    $numericRecord = match ($key) {
+        'edi_goals_v1' => '{"goals":[{"0":"invalid"}]}',
+        'daramd_periods_v1' => '{"Legacy period":{"0":"invalid"}}',
+        'kanban_boards_v1' => '{"boards":[{"columns":[{"cards":[{"0":"invalid"}]}]}]}',
+        'edi_notes_v1' => '{"notes":[{"0":"invalid"}]}',
+        default => null,
+    };
+    if ($numericRecord !== null) {
+        fails(fn () => $store->compareAndSwap($key, $numericRecord, $stateRevision), 422, 'numeric-list object rejected: ' . $key);
+        check($store->raw($key) === $valid, 'numeric-list object preserves valid prior data: ' . $key);
+    }
+    fails(fn () => $store->compareAndSwap($key, $valid, null), 409, 'stale valid write rejected: ' . $key);
+    check($store->compareAndSwap($key, $valid, $stateRevision) === $stateRevision, 'prior revision still usable: ' . $key);
+    $db->prepare('DELETE FROM app_state WHERE user_id = 1 AND state_key = ?')->execute([$key]);
+}
+// Check malformed Notepad before snapshot capture, and accept a legacy finance empty-map representation.
+fails(fn () => $store->compareAndSwap('edi_notepad_v1', '{"notes":{}}', null), 422, 'notepad requires an actual list');
+check($store->raw('edi_notepad_v1') === null, 'invalid notepad does not create row');
+$store->compareAndSwap('daramd_periods_v1', '[]', null);
+check($store->get('daramd_periods_v1', []) === [], 'legacy empty period map accepted');
+$db->exec("DELETE FROM app_state WHERE state_key = 'daramd_periods_v1'");
+
 fails(fn () => request('POST', 'goals', ['title' => '']), 422, 'goal title required');
 fails(fn () => request('POST', 'goals', ['title' => 'A', 'deadline' => '2026-02-30']), 422, 'invalid date');
 fails(fn () => request('POST', 'goals', ['title' => 'A', 'priority' => 'urgent']), 422, 'priority validation');

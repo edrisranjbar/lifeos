@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-const LIFE_OS_SCHEMA_VERSION = 5;
+const LIFE_OS_SCHEMA_VERSION = 6;
 
 function life_os_schema_version(PDO $db): int {
     try { return (int) $db->query('SELECT MAX(version) FROM schema_migrations')->fetchColumn(); }
@@ -23,7 +23,7 @@ function life_os_migrate(PDO $db): int {
         $db->exec('CREATE TABLE IF NOT EXISTS schema_migrations (version INT UNSIGNED PRIMARY KEY, applied_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP) ENGINE=InnoDB');
         $current = life_os_schema_version($db);
         $applied = 0;
-        foreach ([1 => 'life_os_schema_initial', 2 => 'life_os_schema_upgrade', 3 => 'life_os_schema_users', 4 => 'life_os_schema_mail', 5 => 'life_os_schema_notepad_history'] as $version => $migration) {
+        foreach ([1 => 'life_os_schema_initial', 2 => 'life_os_schema_upgrade', 3 => 'life_os_schema_users', 4 => 'life_os_schema_mail', 5 => 'life_os_schema_notepad_history', 6 => 'life_os_schema_account_owner'] as $version => $migration) {
             if ($version <= $current) continue;
             $migration($db);
             $db->prepare('INSERT INTO schema_migrations (version) VALUES (?)')->execute([$version]);
@@ -32,6 +32,41 @@ function life_os_migrate(PDO $db): int {
         return $applied;
     } finally {
         $release = $db->prepare('SELECT RELEASE_LOCK(?)'); $release->execute([$lock]);
+    }
+}
+
+/** Preserve the original administrator as the sole owner, unless the operator
+ * explicitly chooses another existing active administrator before migration. */
+function life_os_schema_account_owner(PDO $db): void
+{
+    $config = life_os_config();
+    $configured = array_key_exists('account_owner_id', $config) ? $config['account_owner_id'] : 1;
+    $ownerId = (is_int($configured) || is_string($configured))
+        ? filter_var($configured, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) : false;
+    if ($ownerId === false) throw new RuntimeException('Invalid account_owner_id: choose an existing active administrator ID.');
+
+    // Check before changing even the column default. The operator must stop old
+    // app processes during migration, which could otherwise create more admins.
+    $owner = $db->prepare("SELECT id FROM app_users WHERE id = ? AND role = 'admin' AND active = 1");
+    $owner->execute([$ownerId]);
+    if ($owner->fetchColumn() === false) throw new RuntimeException('Account owner must be an existing active administrator. Set account_owner_id in config.php (LIFEOS_ACCOUNT_OWNER_ID in Docker) before migrating.');
+
+    // Idempotent DDL: future account inserts default to member, never owner.
+    $db->exec("ALTER TABLE app_users ALTER COLUMN role SET DEFAULT 'user'");
+    // Expired throttle cleanup must not scan the whole table under login traffic.
+    $expiryIndex = $db->query("SELECT 1 FROM information_schema.statistics WHERE table_schema = DATABASE() AND table_name = 'login_throttle' AND index_name = 'idx_login_throttle_expiry'")->fetchColumn();
+    if ($expiryIndex === false) $db->exec("ALTER TABLE login_throttle ADD INDEX idx_login_throttle_expiry (first_failure_at)");
+    $db->beginTransaction();
+    try {
+        $owner = $db->prepare("SELECT id FROM app_users WHERE id = ? AND role = 'admin' AND active = 1 FOR UPDATE");
+        $owner->execute([$ownerId]);
+        if ($owner->fetchColumn() === false) throw new RuntimeException('Account owner is no longer an active administrator. Stop old app processes and retry migration.');
+        $demote = $db->prepare("UPDATE app_users SET role = 'user' WHERE id <> ? AND role = 'admin'");
+        $demote->execute([$ownerId]);
+        $db->commit();
+    } catch (Throwable $error) {
+        $db->rollBack();
+        throw $error;
     }
 }
 
@@ -92,7 +127,7 @@ function life_os_schema_users(PDO $db): void
         id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
         username VARCHAR(190) NOT NULL UNIQUE,
         password_hash VARCHAR(255) NOT NULL,
-        role ENUM('admin','user') NOT NULL DEFAULT 'admin',
+        role ENUM('admin','user') NOT NULL DEFAULT 'user',
         active TINYINT(1) NOT NULL DEFAULT 1,
         created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
         updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP

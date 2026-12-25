@@ -7,7 +7,7 @@ const t=(key:string,values?:Record<string,string>)=>browser.lifeOsI18n?.t(key,va
 const theme=ref('dark')
 const account=ref<{username:string;role:string}>()
 const pageName=computed(()=>t(routeLabels[props.page]??'Overview'))
-const accountTitle=computed(()=>account.value?t(account.value.role==='admin'?'Signed in as {name} (administrator)':'Signed in as {name}',{name:account.value.username}):'')
+const accountTitle=computed(()=>account.value?t(account.value.role==='admin'?'Signed in as {name} (owner)':'Signed in as {name}',{name:account.value.username}):'')
 const drawer=ref<HTMLDialogElement>()
 const toggle=ref<HTMLButtonElement>()
 const mobile=ref(false),opened=ref(false)

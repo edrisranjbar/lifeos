@@ -147,6 +147,21 @@ await request('/state.php', { session:'owner', method:'PUT', want:403, body:{ ke
 const rev = first.revisions.edi_notes_v1 ?? null;
 await request('/state.php', { ...auth, method:'PUT', body:{ key:'edi_notes_v1', value, revision:rev } });
 await request('/state.php', { ...auth, method:'PUT', want:409, body:{ key:'edi_notes_v1', value:'{}', revision:rev } });
+
+const validNotesState = (await request('/state.php', auth)).data;
+for (const invalid of ['{broken', 'null', '[]', '{}', '{"notes":{}}', '{"notes":[false]}', '{"notes":[{"0":"invalid"}]}']) {
+    await saveDate('edi_notes_v1', invalid, validNotesState.revisions.edi_notes_v1, 422);
+}
+const afterInvalidNotes = (await request('/state.php', auth)).data;
+assert.equal(afterInvalidNotes.data.edi_notes_v1, value);
+assert.equal(afterInvalidNotes.revisions.edi_notes_v1, validNotesState.revisions.edi_notes_v1);
+// An invalid write to a missing document cannot reserve a row/revision.
+const beforeInvalidDraft = (await request('/state.php', auth)).data;
+await saveDate('edi_goals_drafts_v1', '[1]', beforeInvalidDraft.revisions.edi_goals_drafts_v1 ?? null, 422);
+const afterInvalidDraft = (await request('/state.php', auth)).data;
+assert.equal(afterInvalidDraft.data.edi_goals_drafts_v1, beforeInvalidDraft.data.edi_goals_drafts_v1);
+assert.equal(afterInvalidDraft.revisions.edi_goals_drafts_v1, beforeInvalidDraft.revisions.edi_goals_drafts_v1);
+
 const notes = await request('/api/v1/notes', { token: bearer });
 assert.deepEqual(notes.data.data.map(x=>x.id), ['public-demo']);
 await request('/api/v1/notes?include_secret=1', { token: bearer, want:403 });
@@ -156,6 +171,23 @@ const password = 'another-fixture-only-password';
 const created = await request('/users.php', { ...auth, method:'POST', want:201,
     body:{action:'create',username,password,confirm_password:password,current_password:secret} });
 const second = await login('other', username, password);
+const members = (await request('/users.php', auth)).data.users;
+const member = members.find(user => user.id === created.data.id);
+assert.equal(member.role, 'user', 'New accounts are members');
+const own = (await request('/credentials.php', {...auth})).data;
+const memberAuth = {session:'other', csrf: second.csrf};
+await request('/users.php', {...memberAuth, want:403});
+await request('/users.php', {...memberAuth, method:'POST', want:403,
+    body:{action:'update',id:own.user_id,username:owner,password,confirm_password:password,current_password:password}});
+await request('/users.php', {...memberAuth, method:'POST', want:403,
+    body:{action:'create',username:'unauthorized-member',password,confirm_password:password,current_password:password}});
+await request('/users.php', {...auth, method:'POST', want:400,
+    body:{action:'create',username:'new-admin',password,confirm_password:password,current_password:secret,role:'admin'}});
+await request('/users.php', {...auth, method:'POST', want:400,
+    body:{action:'update',id:created.data.id,username,current_password:secret,active:true,role:'admin'}});
+await request('/users.php', {...auth, method:'POST', want:400,
+    body:{action:'update',id:own.user_id,username:owner,current_password:secret,active:false}});
+assert.equal((await request('/credentials.php', memberAuth)).data.role, 'user');
 
 const chatPath = '/assistant-chat.php/';
 const chat = (action, body, options = {}) => request(chatPath + action, {...auth, method:'POST', body, ...options});
@@ -362,12 +394,19 @@ assert.match(htmlLogout.response.headers.get('cache-control'), /no-store/);
 await request('/state.php', {session:'parallel', want:401});
 const unauthorized = await request('/login.php', {session:'owner',json:false});
 const loginToken = unauthorized.text.match(/name="_token" value="([^"]+)"/)?.[1];
-for (let tries=0; tries<5; tries++) {
-    await request('/login.php', {session:'owner',method:'POST',json:false,body:new URLSearchParams({_token:loginToken,username:owner,password:'wrong'})});
+const wrongCredentials = new URLSearchParams({_token:loginToken,username:owner+'-renamed',password:'wrong'});
+for (let tries=0; tries<4; tries++) {
+    await request('/login.php', {session:'owner',method:'POST',json:false,body:wrongCredentials});
 }
-const locked = await request('/login.php', {session:'owner',method:'POST',json:false,want:429,
-    body:new URLSearchParams({_token:loginToken,username:owner,password:'wrong'})});
+// A successful sign-in on another account cannot reset this account's failures.
+accounts.throttleOther = new Map();
+await login('throttleOther', username, replacement);
+await request('/login.php', {session:'owner',method:'POST',json:false,body:wrongCredentials});
+const locked = await request('/login.php', {session:'owner',method:'POST',json:false,want:429,body:wrongCredentials});
 assert(Number(locked.response.headers.get('retry-after')) > 0);
+// A single account's lockout must not prevent a different account from signing in.
+accounts.throttleOtherAgain = new Map();
+await login('throttleOtherAgain', username, replacement);
 console.log('PASS: '+checks+' Laravel HTTP contract checks');
 
 

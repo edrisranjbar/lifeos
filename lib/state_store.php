@@ -6,6 +6,7 @@ require_once __DIR__ . '/user_context.php';
 
 require_once __DIR__ . '/api_response.php';
 require_once __DIR__ . '/notepad_history.php';
+require_once __DIR__ . '/state_document.php';
 
 final class StateStore
 {
@@ -38,6 +39,7 @@ final class StateStore
             $current = (string) $select->fetchColumn();
             $actual = $created ? null : hash('sha256', $current);
             if ($actual !== $revision) throw new ApiException(409, 'state_conflict', 'Saved data changed elsewhere. Reload before editing again.');
+            state_validate_document($key, $value);
             if ($key === 'edi_notepad_v1') notepad_capture_revisions($this->db, $created ? null : $current, $value);
             $write = $this->db->prepare('UPDATE app_state SET state_value = ? WHERE user_id = ' . life_os_user_id() . ' AND state_key = ?');
             $write->execute([$value, $key]);

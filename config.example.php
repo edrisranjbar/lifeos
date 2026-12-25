@@ -13,6 +13,9 @@ return [
     'api_token' => 'replace-with-a-long-random-token',
     // The operator API/MCP token can access only this active account's data.
     'api_user_id' => 1,
+    // Migration v6 only: choose another already-active administrator if necessary.
+    // Defaults to the original account (id=1); see docs/accounts.md.
+    'account_owner_id' => 1,
     'api_allow_secret_notes' => false,
     // Optional: encrypts saved mail app passwords and AI keys. Empty = generated key file
     // kept beside the attachment files, outside the web root.

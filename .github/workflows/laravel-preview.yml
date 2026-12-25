@@ -1,6 +1,8 @@
 name: Laravel HTTP contract
 
 on:
+  push:
+    branches: [main]
   pull_request:
     paths:
       - 'laravel/**'
