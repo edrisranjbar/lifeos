@@ -69,4 +69,5 @@ if [[ "$mode" == --browser-only ]]; then
     node frontend/e2e/kanban-laravel.mjs
 else
     node laravel/tests/http-contract.mjs
+    php laravel/tests/login_throttle_test.php
 fi

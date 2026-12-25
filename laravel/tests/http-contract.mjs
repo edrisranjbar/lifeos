@@ -377,12 +377,19 @@ assert.match(htmlLogout.response.headers.get('cache-control'), /no-store/);
 await request('/state.php', {session:'parallel', want:401});
 const unauthorized = await request('/login.php', {session:'owner',json:false});
 const loginToken = unauthorized.text.match(/name="_token" value="([^"]+)"/)?.[1];
-for (let tries=0; tries<5; tries++) {
-    await request('/login.php', {session:'owner',method:'POST',json:false,body:new URLSearchParams({_token:loginToken,username:owner,password:'wrong'})});
+const wrongCredentials = new URLSearchParams({_token:loginToken,username:owner+'-renamed',password:'wrong'});
+for (let tries=0; tries<4; tries++) {
+    await request('/login.php', {session:'owner',method:'POST',json:false,body:wrongCredentials});
 }
-const locked = await request('/login.php', {session:'owner',method:'POST',json:false,want:429,
-    body:new URLSearchParams({_token:loginToken,username:owner,password:'wrong'})});
+// A successful sign-in on another account cannot reset this account's failures.
+accounts.throttleOther = new Map();
+await login('throttleOther', username, replacement);
+await request('/login.php', {session:'owner',method:'POST',json:false,body:wrongCredentials});
+const locked = await request('/login.php', {session:'owner',method:'POST',json:false,want:429,body:wrongCredentials});
 assert(Number(locked.response.headers.get('retry-after')) > 0);
+// A single account's lockout must not prevent a different account from signing in.
+accounts.throttleOtherAgain = new Map();
+await login('throttleOtherAgain', username, replacement);
 console.log('PASS: '+checks+' Laravel HTTP contract checks');
 
 

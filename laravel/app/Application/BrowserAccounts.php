@@ -34,8 +34,8 @@ final class BrowserAccounts
     public function login(Session $session, string $address, string $username, string $password): bool
     {
         $db = $this->database->connection();
-        $throttleKey = hash('sha256', $address);
-        if (($retry = $this->throttle->retryAfter($db, $throttleKey)) > 0) {
+        $reservation = $this->throttle->reserve($db, $address, $username);
+        if (($retry = $reservation['retryAfter']) > 0) {
             throw new LoginThrottled($retry);
         }
 
@@ -44,12 +44,10 @@ final class BrowserAccounts
         $row = $query->fetch();
         $verified = password_verify($password, (string) ($row['password_hash'] ?? '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2uheWG/igi'));
         if (! $row || ! (bool) $row['active'] || ! hash_equals((string) $row['username'], $username) || ! $verified) {
-            $this->throttle->recordFailure($db, $throttleKey);
-
             return false;
         }
 
-        $this->throttle->clear($db, $throttleKey);
+        $this->throttle->releaseSuccess($db, $reservation['windows']);
         $session->regenerate(true);
         $this->refreshCredential($session, $row);
 
