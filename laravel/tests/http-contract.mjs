@@ -147,6 +147,21 @@ await request('/state.php', { session:'owner', method:'PUT', want:403, body:{ ke
 const rev = first.revisions.edi_notes_v1 ?? null;
 await request('/state.php', { ...auth, method:'PUT', body:{ key:'edi_notes_v1', value, revision:rev } });
 await request('/state.php', { ...auth, method:'PUT', want:409, body:{ key:'edi_notes_v1', value:'{}', revision:rev } });
+
+const validNotesState = (await request('/state.php', auth)).data;
+for (const invalid of ['{broken', 'null', '[]', '{}', '{"notes":{}}', '{"notes":[false]}']) {
+    await saveDate('edi_notes_v1', invalid, validNotesState.revisions.edi_notes_v1, 422);
+}
+const afterInvalidNotes = (await request('/state.php', auth)).data;
+assert.equal(afterInvalidNotes.data.edi_notes_v1, value);
+assert.equal(afterInvalidNotes.revisions.edi_notes_v1, validNotesState.revisions.edi_notes_v1);
+// An invalid write to a missing document cannot reserve a row/revision.
+const beforeInvalidDraft = (await request('/state.php', auth)).data;
+await saveDate('edi_goals_drafts_v1', '[1]', beforeInvalidDraft.revisions.edi_goals_drafts_v1 ?? null, 422);
+const afterInvalidDraft = (await request('/state.php', auth)).data;
+assert.equal(afterInvalidDraft.data.edi_goals_drafts_v1, beforeInvalidDraft.data.edi_goals_drafts_v1);
+assert.equal(afterInvalidDraft.revisions.edi_goals_drafts_v1, beforeInvalidDraft.revisions.edi_goals_drafts_v1);
+
 const notes = await request('/api/v1/notes', { token: bearer });
 assert.deepEqual(notes.data.data.map(x=>x.id), ['public-demo']);
 await request('/api/v1/notes?include_secret=1', { token: bearer, want:403 });
