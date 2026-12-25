@@ -18,6 +18,10 @@ Deactivation preserves records and rejects both login and existing sessions. Pas
 
 The owner can reset member passwords, but members cannot reset the owner’s password or each other’s passwords. Only trust the installation owner: private workspaces restrict ordinary data access, but do not prevent a trusted owner with password-reset privileges from taking over another account. The account list exposes usernames, role, active status and creation time, never password hashes or personal records. There is no public sign-up.
 
+### Browser sign-in protection
+
+Browser sign-in reserves an attempt atomically before verifying a password. For each normalized username and client address, up to 5 failed or in-flight attempts are allowed during a 15-minute window. A broader address limit permits up to 25 failed or in-flight attempts across accounts in the same window. Successful sign-in releases only its own reservation; it never clears someone else’s failed attempts. An abandoned attempt expires with its window. These limits apply to browser sign-in, not bearer-token authentication. Configure trusted proxies explicitly so the correct client address is used.
+
 ## Migration and storage
 
 Schema version 3 runs under the existing MySQL migration lock:

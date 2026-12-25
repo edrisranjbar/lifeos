@@ -50,6 +50,7 @@ try {
     $db->exec('DROP TABLE login_throttle');
     check(life_os_migrate($db) === LIFE_OS_SCHEMA_VERSION - 1, 'Prototype version one upgrades');
     check((int) $db->query('SELECT COUNT(*) FROM login_throttle')->fetchColumn() === 0, 'Throttle table restored by upgrade');
+    check($db->query("SELECT column_name FROM information_schema.statistics WHERE table_schema = DATABASE() AND table_name = 'login_throttle' AND index_name = 'idx_login_throttle_expiry'")->fetchColumn() === 'first_failure_at', 'Throttle expiry cleanup is indexed');
     // A real version 2 installation upgrades to accounts with its data owned by the original account.
     file_put_contents($fixture . '/config.php', '<?php return ' . var_export($fixtureConfig, true) . ';');
     $old = database();

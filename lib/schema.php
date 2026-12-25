@@ -53,6 +53,9 @@ function life_os_schema_account_owner(PDO $db): void
 
     // Idempotent DDL: future account inserts default to member, never owner.
     $db->exec("ALTER TABLE app_users ALTER COLUMN role SET DEFAULT 'user'");
+    // Expired throttle cleanup must not scan the whole table under login traffic.
+    $expiryIndex = $db->query("SELECT 1 FROM information_schema.statistics WHERE table_schema = DATABASE() AND table_name = 'login_throttle' AND index_name = 'idx_login_throttle_expiry'")->fetchColumn();
+    if ($expiryIndex === false) $db->exec("ALTER TABLE login_throttle ADD INDEX idx_login_throttle_expiry (first_failure_at)");
     $db->beginTransaction();
     try {
         $owner = $db->prepare("SELECT id FROM app_users WHERE id = ? AND role = 'admin' AND active = 1 FOR UPDATE");
