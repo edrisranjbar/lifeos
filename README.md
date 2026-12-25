@@ -158,7 +158,7 @@ mkdir -p laravel/bootstrap/cache laravel/storage/framework/{cache,sessions,views
 php -S localhost:8000 -t laravel/public laravel/public/index.php
 ```
 
-Open [localhost:8000](http://localhost:8000) and sign in. Ensure `laravel/storage/` and `laravel/bootstrap/cache/` are writable or create them per the deployment guide. The database and tables are created on first use. Use **Settings → My account** to change your sign-in, or **Settings → Accounts** to add administrators with their own passwords and private workspaces. [Account guide](docs/accounts.md)
+Open [localhost:8000](http://localhost:8000) and sign in. Ensure `laravel/storage/` and `laravel/bootstrap/cache/` are writable or create them per the deployment guide. The database and tables are created on first use. Use **Settings → My account** to change your sign-in, or **Settings → Accounts** to add members with their own passwords and private workspaces (owner only). [Account guide](docs/accounts.md)
 
 > [!IMPORTANT]
 > `config.php` and `.env` hold real credentials and are gitignored. Never commit them.
@@ -214,7 +214,7 @@ Moving from the old Habittify SQLite database? See [migrating Habittify](docs/de
 
 ## Security
 
-Edi Life OS supports **multiple administrators with separate private data**. Every account can manage accounts; this does not grant access to another account's records through the app. Administrators can reset other users' passwords, so invite only people you trust.
+Edi Life OS supports **one owner and multiple members with separate private data**. Only the owner can manage accounts; members can manage their own sign-in details. Account management does not directly expose another account's records, but the owner can reset member passwords, so trust the installation owner.
 
 - The operator API token grants read and write access to supported domains for one active account (`api_user_id`, default `1`). Per-user token issuance, token scopes and API rate limiting are not implemented, so set request limits at the hosting layer.
 - Use HTTPS anywhere other than localhost, and keep tokens out of URLs, frontend code, screenshots and logs.

@@ -49,7 +49,7 @@ export function useSettings(root: Ref<HTMLElement | undefined>, dialog: Ref<HTML
   function status(key: string, text: string, kind: Kind = '') { messages[key] = { text: t(text), kind } }
   const errorMessage = (error: unknown) => error instanceof Error ? error.message : String(error)
   const initials = (name: string) => Array.from(name || '?').slice(0, 2).join('').toUpperCase()
-  const roleName = (role: string) => t(role === 'admin' ? 'Administrator' : 'Member')
+  const roleName = (role: string) => t(role === 'admin' ? 'Owner' : 'Member')
   function joined(value: string) {
     const date = new Date(String(value).replace(' ', 'T'))
     return Number.isNaN(date.getTime()) ? '' : t('Joined {date}', { date: i18n.date(date, { year: 'numeric', month: 'short', day: 'numeric' }) })
@@ -207,7 +207,7 @@ export function useSettings(root: Ref<HTMLElement | undefined>, dialog: Ref<HTML
     people.saving = true
     status('user', 'Saving…')
     try {
-      await request('/users.php', { action, id: user.editing?.id, username: user.username.trim(), password: user.password, confirm_password: user.confirm, current_password: user.adminPassword, active: user.active, role: 'admin' })
+      await request('/users.php', { action, id: user.editing?.id, username: user.username.trim(), password: user.password, confirm_password: user.confirm, current_password: user.adminPassword, active: user.active, role: 'user' })
       dialog.value?.close()
       await loadUsers()
       status('users', action === 'create' ? 'Account created. They can sign in with their own password.' : 'Account updated.', 'success')

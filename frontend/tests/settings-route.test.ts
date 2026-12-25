@@ -41,7 +41,7 @@ async function mounting(role = 'admin', compatible = false) {
   const mail = { connected: true, imap: { host: 'mock.invalid', user: 'fixture@mock.invalid', hasPassword: true }, ai: compatible ? { provider: 'openai_compatible', model: 'test-model', baseUrl: 'https://api.example.com/v1', hasKey: true } : { provider: '', model: '', baseUrl: '', hasKey: false }, providers: compatible ? [{id:'openai_compatible',name:'Compatible'}] : [] }
   const request = vi.fn(async (path: string, opts?: RequestInit) => {
     if (path === '/credentials.php') return response({ csrf: token, user_id: 1, username: 'Example', role })
-    if (path === '/users.php') return opts?.method === 'POST' ? response({ok:true}) : response({ csrf: token, current_user_id: 1, users: [{ id: 1, username: 'Example', role, active: true }, { id: 2, username: '<img> Other', role: 'admin', active: false, created_at: '2026-01-01' }] })
+    if (path === '/users.php') return opts?.method === 'POST' ? response({ok:true}) : response({ csrf: token, current_user_id: 1, users: [{ id: 1, username: 'Example', role, active: true }, { id: 2, username: '<img> Other', role: 'user', active: false, created_at: '2026-01-01' }] })
     if (path === '/mail.php?view=settings') return response({ data: mail })
     if (path === '/state.php') return response({ revision: 4 })
     return new Response('', { status: 404 })
@@ -58,10 +58,12 @@ async function mounting(role = 'admin', compatible = false) {
   return { storage, active, request, put, canReloadForLanguage }
 }
 
-it('renders admin data as text and submits validated account changes through the existing CSRF API', async () => {
+it('renders owner and member data as text and submits validated account changes through the existing CSRF API', async () => {
   const { request } = await mounting()
   expect(get('usersList').querySelector('img')).toBeNull()
   expect(get('usersList').textContent).toContain('<img> Other')
+  expect(get('usersList').textContent).toContain('Owner')
+  expect(get('usersList').textContent).toContain('Member')
   const manage = get('usersList').querySelector('button')!
   manage.click()
   await settle()
@@ -73,12 +75,12 @@ it('renders admin data as text and submits validated account changes through the
   await vi.waitFor(() => expect(get('usersMessage').textContent).toContain('Account updated.'))
   const [, opts] = request.mock.calls.find(([url, options]) => url === '/users.php' && options?.method === 'POST')!
   expect(opts?.headers).toMatchObject({ 'X-CSRF-Token': 'fixture-csrf' })
-  expect(JSON.parse(String(opts?.body))).toMatchObject({ action: 'update', id: 2, username: 'Renamed', current_password: 'single-use-feedback', active: false })
+  expect(JSON.parse(String(opts?.body))).toMatchObject({ action: 'update', id: 2, username: 'Renamed', current_password: 'single-use-feedback', active: false, role: 'user' })
   expect(get<HTMLInputElement>('adminPassword').value).toBe('')
 })
 
 it('hides account management for members, guards language switches, and clears secrets on navigation', async () => {
-  const { active, request, put, storage, canReloadForLanguage } = await mounting('member')
+  const { active, request, put, storage, canReloadForLanguage } = await mounting('user')
   expect(get('people').hidden).toBe(true)
   expect(request.mock.calls.some(([path]) => path === '/users.php')).toBe(false)
   change('currentPassword', 'fixture-password')

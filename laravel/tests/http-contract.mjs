@@ -171,6 +171,23 @@ const password = 'another-fixture-only-password';
 const created = await request('/users.php', { ...auth, method:'POST', want:201,
     body:{action:'create',username,password,confirm_password:password,current_password:secret} });
 const second = await login('other', username, password);
+const members = (await request('/users.php', auth)).data.users;
+const member = members.find(user => user.id === created.data.id);
+assert.equal(member.role, 'user', 'New accounts are members');
+const own = (await request('/credentials.php', {...auth})).data;
+const memberAuth = {session:'other', csrf: second.csrf};
+await request('/users.php', {...memberAuth, want:403});
+await request('/users.php', {...memberAuth, method:'POST', want:403,
+    body:{action:'update',id:own.user_id,username:owner,password,confirm_password:password,current_password:password}});
+await request('/users.php', {...memberAuth, method:'POST', want:403,
+    body:{action:'create',username:'unauthorized-member',password,confirm_password:password,current_password:password}});
+await request('/users.php', {...auth, method:'POST', want:400,
+    body:{action:'create',username:'new-admin',password,confirm_password:password,current_password:secret,role:'admin'}});
+await request('/users.php', {...auth, method:'POST', want:400,
+    body:{action:'update',id:created.data.id,username,current_password:secret,active:true,role:'admin'}});
+await request('/users.php', {...auth, method:'POST', want:400,
+    body:{action:'update',id:own.user_id,username:owner,current_password:secret,active:false}});
+assert.equal((await request('/credentials.php', memberAuth)).data.role, 'user');
 
 const chatPath = '/assistant-chat.php/';
 const chat = (action, body, options = {}) => request(chatPath + action, {...auth, method:'POST', body, ...options});
