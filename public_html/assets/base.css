@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap');
 
 /* Edi Finance design tokens (shared across the Life OS shell). */
 :root {
@@ -30,6 +30,9 @@
   --radius-lg: 16px;
   --radius-md: 12px;
   --radius-sm: 8px;
+  --font-sans: "Manrope", "Vazirmatn", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif;
+  --text-xs: 12px; --text-sm: 13px; --text-base: 14px; --text-lg: 16px; --text-xl: 20px; --text-2xl: 24px;
+  --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px; --space-5: 20px; --space-6: 24px;
   --font-mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
   color-scheme: dark;
 }
@@ -70,7 +73,7 @@ html { scrollbar-width: thin; scrollbar-color: var(--border-strong) transparent;
 body {
   margin: 0;
   min-height: 100vh;
-  font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-family: var(--font-sans);
   color: var(--text);
   background: var(--bg);
   font-size: 14px;
@@ -91,7 +94,7 @@ body::before {
   z-index: 0;
 }
 
-.aurora { position: fixed; inset: -20%; z-index: 0; pointer-events: none; filter: blur(70px); }
+.aurora { position: fixed; inset: -20%; z-index: 0; pointer-events: none; filter: blur(48px); contain: strict; }
 .aurora span { position: absolute; border-radius: 50%; }
 .aurora span:nth-child(1) { width: 44vw; height: 44vw; left: -8vw; top: -16vh; background: radial-gradient(circle, var(--blob-a), transparent 65%); animation: drift-one 32s ease-in-out infinite alternate; }
 .aurora span:nth-child(2) { width: 38vw; height: 38vw; right: -12vw; top: 28vh; background: radial-gradient(circle, var(--blob-b), transparent 65%); animation: drift-two 38s ease-in-out infinite alternate; }
@@ -157,7 +160,7 @@ button { border: 0; color: var(--text); cursor: pointer; background: none; }
 .eyebrow {
   display: inline-block;
   color: var(--accent);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
   letter-spacing: 0.18em;
   text-transform: uppercase;
@@ -238,7 +241,7 @@ h1 {
   color: var(--text-secondary);
   background: var(--surface-2);
   border: 1px solid var(--border);
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 500;
   white-space: nowrap;
 }
@@ -272,7 +275,7 @@ h1 {
   font-size: 14px;
 }
 
-.label { color: var(--text-secondary); font-size: 11.5px; font-weight: 500; }
+.label { color: var(--text-secondary); font-size: 12px; font-weight: 500; }
 
 .value {
   margin-top: 2px;
@@ -283,7 +286,7 @@ h1 {
   letter-spacing: -0.01em;
 }
 
-.hint { margin-top: 1px; color: var(--text-tertiary); font-size: 11px; }
+.hint { margin-top: 1px; color: var(--text-tertiary); font-size: 12px; }
 
 .progress-wrap { margin-top: 12px; }
 
@@ -323,7 +326,7 @@ h1 {
   align-items: center;
   gap: 4px;
   color: var(--text-tertiary);
-  font-size: 11px;
+  font-size: 12px;
   white-space: nowrap;
 }
 
@@ -388,7 +391,7 @@ h1 {
   margin-bottom: 14px;
 }
 
-.small-note { color: var(--text-tertiary); font-size: 11.5px; }
+.small-note { color: var(--text-tertiary); font-size: 12px; }
 
 .add-form {
   display: grid;
@@ -444,7 +447,7 @@ input[type="color"] { padding: 4px; cursor: pointer; }
   align-items: center;
   gap: 7px;
   color: var(--text-tertiary);
-  font-size: 10.5px;
+  font-size: 12px;
   font-weight: 600;
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -496,7 +499,7 @@ input[type="color"] { padding: 4px; cursor: pointer; }
 .habit-meta {
   margin-top: 1px;
   color: var(--text-tertiary);
-  font-size: 11px;
+  font-size: 12px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -508,7 +511,7 @@ input[type="color"] { padding: 4px; cursor: pointer; }
   min-height: 28px;
   padding: 5px 9px;
   border-radius: var(--radius-sm);
-  font-size: 11.5px;
+  font-size: 12px;
 }
 
 .habit-actions .habit-edit { width: 30px; height: 28px; letter-spacing: .08em; }
@@ -550,7 +553,7 @@ input[type="color"] { padding: 4px; cursor: pointer; }
   display: block;
   margin-top: 1px;
   color: var(--text-tertiary);
-  font-size: 10.5px;
+  font-size: 12px;
 }
 
 .category-actions { display: flex; gap: 4px; }
@@ -559,7 +562,7 @@ input[type="color"] { padding: 4px; cursor: pointer; }
   min-height: 26px;
   padding: 5px 8px;
   border-radius: var(--radius-sm);
-  font-size: 11px;
+  font-size: 12px;
 }
 
 /* ---------- today checklist panel ---------- */
@@ -607,7 +610,7 @@ input[type="color"] { padding: 4px; cursor: pointer; }
 
 .today-item.done .today-name { color: var(--text-secondary); text-decoration: line-through; text-decoration-color: var(--border-strong); }
 
-.today-meta { color: var(--text-tertiary); font-size: 11px; font-family: var(--font-mono); }
+.today-meta { color: var(--text-tertiary); font-size: 12px; font-family: var(--font-mono); }
 
 /* ---------- calendar ---------- */
 
@@ -674,7 +677,7 @@ input[type="color"] { padding: 4px; cursor: pointer; }
   border-radius: 6px;
 }
 
-.day-name { margin-top: 3px; color: var(--text-tertiary); font-size: 9.5px; white-space: nowrap; }
+.day-name { margin-top: 3px; color: var(--text-tertiary); font-size: 12px; white-space: nowrap; }
 
 .today-head { background: var(--accent-soft) !important; }
 .today-head .day-num { background: var(--accent); color: var(--on-accent); }
@@ -697,7 +700,7 @@ input[type="color"] { padding: 4px; cursor: pointer; }
   font-size: 12.5px;
 }
 
-.table-label-text small { display: block; color: var(--text-tertiary); margin-top: 1px; font-size: 10.5px; }
+.table-label-text small { display: block; color: var(--text-tertiary); margin-top: 1px; font-size: 12px; }
 
 .check-cell { width: 40px; height: 40px; padding: 5px; }
 
@@ -779,7 +782,7 @@ input[type="color"] { padding: 4px; cursor: pointer; }
 
 .edit-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; }
 
-.edit-card label { display: grid; gap: 6px; color: var(--text-secondary); font-size: 11.5px; font-weight: 500; }
+.edit-card label { display: grid; gap: 6px; color: var(--text-secondary); font-size: 12px; font-weight: 500; }
 
 .edit-row { display: grid; grid-template-columns: 1fr auto; gap: 10px; align-items: end; }
 
@@ -804,4 +807,14 @@ input[type="color"] { padding: 4px; cursor: pointer; }
   .habit-row-wrap { grid-template-columns: 1fr; }
   .habit-table th:first-child, .habit-table td:first-child { min-width: 190px; max-width: 190px; }
   .floating-add { width: 42px; height: 42px; right: 16px; bottom: 16px; }
+}
+
+/* UI polish 2: performance + consistency guards */
+@media (max-width: 760px) {
+  .aurora { filter: blur(32px); }
+  .aurora span:nth-child(3) { display: none; }
+  .edit-dialog::backdrop { -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .aurora span { animation: none !important; }
 }

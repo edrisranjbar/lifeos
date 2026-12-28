@@ -1,4 +1,4 @@
-@import url("https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,300;9..144,450;9..144,600;9..144,700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Vazirmatn:wght@300;400;500;600;700&display=swap");
+@import url("https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,300;9..144,450;9..144,600;9..144,700&family=Manrope:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&family=Vazirmatn:wght@300;400;500;600;700&display=swap");
 
 /* ── DESIGN TOKENS ─────────────────────────────────────────────────────────── */
 :root {
@@ -102,7 +102,7 @@ html {
   scroll-behavior: smooth;
 }
 body {
-  font-family: "Inter", "Vazirmatn", system-ui, sans-serif;
+  font-family: "Manrope", "Vazirmatn", system-ui, sans-serif;
   font-size: 14px;
   line-height: 1.5;
   background: var(--ink);
@@ -218,7 +218,7 @@ summary:focus-visible {
 .eyebrow {
   display: block;
   color: var(--jade);
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 600;
   letter-spacing: 0.12em;
   text-transform: uppercase;
@@ -253,7 +253,7 @@ summary:focus-visible {
   margin-top: 28px;
 }
 .page-note {
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--muted-2);
 }
 .load-error {
@@ -443,7 +443,7 @@ summary:focus-visible {
   border-inline-start: 1px solid var(--ink-line);
 }
 .metric-label {
-  font-size: 10.5px;
+  font-size: 12px;
   font-weight: 600;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -456,7 +456,7 @@ summary:focus-visible {
   overflow-wrap: anywhere;
 }
 .metric-note {
-  font-size: 11px;
+  font-size: 12px;
   line-height: 1.5;
   color: var(--muted-2);
 }
@@ -572,7 +572,7 @@ summary:focus-visible {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  font-size: 11px;
+  font-size: 12px;
   color: var(--muted-2);
 }
 .stream-amount {
@@ -616,7 +616,7 @@ summary:focus-visible {
   padding: 0 8px 10px;
   border-bottom: 1px solid var(--ink-line);
   color: var(--muted-2);
-  font-size: 10.5px;
+  font-size: 12px;
   font-weight: 600;
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -672,7 +672,7 @@ summary:focus-visible {
 .tx-date {
   color: var(--muted-2);
   white-space: nowrap;
-  font-size: 11.5px;
+  font-size: 12px;
 }
 .tx-amount {
   font-weight: 600;
@@ -713,7 +713,7 @@ summary:focus-visible {
   border-inline-start: 0;
 }
 .summary-strip span {
-  font-size: 11px;
+  font-size: 12px;
   color: var(--muted-2);
   line-height: 1.4;
 }
@@ -779,7 +779,7 @@ summary:focus-visible {
   border-radius: 7px;
   background: transparent;
   color: var(--muted-2);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 500;
 }
 .icon-btn:hover {
@@ -802,7 +802,7 @@ summary:focus-visible {
   text-align: end;
 }
 .budget-amount-row span {
-  font-size: 10px;
+  font-size: 12px;
   letter-spacing: 0.04em;
   text-transform: uppercase;
   color: var(--muted-2);
@@ -832,7 +832,7 @@ summary:focus-visible {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  font-size: 10.5px;
+  font-size: 12px;
   color: var(--muted-2);
 }
 .over-note {
@@ -844,7 +844,7 @@ summary:focus-visible {
   gap: 4px;
   padding: 3px 8px;
   border-radius: 99px;
-  font-size: 10.5px;
+  font-size: 12px;
   font-weight: 600;
 }
 .tag-rust {
@@ -914,7 +914,7 @@ summary:focus-visible {
 }
 .empty-state-hint {
   max-width: 250px;
-  font-size: 11.5px;
+  font-size: 12px;
   line-height: 1.6;
   color: var(--muted-2);
 }
@@ -996,7 +996,7 @@ input[type="checkbox"] {
   display: block;
   margin: 0 0 6px 2px;
   color: var(--muted-2);
-  font-size: 10.5px;
+  font-size: 12px;
   font-weight: 600;
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -1021,7 +1021,7 @@ input[type="checkbox"] {
   top: 50%;
   transform: translateY(-50%);
   color: var(--muted-2);
-  font-size: 10.5px;
+  font-size: 12px;
   font-weight: 600;
   letter-spacing: 0.04em;
   pointer-events: none;
@@ -1172,7 +1172,7 @@ input[type="checkbox"] {
   overflow-wrap: anywhere;
 }
 .category-option-copy small {
-  font-size: 10.5px;
+  font-size: 12px;
   color: var(--muted-2);
 }
 .category-option-copy small.is-over {
@@ -1186,7 +1186,7 @@ input[type="checkbox"] {
   padding: 7px 13px;
   border-top: 1px solid var(--ink-line);
   color: var(--muted-2);
-  font-size: 10.5px;
+  font-size: 12px;
 }
 .category-empty {
   padding: 24px 14px;
@@ -1227,7 +1227,7 @@ input[type="checkbox"] {
   display: block;
   margin-bottom: 6px;
   color: var(--jade);
-  font-size: 9.5px;
+  font-size: 12px;
   font-weight: 600;
   letter-spacing: 0.1em;
   text-transform: uppercase;
@@ -1280,7 +1280,7 @@ input[type="checkbox"] {
   display: block;
   margin-top: 3px;
   color: var(--muted-2);
-  font-size: 11px;
+  font-size: 12px;
   line-height: 1.55;
 }
 .modal-box input[type="number"]:disabled {
@@ -1338,7 +1338,7 @@ input[type="checkbox"] {
 }
 .danger-copy p {
   color: var(--muted-2);
-  font-size: 11.5px;
+  font-size: 12px;
   line-height: 1.6;
 }
 .settings-section + .settings-section {
@@ -1508,7 +1508,7 @@ html[dir="rtl"] input,
 html[dir="rtl"] select,
 html[dir="rtl"] textarea,
 html[dir="rtl"] button {
-  font-family: "Vazirmatn", "Inter", sans-serif;
+  font-family: "Vazirmatn", "Manrope", sans-serif;
 }
 html[dir="rtl"] :is(.eyebrow, .metric-label, .field-label, .modal-kicker, .ledger-table th, .budget-amount-row span) {
   letter-spacing: 0;
@@ -1711,7 +1711,7 @@ html[dir="rtl"] .stream-amount {
   }
   .page-heading h1 {
     color: #000 !important;
-    font-family: Georgia, serif;
+    font-family: Manrope, "Vazirmatn", system-ui, sans-serif;
     font-size: 22pt !important;
     line-height: 1;
   }
