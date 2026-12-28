@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap');
 
 :root {
   --bg: #05070a;
@@ -19,7 +19,7 @@
   --ink: #27251f;
   --board-ink: #f2efe6;
   --ink-soft: rgba(39, 37, 31, 0.62);
-  --font-hand: "Inter", system-ui, sans-serif;
+  --font-hand: var(--font-sans, "Manrope", "Vazirmatn", system-ui, sans-serif);
   --font-mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
   /* Note papers: soft pastels that read well on both themes. */
   --paper-yellow: #fdf0a3;
@@ -60,7 +60,7 @@ html, body {
   overflow: hidden;
   background: var(--bg);
   color: var(--text);
-  font-family: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-family: "Manrope", system-ui, -apple-system, "Segoe UI", sans-serif;
 }
 body { display: flex; flex-direction: column; }
 
@@ -81,9 +81,9 @@ button svg, .search-field svg, .empty-icon svg { width: 16px; height: 16px; flex
   margin: 0 auto;
   padding: 16px 0;
 }
-.eyebrow { display: block; color: var(--accent); font-size: 11px; font-weight: 600; letter-spacing: .18em; text-transform: uppercase; }
+.eyebrow { display: block; color: var(--accent); font-size: 12px; font-weight: 600; letter-spacing: .18em; text-transform: uppercase; }
 .title-line { display: flex; align-items: center; gap: 12px; margin-top: 8px; }
-.toolbar-left h1 { margin: 0; font: 400 clamp(30px, 4vw, 42px)/1 Georgia, "Times New Roman", serif; letter-spacing: -.02em; }
+.toolbar-left h1 { margin: 0; font: 700 clamp(30px, 4vw, 42px)/1 Manrope, "Vazirmatn", system-ui, sans-serif; letter-spacing: -.02em; }
 .count-pill { padding: 4px 10px; border: 1px solid var(--border); border-radius: 999px; color: var(--text-tertiary); font-size: 12px; font-weight: 500; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .toolbar-hint { margin: 10px 0 0; color: var(--text-tertiary); font-size: 12.5px; }
 
@@ -93,7 +93,7 @@ button svg, .search-field svg, .empty-icon svg { width: 16px; height: 16px; flex
 .search { flex: 1; min-width: 0; height: 100%; border: 0; outline: 0; background: transparent; color: var(--text); font-size: 14px; }
 .search::placeholder { color: var(--text-tertiary); }
 .search::-webkit-search-cancel-button { cursor: pointer; }
-.search-field kbd { padding: 2px 7px; border: 1px solid var(--border); border-radius: 6px; color: var(--text-tertiary); font: 500 11px var(--font-mono); }
+.search-field kbd { padding: 2px 7px; border: 1px solid var(--border); border-radius: 6px; color: var(--text-tertiary); font: 500 12px var(--font-mono); }
 .search-field:focus-within kbd { display: none; }
 
 .btn-primary { display: inline-flex; align-items: center; gap: 7px; height: 40px; padding: 0 16px 0 13px; border: 0; border-radius: 11px; background: var(--accent); color: var(--bg); font-weight: 600; font-size: 14px; white-space: nowrap; box-shadow: 0 6px 18px color-mix(in srgb, var(--accent) 25%, transparent); }
@@ -196,17 +196,17 @@ button svg, .search-field svg, .empty-icon svg { width: 16px; height: 16px; flex
 .sticky-head { display: flex; align-items: baseline; gap: 8px; min-width: 0; margin-bottom: 6px; }
 .sticky-title { flex: 1; min-width: 0; margin: 0; font-size: 1.05em; font-weight: 650; line-height: 1.3; letter-spacing: -.01em; overflow-wrap: anywhere; }
 .sticky-title[hidden] { display: none; }
-.sticky-edited { margin-inline-start: auto; flex: none; color: var(--ink-soft); font: 500 10.5px Inter, system-ui, sans-serif; white-space: nowrap; }
+.sticky-edited { margin-inline-start: auto; flex: none; color: var(--ink-soft); font: 500 12px Manrope, system-ui, sans-serif; white-space: nowrap; }
 .sticky.editing .sticky-head { display: none; }
 
 /* Edit bar: title field plus font controls */
 .note-format { display: none; flex-direction: column; gap: 8px; margin-bottom: 8px; }
 .sticky.editing .note-format { display: flex; }
-.sticky-title-input { width: 100%; padding: 2px 0 6px; border: 0; border-bottom: 1px solid rgba(0, 0, 0, .14); outline: 0; background: transparent; color: var(--ink); font: 650 15px/1.3 Inter, system-ui, sans-serif; }
+.sticky-title-input { width: 100%; padding: 2px 0 6px; border: 0; border-bottom: 1px solid rgba(0, 0, 0, .14); outline: 0; background: transparent; color: var(--ink); font: 650 15px/1.3 Manrope, system-ui, sans-serif; }
 .sticky-title-input::placeholder { color: var(--ink-soft); font-weight: 500; }
 .sticky-title-input:focus { border-bottom-color: var(--ink); }
 .note-format-row { display: flex; gap: 6px; padding-inline-end: 36px; }
-.note-format select { flex: 1; min-width: 0; height: 28px; padding: 2px 6px; border: 1px solid rgba(0, 0, 0, .14); border-radius: 7px; background: rgba(255, 255, 255, .5); color: var(--ink); font: 12px Inter, system-ui, sans-serif; cursor: pointer; }
+.note-format select { flex: 1; min-width: 0; height: 28px; padding: 2px 6px; border: 1px solid rgba(0, 0, 0, .14); border-radius: 7px; background: rgba(255, 255, 255, .5); color: var(--ink); font: 12px Manrope, system-ui, sans-serif; cursor: pointer; }
 .note-format select:last-child { flex: 0 0 70px; }
 .note-format select:focus-visible, .sticky-footer button:focus-visible, .reveal-note:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 
@@ -229,7 +229,7 @@ button svg, .search-field svg, .empty-icon svg { width: 16px; height: 16px; flex
 .markdown-preview a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
 .preview-empty { color: var(--ink-soft); font-style: italic; }
 
-.reveal-note { position: absolute; top: 50%; left: 50%; z-index: 3; display: inline-flex; align-items: center; gap: 7px; padding: 8px 12px; border: 1px solid rgba(0, 0, 0, .12); border-radius: 999px; background: rgba(255, 255, 255, .92); color: var(--ink); font: 600 12px Inter, system-ui, sans-serif; white-space: nowrap; transform: translate(-50%, -50%); box-shadow: 0 6px 16px rgba(0, 0, 0, .15); }
+.reveal-note { position: absolute; top: 50%; left: 50%; z-index: 3; display: inline-flex; align-items: center; gap: 7px; padding: 8px 12px; border: 1px solid rgba(0, 0, 0, .12); border-radius: 999px; background: rgba(255, 255, 255, .92); color: var(--ink); font: 600 12px Manrope, system-ui, sans-serif; white-space: nowrap; transform: translate(-50%, -50%); box-shadow: 0 6px 16px rgba(0, 0, 0, .15); }
 .reveal-note svg { width: 14px; height: 14px; }
 .reveal-note[hidden] { display: none; }
 
@@ -262,7 +262,7 @@ button svg, .search-field svg, .empty-icon svg { width: 16px; height: 16px; flex
 .sticky .sticky-voice-input { display: none; position: absolute; top: 48px; inset-inline-end: 14px; z-index: 3; width: 28px; height: 28px; }
 .sticky.editing .sticky-voice-input { display: grid; }
 .sticky .resize-handle, .board-image .resize-handle { position: absolute; right: 0; bottom: 0; width: 18px; height: 18px; border-bottom-right-radius: 14px; cursor: nwse-resize; background: linear-gradient(135deg, transparent 0 55%, rgba(0, 0, 0, .25) 55% 62%, transparent 62% 72%, rgba(0, 0, 0, .25) 72% 79%, transparent 79%); touch-action: none; opacity: 0; transition: opacity 120ms ease; }
-.sticky .resize-help { position: absolute; inset: auto 8px 22px; z-index: 1; margin: 0; padding: 6px 8px; border-radius: 6px; background: var(--paper); color: var(--ink); font-size: 11px; line-height: 1.4; pointer-events: none; }
+.sticky .resize-help { position: absolute; inset: auto 8px 22px; z-index: 1; margin: 0; padding: 6px 8px; border-radius: 6px; background: var(--paper); color: var(--ink); font-size: 12px; line-height: 1.4; pointer-events: none; }
 .sticky .resize-handle { padding: 0; border: 0; }
 .sticky .resize-handle:focus-visible, .sticky .markdown-preview:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
 .sticky:hover .resize-handle, .sticky.editing .resize-handle, .sticky.resizing .resize-handle, .sticky .resize-handle:focus-visible,
@@ -332,7 +332,7 @@ button svg, .search-field svg, .empty-icon svg { width: 16px; height: 16px; flex
 .draw-actions button:hover { background: var(--surface-2); color: var(--text); }
 .draw-actions button[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); }
 .draw-ink:focus-visible, .draw-width:focus-visible, .draw-actions button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.draw-hint { color: var(--text-tertiary); font-size: 11.5px; white-space: nowrap; }
+.draw-hint { color: var(--text-tertiary); font-size: 12px; white-space: nowrap; }
 
 /* ── Mind map ──────────────────────────────────────────────── */
 /* Zero-size svg with overflow visible: paths use raw board coordinates. */
@@ -420,7 +420,7 @@ button svg, .search-field svg, .empty-icon svg { width: 16px; height: 16px; flex
 .map-action { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 9px; border: 0; border-radius: 8px; background: transparent; color: var(--text-secondary); font-size: 12.5px; font-weight: 600; }
 .map-action:hover:not(:disabled) { background: var(--surface-2); color: var(--text); }
 .map-action:disabled { opacity: .45; cursor: default; }
-.map-hint { color: var(--text-tertiary); font-size: 11.5px; white-space: nowrap; }
+.map-hint { color: var(--text-tertiary); font-size: 12px; white-space: nowrap; }
 
 /* ── Toast ───────────────────────────────────────────────────── */
 .toast { position: fixed; bottom: 24px; left: 50%; z-index: 60; padding: 10px 18px; border: 1px solid var(--border); border-radius: 11px; background: var(--surface); color: var(--text); box-shadow: var(--shadow-card); font-size: 14px; opacity: 0; pointer-events: none; transform: translateX(-50%) translateY(20px); transition: opacity 200ms ease, transform 200ms ease; }
@@ -455,4 +455,12 @@ button svg, .search-field svg, .empty-icon svg { width: 16px; height: 16px; flex
   .toolbar-right #newNoteBtn { grid-column: 1 / -1; width: 100%; height: 42px; justify-content: center; }
   .canvas-controls { bottom: calc(12px + env(safe-area-inset-bottom)); inset-inline-end: 12px; padding: 4px; }
   .canvas-controls button { min-height: 38px; padding: 8px 10px; }
+}
+
+/* UI polish 2: Notes fixes */
+.sticky-title, .sticky-body, .markdown-preview, .mind-label { unicode-bidi: plaintext; text-align: start; }
+.sticky { content-visibility: auto; contain-intrinsic-size: auto 240px; }
+@media (max-width: 760px) {
+  .empty-card { max-width: calc(100vw - 48px); padding: 24px 20px; }
+  .draw-hint, .map-hint { white-space: normal; }
 }

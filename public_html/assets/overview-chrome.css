@@ -39,7 +39,7 @@ html[data-workspace-page] .os-nav a:focus-visible {
   outline-offset:-2px;
 }
 html[data-workspace-page="dashboard"] #dashboard {
-  --overview-font: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", "Overview Vazirmatn", sans-serif;
+  --overview-font: Manrope, ui-sans-serif, system-ui, -apple-system, "Segoe UI", "Overview Vazirmatn", sans-serif;
   --overview-title: clamp(1.75rem, 1.35rem + 1.25vw, 2.25rem);
   --overview-section: clamp(1.0625rem, .95rem + .35vw, 1.375rem);
   font-family: var(--overview-font);
@@ -72,7 +72,7 @@ html[data-workspace-page="dashboard"] .dash-dateline {
   gap:6px;
   color:var(--overview-muted);
   font-family:inherit;
-  font-size:.75rem;
+  font-size:12px;
   font-weight:550;
   line-height:1.45;
   letter-spacing:0;
@@ -91,8 +91,8 @@ html[data-workspace-page="dashboard"] .weather-peek {
 html[data-workspace-page="dashboard"] .weather-peek:hover { background:#2b2b2d; border-color:#4b4b4d; }
 html[data-workspace-page="dashboard"] #weather-peek-icon { inline-size:28px; block-size:27px; }
 html[data-workspace-page="dashboard"] .weather-peek-copy { gap:2px; }
-html[data-workspace-page="dashboard"] .weather-peek-copy strong { gap:6px; font-size:11px; }
-html[data-workspace-page="dashboard"] #weather-peek-temperature { font-size:11px; }
+html[data-workspace-page="dashboard"] .weather-peek-copy strong { gap:6px; font-size:12px; }
+html[data-workspace-page="dashboard"] #weather-peek-temperature { font-size:12px; }
 html[data-workspace-page="dashboard"] #weather-peek-condition,
 html[data-workspace-page="dashboard"] .weather-peek-arrow { color:var(--overview-muted); }
 
@@ -116,7 +116,7 @@ html[data-workspace-page="dashboard"] .weather-peek-arrow { color:var(--overview
     gap:5px;
   }
   html[data-workspace-page] .os-nav .due-bell { flex-basis:28px; inline-size:28px; block-size:28px; }
-  html[data-workspace-page] .os-nav .log-nav { min-block-size:28px; padding:2px 6px; font-size:10px; }
+  html[data-workspace-page] .os-nav .log-nav { min-block-size:28px; padding:2px 6px; font-size:12px; }
   html[data-workspace-page] .os-nav nav { gap:3px; }
   html[data-workspace-page] .os-nav nav a {
     min-block-size:35px;
@@ -180,7 +180,7 @@ html[data-workspace-page="dashboard"] #dashboard :is(.score-summary h2, .card-ti
   letter-spacing: -.02em;
 }
 html[data-workspace-page="dashboard"] #dashboard :is(.card-kicker, .metric-label, .score-part small) {
-  font-size: .75rem;
+  font-size: 12px;
   font-weight: 600;
   line-height: 1.45;
   letter-spacing: .025em;
