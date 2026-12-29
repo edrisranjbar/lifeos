@@ -96,6 +96,21 @@ describe('Shared-note isolated page',()=>{
     expect(update).toEqual({action:'update',token:'b'.repeat(64),revision:note.revision,title:'Changed title',body:expect.any(String),format:'rich'})
     expect(JSON.parse(update.body)).toMatchObject({type:'doc',content:[{type:'paragraph',content:[{type:'text',text:'Draft'}]}]})
   })
+
+  it('renders persisted rich note formatting for a link recipient without editing or exposing raw JSON',async()=>{
+    history.replaceState(null,'','/shared-note#token='+ 'b'.repeat(64))
+    const richBody=JSON.stringify({type:'doc',content:[{type:'paragraph',content:[{type:'text',marks:[{type:'textStyle',attrs:{fontFamily:'Arial',fontSize:'18pt'}},{type:'bold'}],text:'Visual rich content'}]}]})
+    const fetcher=vi.fn(async(_path:string,init:RequestInit)=>response(init.method==='GET'?{csrf:'g',authenticated:false}:{...note,note:{...note.note,format:'rich',body:richBody}}))
+    vi.stubGlobal('fetch',fetcher)
+    const app=mount(SharedNote,{attachTo:document.body});wrapper=app
+    await vi.waitFor(()=>expect(app.find('.tiptap').exists()).toBe(true))
+    expect(app.get('.tiptap').attributes('contenteditable')).toBe('false')
+    expect(app.get('.tiptap strong').text()).toBe('Visual rich content')
+    const styled=app.get('.tiptap span[style]')
+    expect(styled.attributes('style')).toContain('font-family')
+    expect(styled.attributes('style')).toContain('18pt')
+    expect(app.get('.tiptap').text()).not.toContain('fontFamily')
+  })
   it('burns email invite from the browser URL once claimed and only uses the opaque account-bound ID',async()=>{
     history.replaceState(null,'','/shared-note#invite='+ 'c'.repeat(64))
     const fetcher=vi.fn(async(_path:string,init:RequestInit)=>response(init.method==='GET'?{csrf:'g',authenticated:true}:note))

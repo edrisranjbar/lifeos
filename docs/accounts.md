@@ -87,3 +87,5 @@ production smoke test; the security suite exercises a fake transport only.
 Owner and recipient writes share the same state transaction/revision protection.
 Revoking a grant or deleting the note invalidates access immediately, including
 when the same note ID is restored later. Sharing does not expose document history.
+
+Rich notes support at most two embedded PNG/JPEG/WebP raster images, up to 256 KiB per image (512 KiB combined), 1600 pixels per axis, and 750 KB per note. The owner’s entire Notepad state remains subject to the 2 MB document ceiling; invitations do not expand either limit. The shared editor uses the same content and image validation.

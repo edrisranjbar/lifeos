@@ -31,3 +31,5 @@ button.primary{background:#1967d2;color:white;border-color:#1967d2}
 
 .shared-tools select{font:inherit;padding:.45rem .8rem;border:1px solid #dfe3e9;border-radius:6px;color:inherit;background:transparent}
 .document-paper .tiptap img{max-width:100%;height:auto;display:block}
+
+.shared-image-help{color:#64748b;font-size:.78rem;margin:0 0 1rem}

@@ -24,4 +24,13 @@ foreach (['0.0.0.0/0'=>false, '::/0'=>false, '192.0.2.10/32'=>true] as $setting 
     if (!str_contains($result->headers->get('Content-Security-Policy'), "script-src 'self';")) throw new RuntimeException('Unsafe script policy');
 }
 putenv('LIFEOS_TRUSTED_PROXIES');
-echo "security middleware proxy, CSP and HSTS checks passed\n";
+foreach (['/shared-note', '/shared-note.php', '/notepad-shares.php', '/assets/vue/shared-note.mjs', '/assets/shared-note.css'] as $path) {
+    $req = Request::create('https://example.test'.$path, 'GET');
+    $result = $headers->handle($req, fn () => new Response('fixture'));
+    if ($result->headers->get('Referrer-Policy') !== 'no-referrer' || !$result->headers->hasCacheControlDirective('no-store')
+        || $result->headers->get('X-Frame-Options') !== 'DENY'
+        || !str_contains($result->headers->get('Content-Security-Policy'), "frame-ancestors 'none'")) {
+        throw new RuntimeException('Unsafe shared note security headers');
+    }
+}
+echo "security middleware proxy, CSP, HSTS and shared-note headers passed\n";

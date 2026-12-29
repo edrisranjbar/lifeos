@@ -127,8 +127,9 @@ onBeforeUnmount(()=>window.removeEventListener('beforeunload',beforeUnload))
         <label class="sr-only" for="sharedSize">Font size</label>
         <select id="sharedSize" :value="rich?.fontValue('fontSize') || ''" :disabled="!editable" @change="rich?.setSize(($event.target as HTMLSelectElement).value)"><option value="">Default size</option><option v-for="size in SIZES" :key="size" :value="size">{{ size }}</option></select>
         <input ref="imageInput" type="file" accept="image/png,image/jpeg,image/webp" hidden @change="addImage">
-        <button type="button" :disabled="!editable" @click="imageInput?.click()">Insert image</button>
+        <button type="button" :disabled="!editable" @click="imageInput?.click()" title="Up to 2 PNG, JPEG or WebP images, 256 KiB each">Insert image</button>
       </div>
+      <p v-if="note.mode==='edit' && format!=='html'" class="shared-image-help">Images: up to 2 per note, 256 KiB each (PNG, JPEG or WebP).</p>
       <RichDocument v-if="format!=='html'" ref="rich" :key="note.id" :body="body" :format="format === 'rich' ? 'rich' : 'markdown'" :active="editable" :label="'Shared note text'" :t="t" @change="editRich" @error="error=$event" />
       <textarea v-else id="sharedBody" v-model="body" :readonly="!editable" aria-label="Shared note text" dir="auto"></textarea>
       <footer v-if="note.mode==='edit'" class="shared-footer">
