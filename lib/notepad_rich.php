@@ -147,7 +147,9 @@ function notepad_rich_node(mixed $node, int $depth, array &$budget, array $allow
             }
             break;
         case 'tableHeader': case 'tableCell':
-            notepad_rich_fields($attrs, ['colspan','rowspan','colwidth']);
+            notepad_rich_fields($attrs, ['colspan','rowspan','colwidth','align']);
+            // Tiptap 3.35.3 adds a nullable alignment attribute to both table cells and headers.
+            if (isset($attrs->align) && !in_array($attrs->align, ['left','center','right'], true)) notepad_rich_invalid();
             if (!notepad_rich_integer($attrs->colspan ?? 1, 100) || !notepad_rich_integer($attrs->rowspan ?? 1, 100)) notepad_rich_invalid();
             if (isset($attrs->colwidth)) {
                 if (!is_array($attrs->colwidth) || count($attrs->colwidth) !== ($attrs->colspan ?? 1)) notepad_rich_invalid();

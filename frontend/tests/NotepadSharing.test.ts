@@ -97,6 +97,30 @@ describe('Shared-note isolated page',()=>{
     expect(JSON.parse(update.body)).toMatchObject({type:'doc',content:[{type:'paragraph',content:[{type:'text',text:'Draft'}]}]})
   })
 
+
+  it('updates an editable shared note with revision and adopts the new persisted version',async()=>{
+    history.replaceState(null,'','/shared-note#token='+ 'b'.repeat(64))
+    const fetcher=vi.fn(async(_path:string,init:RequestInit)=>{
+      if(init.method==='GET')return response({csrf:'g',authenticated:false})
+      const input=JSON.parse(String(init.body))
+      if(input.action==='update')return response({...note,mode:'edit',revision:'c'.repeat(64),note:{...note.note,title:input.title,body:input.body,format:input.format}})
+      return response({...note,mode:'edit'})
+    })
+    vi.stubGlobal('fetch',fetcher)
+    const app=mount(SharedNote,{attachTo:document.body});wrapper=app
+    await vi.waitFor(()=>expect(app.find('.tiptap').exists()).toBe(true))
+    await app.get('#sharedTitle').setValue('Updated shared title')
+    const editor=app.findComponent(RichDocument).vm.editor as Editor
+    editor.commands.setContent('Updated shared body',{contentType:'markdown'})
+    await app.get('.shared-footer button').trigger('click')
+    await vi.waitFor(()=>expect(app.get('.shared-footer p').text()).toBe('Saved'))
+    expect(app.get('.tiptap').text()).toBe('Updated shared body')
+    expect(app.get('.tiptap').attributes('contenteditable')).toBe('true')
+    expect(app.get('.shared-footer button').attributes('disabled')).toBeDefined()
+    const payload=JSON.parse(String(fetcher.mock.calls.at(-1)?.[1].body))
+    expect(payload).toEqual({action:'update',token:'b'.repeat(64),revision:note.revision,title:'Updated shared title',body:expect.any(String),format:'rich'})
+    expect(JSON.parse(payload.body)).toMatchObject({type:'doc',content:[{type:'paragraph',content:[{type:'text',text:'Updated shared body'}]}]})
+  })
   it('renders persisted rich note formatting for a link recipient without editing or exposing raw JSON',async()=>{
     history.replaceState(null,'','/shared-note#token='+ 'b'.repeat(64))
     const richBody=JSON.stringify({type:'doc',content:[{type:'paragraph',content:[{type:'text',marks:[{type:'textStyle',attrs:{fontFamily:'Arial',fontSize:'18pt'}},{type:'bold'}],text:'Visual rich content'}]}]})

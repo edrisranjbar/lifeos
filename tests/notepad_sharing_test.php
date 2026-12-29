@@ -124,13 +124,14 @@ $richCurrent = readShare($shares,$richGrant['token']);
 $editPayload=['action'=>'update','token'=>$richGrant['token'],'revision'=>$richCurrent['revision']];
 $png='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+xrZsAAAAASUVORK5CYII=';
 $paragraph=['type'=>'paragraph','content'=>[['type'=>'text','text'=>'Styled body','marks'=>[['type'=>'bold'],['type'=>'textStyle','attrs'=>['fontFamily'=>'Vazirmatn','fontSize'=>'14pt']]]]]];
-$table=['type'=>'table','content'=>[['type'=>'tableRow','content'=>[['type'=>'tableCell','attrs'=>['colspan'=>1,'rowspan'=>1,'colwidth'=>null],'content'=>[['type'=>'paragraph']]]]]]];
+$table=['type'=>'table','content'=>[['type'=>'tableRow','content'=>[['type'=>'tableHeader','attrs'=>['colspan'=>1,'rowspan'=>1,'colwidth'=>null,'align'=>'center'],'content'=>[['type'=>'paragraph']]],['type'=>'tableCell','attrs'=>['colspan'=>1,'rowspan'=>1,'colwidth'=>null,'align'=>null],'content'=>[['type'=>'paragraph']]]]]]];
 $doc=['type'=>'doc','content'=>[$paragraph,$table,['type'=>'image','attrs'=>['src'=>$png,'alt'=>'fixture','title'=>null,'width'=>1,'height'=>1]]]];
 $richBody = json_encode($doc, JSON_THROW_ON_ERROR);
 notepad_validate_rich($richBody);
 check(true,'Supported styles, tables and actual bounded raster accepted');
 fails(fn()=> $shares->access(null,$editPayload+['format'=>'html','body'=>'<script>bad</script>']),422,'Recipient cannot convert a note to raw HTML');
 $invalidDocs = [
+    ['type'=>'doc','content'=>[['type'=>'table','content'=>[['type'=>'tableRow','content'=>[['type'=>'tableCell','attrs'=>['colspan'=>1,'rowspan'=>1,'colwidth'=>null,'align'=>'url(https://example.test)'],'content'=>[['type'=>'paragraph']]]]]]]]],
     ['type'=>'doc','content'=>[['type'=>'image','attrs'=>['src'=>'https://example.test/image.png']]]],
     ['type'=>'doc','content'=>[['type'=>'image','attrs'=>['src'=>'data:image/svg+xml;base64,PHN2Zy8+']]]],
     ['type'=>'doc','content'=>[['type'=>'image','attrs'=>['src'=>str_replace('image/png','image/jpeg',$png)]]]],
