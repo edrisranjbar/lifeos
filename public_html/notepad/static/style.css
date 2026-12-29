@@ -549,6 +549,13 @@ html[dir="rtl"] .outline-toggle svg.collapsed {transform:rotate(90deg);}
 @media(max-width:1000px){.notepad-workspace {grid-template-columns:236px minmax(0,1fr)}}
 @media(max-width:760px){.notepad-workspace,.sidebar-closed .notepad-workspace {grid-template-columns:minmax(0,1fr)}
   .notes-sidebar {width:min(280px,calc(100vw - 44px));padding:16px 10px;box-shadow:var(--shadow)}}
+
+.md-toolbar select {max-width:145px;border:1px solid var(--border,#dadce0);border-radius:4px;padding:4px 6px;background:transparent;color:inherit;font:inherit;min-height:28px;}
+.document-size-select {max-width:90px !important;}
+.table-actions {display:flex;flex-wrap:wrap;gap:4px;padding:4px;align-items:center;}
+.table-actions button {color:inherit;background:transparent;border:1px solid var(--border,#dadce0);border-radius:4px;padding:4px 8px;cursor:pointer;font:inherit;font-size:12px;}
+.document-paper img {display:block;max-width:100%;height:auto;margin:8px auto;}
+
 .notepad-share-dialog { border:1px solid var(--border,#d9e2ec); border-radius:16px; background:var(--surface,#fff); color:var(--text,#1f2937); max-width:min(520px,calc(100vw - 28px)); width:100%; max-height:calc(100dvh - 38px); padding:22px; box-shadow:0 20px 70px #0003; overflow:auto }
 .notepad-share-dialog::backdrop { background:#0f172a66 }
 .notepad-share-dialog header,.share-row,.share-grants li { display:flex; align-items:center; justify-content:space-between; gap:10px }

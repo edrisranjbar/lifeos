@@ -308,6 +308,17 @@ function notepad_invite_transport(array $config): ?Closure
     if (!is_string($base) || !preg_match('~^https://[a-zA-Z0-9.-]+(?::[0-9]{1,5})?$~D', $base)
         || !filter_var($base, FILTER_VALIDATE_URL) || !is_string($from) || !function_exists('mail')) return null;
     try { $from = NotepadShares::email($from); } catch (ApiException) { return null; }
+    // Do not advertise invitations merely because PHP exposes mail(): on Unix
+    // (including the stock Docker image), a sendmail-compatible executable must exist.
+    if (PHP_OS_FAMILY !== 'Windows') {
+        $mailPath = trim((string) ini_get('sendmail_path'));
+        if (!preg_match('/^(?:"([^"]+)"|(\S+))/', $mailPath, $path)) return null;
+        $executable = $path[1] !== '' ? $path[1] : ($path[2] ?? '');
+        if (!is_file($executable) || !is_executable($executable)) return null;
+    } elseif (trim((string) ini_get('SMTP')) === '') {
+        return null;
+    }
+
     return static function (string $email, string $token) use ($base, $from): bool {
         $url = $base . '/shared-note#invite=' . $token;
         $body = "You have been invited to access a note in LifeOS. Sign in to your own LifeOS account to accept this one-time invitation.\n\n" . $url . "\n\nThis invitation expires after 24 hours. Do not forward it. If you did not expect this invitation, ignore this message.\n";

@@ -2,6 +2,8 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import css from '../../../public_html/notepad/static/style.css?raw'
 import { scopeKnowledge } from './knowledge/scoped-style'
+import { FONTS, SIZES, richPlainText } from './knowledge/rich-format'
+import { htmlDocument } from './knowledge/notepad-model'
 import { noteDirection } from './knowledge/markdown'
 import { hasNotes, newNote, normalizeBook, NOTEPAD, parseJSON,
   type Note, type NoteBook, type Sort } from './knowledge/notepad-model'
@@ -16,6 +18,8 @@ const pageHeader = ref<HTMLElement>()
 const input = ref<HTMLTextAreaElement>()
 const rich = ref<InstanceType<typeof RichDocument>>()
 const plainText = ref('')
+const imageInput=ref<HTMLInputElement>()
+function onImage(event:Event){const field=event.target as HTMLInputElement;const file=field.files?.[0];if(file)void rich.value?.insertImage(file);field.value=''}
 const toggle = ref<HTMLButtonElement>()
 const historyToggle = ref<HTMLButtonElement>()
 const shareToggle = ref<HTMLButtonElement>()
@@ -85,7 +89,7 @@ let writes:Promise<boolean> = Promise.resolve(true)
 const note = computed(() => state.value?.notes.find(row => row.id === state.value?.activeId))
 const body = computed(() => note.value?.body ?? '')
 const format = computed(() => note.value?.format ?? 'markdown')
-const direction = computed(() => noteDirection(body.value))
+const direction = computed(() => noteDirection(format.value==='rich'?richPlainText(body.value):body.value))
 const notice = computed(() => saveError.value || t(saving.value ? 'Saving…' : 'Saved'))
 const saveState = computed(() => saveError.value ? 'failed' : saving.value ? 'saving' : 'saved')
 const titleFor = (row:Note) => row.title.trim() || t('Untitled note')
@@ -95,7 +99,7 @@ const tabs = computed(() => {
   if (state.value?.sort === 'recent') notes.sort((a,b) => b.updatedAt - a.updatedAt)
   return notes
 })
-const matched = (row:Note) => `${row.title}\n${row.body}`.toLocaleLowerCase().includes(query.value.trim().toLocaleLowerCase())
+const matched = (row:Note) => `${row.title}\n${row.format==='rich'?richPlainText(row.body):row.body}`.toLocaleLowerCase().includes(query.value.trim().toLocaleLowerCase())
 const writingStats = computed(() => {
   const text = format.value === 'html' ? body.value : plainText.value
   const words = text.trim() ? text.trim().split(/\s+/u).length : 0
@@ -264,6 +268,7 @@ function inputBody(event:Event) {
 function editBody(value:string) {
   if (!note.value) return
   note.value.body = value
+  if(note.value.format!=='html')note.value.format='rich'
   touch(); schedule()
 }
 watch(()=>note.value?.id,()=>{outline.value = []; outlineOpen.value = true; noteMenu.value = ''})
@@ -314,8 +319,10 @@ async function prepareShare() {
 }
 function exportNote() {
   if (!note.value) return
-  const html = format.value === 'html'
-  const url = URL.createObjectURL(new Blob([body.value],{type:html ? 'text/html;charset=utf-8' : 'text/markdown;charset=utf-8'}))
+  const html = format.value !== 'markdown'
+  if(format.value==='rich'&&!rich.value)return
+  const outgoing=format.value==='rich'?htmlDocument(rich.value?.exportHTML()??''):body.value
+  const url = URL.createObjectURL(new Blob([outgoing],{type:html ? 'text/html;charset=utf-8' : 'text/markdown;charset=utf-8'}))
   const link = document.createElement('a')
   link.href = url
   link.download = titleFor(note.value).replace(/[\\/:*?"<>|]/g,'-') + (html ? '.html' : '.md')
@@ -472,6 +479,9 @@ onBeforeUnmount(() => {
               <button type="button" data-md="undo" @mousedown.prevent @click="markdownFormat('undo')" :title="t('Undo')" :aria-label="t('Undo')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 10 5 6l4-4M5 6h9a5 5 0 0 1 0 10h-3"/></svg></button>
               <button type="button" data-md="redo" @mousedown.prevent @click="markdownFormat('redo')" :title="t('Redo')" :aria-label="t('Redo')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 10 4-4-4-4m4 4h-9a5 5 0 0 0 0 10h3"/></svg></button>
               <span class="md-toolbar-separator" aria-hidden="true"></span>
+              <select class="document-font-select" :aria-label="t('Font family')" :title="t('Font family')" :value="rich?.fontValue('fontFamily') || ''" @change="rich?.setFont(($event.target as HTMLSelectElement).value)"><option value="">{{ t('Default font') }}</option><option v-for="font in FONTS" :key="font" :value="font">{{ font }}</option></select>
+              <select class="document-size-select" :aria-label="t('Font size')" :title="t('Font size')" :value="rich?.fontValue('fontSize') || ''" @change="rich?.setSize(($event.target as HTMLSelectElement).value)"><option value="">{{ t('Default size') }}</option><option v-for="size in SIZES" :key="size" :value="size">{{ size.replace('pt','') }}</option></select>
+              <span class="md-toolbar-separator" aria-hidden="true"></span>
               <button type="button" data-md="bold" :aria-pressed="rich?.isActive('bold') || false" @mousedown.prevent @click="markdownFormat('bold')" :title="t('Bold (Ctrl+B)')" :aria-label="t('Bold')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h6a3.5 3.5 0 0 1 0 7H7zM7 12h7a3.5 3.5 0 0 1 0 7H7z"/></svg></button>
               <button type="button" data-md="italic" :aria-pressed="rich?.isActive('italic') || false" @mousedown.prevent @click="markdownFormat('italic')" :title="t('Italic (Ctrl+I)')" :aria-label="t('Italic')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 4h-9M14 20H5M15 4 9 20"/></svg></button>
               <button type="button" data-md="strike" :aria-pressed="rich?.isActive('strike') || false" @mousedown.prevent @click="markdownFormat('strike')" :title="t('Strikethrough')" :aria-label="t('Strikethrough')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 5H9.5a3 3 0 0 0-1.4 5.6M14 13a3.5 3.5 0 0 1-1 6H6M4 12h16"/></svg></button>
@@ -488,15 +498,20 @@ onBeforeUnmount(() => {
               <button type="button" data-md="link" :aria-pressed="rich?.isActive('link') || false" @mousedown.prevent @click="markdownFormat('link')" :title="t('Link')" :aria-label="t('Link')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg></button>
               <span class="md-toolbar-separator" aria-hidden="true"></span>
               <button type="button" data-md="table" :aria-pressed="rich?.isActive('table') || false" @mousedown.prevent @click="markdownFormat('table')" :title="t('Insert table')" :aria-label="t('Insert table')"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M3 15h18M10 10v10"/></svg></button>
+              <button type="button" data-md="image" @mousedown.prevent @click="imageInput?.click()" :title="t('Insert image (PNG, JPEG or WebP; up to 2 images, 256 KB each)')" :aria-label="t('Insert image')"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m3 18 5-5 4 4 4-5 5 5"/></svg></button>
+              <input ref="imageInput" type="file" accept="image/png,image/jpeg,image/webp" hidden @change="onImage">
               <button type="button" data-md="divider" @mousedown.prevent @click="markdownFormat('divider')" :title="t('Horizontal divider')" :aria-label="t('Horizontal divider')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18"/><path d="M8 6h8M8 18h8" opacity=".4"/></svg></button>
             </div>
+          <div v-if="format !== 'html' && rich?.isActive('table')" class="table-actions" role="toolbar" :aria-label="t('Table options')">
+            <button v-for="[action,label] in [['row-before','Insert row above'],['row-after','Insert row below'],['col-before','Insert column left'],['col-after','Insert column right'],['row-delete','Delete row'],['col-delete','Delete column']]" :key="action" :data-md="action" type="button" @mousedown.prevent @click="markdownFormat(action)" :title="t(label)">{{ t(label) }}</button>
+          </div>
           <div class="document-toolbar-options">
             <VoiceDictation :active="active" label-class="notepad-voice-input" @dictated="dictate" />
           </div>
         </div>
         <section class="editor-shell" data-view="write" id="editorShell">
           <div class="pane write-pane">
-            <RichDocument v-if="format !== 'html'" :key="note.id" ref="rich" :body="body" :active="active && !restoring" :label="t('Document')" :t="t" @change="editBody" @text="plainText = $event" @outline="outline = $event" @save="save" @error="saveError = $event" />
+            <RichDocument v-if="format !== 'html'" :key="note.id" ref="rich" :body="body" :format="format === 'rich' ? 'rich' : 'markdown'" :active="active && !restoring" :label="t('Document')" :t="t" @change="editBody" @text="plainText = $event" @outline="outline = $event" @save="save" @error="saveError = $event" />
             <textarea v-else id="notepadInput" ref="input" :dir="direction" :value="body" @input="inputBody" @blur="save" @click="updateCaret" @keyup="updateCaret" @select="updateCaret" @keydown="keyEdit" spellcheck="true" :aria-label="t('Document')" :placeholder="t('Write')"></textarea>
           </div>
         </section>
@@ -504,7 +519,7 @@ onBeforeUnmount(() => {
           <span id="writingStats">{{ writingStats }}</span>
           <span v-if="format === 'html'" class="status-dot" aria-hidden="true">·</span>
           <span v-if="format === 'html'" id="cursorPosition">{{ cursor }}</span>
-          <button type="button" id="downloadNote" :title="t(format === 'html' ? 'Download this note as HTML' : 'Download this note as Markdown')" @click="exportNote"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m-5-5 5 5 5-5M5 20h14"/></svg>{{ t('Export') }}</button>
+          <button type="button" id="downloadNote" :title="t(format !== 'markdown' ? 'Download this note as HTML' : 'Download this note as Markdown')" @click="exportNote"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m-5-5 5 5 5-5M5 20h14"/></svg>{{ t('Export') }}</button>
         </footer>
       </div>
     </section>

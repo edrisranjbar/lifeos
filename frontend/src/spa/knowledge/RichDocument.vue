@@ -7,26 +7,26 @@ import { Markdown } from '@tiptap/markdown'
 import TaskList from '@tiptap/extension-task-list'
 import TaskItem from '@tiptap/extension-task-item'
 import { TableKit } from '@tiptap/extension-table'
+import { SafeImage, SafeTextStyle } from './rich-extensions'
+import { allowedLink, encodeRaster, FONTS, SIZES, parseRich, richPlainText } from './rich-format'
 import { noteDirection } from './markdown'
 
-const props = defineProps<{body:string; label:string; active:boolean; t:(key:string)=>string}>()
+const props = defineProps<{body:string; inputId?:string; format?:'markdown'|'rich'; label:string; active:boolean; t:(key:string)=>string}>()
 type OutlineEntry = {position:number; level:number; label:string}
-const emit = defineEmits<{change:[markdown:string]; text:[plain:string]; outline:[headings:OutlineEntry[]]; save:[]; error:[message:string]}>()
+const emit = defineEmits<{change:[rich:string]; text:[plain:string]; outline:[headings:OutlineEntry[]]; save:[]; error:[message:string]}>()
 const editor = shallowRef<Editor>()
 const transaction = ref(0)
 let lastSource = props.body
+let lastFormat = props.format
+let lastValid = ''
 let adopting = false
 
 // Legacy Markdown treats raw HTML as literal text. Keep that contract;
 // code fences and inline code already preserve literal text.
 function safeMarkdownSource(source:string) {
-  const tokens = /(^[ \t]*\x60{3,}[\s\S]*?^[ \t]*\x60{3,}[^\n]*$)|(\x60+[^\x60\n]*?\x60+)|(<\/?[a-zA-Z][a-zA-Z0-9-]*(?:\s+[^<>]*?)?\s*\/?>|<!--[\s\S]*?-->)/gm
-  return source.replace(tokens, (full, fence, inline, tag) =>
-    fence || inline || !tag ? full : tag.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;'))
-}
-function allowedLink(url:string) {
-  try { const parsed = new URL(url); return parsed.protocol === 'https:' || parsed.protocol === 'http:' }
-  catch { return false }
+  const tokens = /(^[ \t]*\x60{3,}[\s\S]*?^[ \t]*\x60{3,}[^\n]*$)|(\x60+[^\x60\n]*?\x60+)|(<\/?[a-zA-Z][a-zA-Z0-9-]*(?:\s+[^<>]*?)?\s*\/?>|<!--[\s\S]*?-->)|(!\[)/gm
+  return source.replace(tokens, (full, fence, inline, tag, image) =>
+    fence || inline ? full : image ? '\\![' : !tag ? full : tag.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;'))
 }
 function syncText(instance:CoreEditor) {
   emit('text',instance.getText({blockSeparator:'\n'}))
@@ -38,55 +38,65 @@ function syncText(instance:CoreEditor) {
   })
   emit('outline',headings)
 }
-function adopt(source:string) {
+function adopt() {
+  const source=props.body
   const instance = editor.value
-  if (!instance || source === lastSource) return
+  if (!instance || source === lastSource && props.format===lastFormat) return
   adopting = true
   try {
-    instance.commands.setContent(safeMarkdownSource(source), {contentType:'markdown',emitUpdate:false})
+    if(props.format==='rich'){const parsed=parseRich(source); if(!parsed)throw Error('Invalid document'); instance.commands.setContent(parsed,{emitUpdate:false,errorOnInvalidContent:true})}
+    else instance.commands.setContent(safeMarkdownSource(source), {contentType:'markdown',emitUpdate:false})
+    lastFormat=props.format
+    lastValid=JSON.stringify(instance.getJSON())
     lastSource = source
     syncText(instance)
-  } finally { adopting = false }
+  } catch {instance.setEditable(false,false);emit('error',props.t('Unable to load workspace data.'))} finally { adopting = false }
 }
 onMounted(() => {
   try {
+    const content=props.format==='rich'?parseRich(props.body):safeMarkdownSource(props.body)
+    if(content===null)throw Error('Invalid document')
     const instance = new Editor({
       extensions:[StarterKit.configure({
         link:{openOnClick:false,autolink:false,linkOnPaste:true,
           isAllowedUri:(url,ctx)=>ctx.defaultValidate(url) && allowedLink(url)},
         underline:false,
       }), Markdown.configure({markedOptions:{gfm:true,breaks:true}}),
-        TaskList, TaskItem.configure({nested:true}), TableKit.configure({table:{resizable:false}})],
-      content:safeMarkdownSource(props.body),contentType:'markdown',
+        TaskList, TaskItem.configure({nested:true,onReadOnlyChecked:()=>false}), TableKit.configure({table:{resizable:false}}),SafeTextStyle,SafeImage],
+      content, ...(props.format==='rich'?{}:{contentType:'markdown' as const}),errorOnInvalidContent:true,
       editable:props.active,
       editorProps:{
-        attributes:{id:'notepadInput',role:'textbox','aria-multiline':'true','aria-label':props.label,
-          spellcheck:'true',dir:noteDirection(props.body)},
+        attributes:{id:props.inputId??'notepadInput',role:'textbox','aria-multiline':'true','aria-label':props.label,
+          spellcheck:'true',dir:noteDirection(props.format==='rich'?richPlainText(props.body):props.body)},
       },
       onTransaction:()=>{transaction.value++},
       onUpdate:({editor:current})=>{
         if(adopting || !props.active) return
-        const markdown = current.getMarkdown()
-        // Never normalize a stored source merely by opening it.
-        if(markdown !== lastSource){lastSource = markdown; emit('change',markdown)}
+        const json=JSON.stringify(current.getJSON())
+        if(!parseRich(json)){
+          if(lastValid){adopting=true;try{current.commands.setContent(JSON.parse(lastValid),{emitUpdate:false})}finally{adopting=false}}
+          emit('error',props.t('This change exceeds the document limits or contains unsupported content.'));return
+        }
+        if(json!==lastValid){lastValid=json;lastSource=json;lastFormat='rich';emit('change',json)}
         syncText(current)
       },
       onBlur:()=>emit('save'),
     })
     editor.value = instance
+    lastValid=JSON.stringify(instance.getJSON())
     syncText(instance)
   } catch {
     emit('error',props.t('Unable to load workspace data.'))
   }
 })
-watch(()=>props.body,adopt)
+watch(()=>[props.body,props.format],adopt)
 watch(()=>props.active,value=>editor.value?.setEditable(value,false))
 watch(()=>props.label,value=>{
   if(editor.value)editor.value.view.dom.setAttribute('aria-label',value)
 })
 watch(()=>props.body,source=>{
   const instance=editor.value
-  if(instance)instance.view.dom.dir=noteDirection(source)
+  if(instance)instance.view.dom.dir=noteDirection(props.format==='rich'?richPlainText(source):source)
 })
 onBeforeUnmount(()=>editor.value?.destroy())
 function focus(){editor.value?.commands.focus(undefined,{scrollIntoView:false})}
@@ -109,6 +119,12 @@ function format(kind:string){
     case 'codeblock': return chain.toggleCodeBlock().run()
     case 'table': return chain.insertTable({rows:3,cols:3,withHeaderRow:true}).run()
     case 'divider': return chain.setHorizontalRule().run()
+    case 'row-before': return chain.addRowBefore().run()
+    case 'row-after': return chain.addRowAfter().run()
+    case 'col-before': return chain.addColumnBefore().run()
+    case 'col-after': return chain.addColumnAfter().run()
+    case 'row-delete': return chain.deleteRow().run()
+    case 'col-delete': return chain.deleteColumn().run()
     case 'link': {
       const current=e.getAttributes('link').href || ''
       const value=window.prompt(props.t('Link'),current)
@@ -151,7 +167,21 @@ function jumpToHeading(position:number){
   const element=instance.view.nodeDOM(position)
   if(element instanceof HTMLElement)element.scrollIntoView?.({block:'start',behavior:'smooth'})
 }
-defineExpose({editor,focus,format,isActive,dictate,jumpToHeading})
+function fontValue(attr:'fontFamily'|'fontSize'){void transaction.value;return editor.value?.getAttributes('textStyle')[attr]??''}
+function setFont(value:string){if(!props.active)return;if(FONTS.includes(value as typeof FONTS[number])||!value)editor.value?.chain().focus().setMark('textStyle',{fontFamily:value||null}).run()}
+function setSize(value:string){if(!props.active)return;if(SIZES.includes(value)||!value)editor.value?.chain().focus().setMark('textStyle',{fontSize:value||null}).run()}
+async function insertImage(file:File){
+  const instance=editor.value;if(!instance||!props.active)return
+  try{
+    const src=await encodeRaster(file)
+    if(instance.isDestroyed||!props.active)return
+    let count=0;instance.state.doc.descendants(n=>{if(n.type.name==='image')count++})
+    if(count>=2)throw Error('A note can contain up to two images.')
+    instance.chain().focus().insertContent({type:'image',attrs:{src,alt:file.name.slice(0,500)}}).run()
+  }catch(error){emit('error',props.t(error instanceof Error?error.message:'Unable to insert image.'))}
+}
+function exportHTML(){return editor.value?.getHTML()??''}
+defineExpose({editor,focus,format,isActive,dictate,jumpToHeading,fontValue,setFont,setSize,insertImage,exportHTML})
 </script>
 <template>
   <EditorContent v-if="editor" :editor="editor" class="document-paper" @keydown="key" />
