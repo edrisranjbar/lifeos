@@ -16,7 +16,8 @@ export const SafeTextStyle = Mark.create({
   renderHTML({HTMLAttributes}){return ['span',mergeAttributes(HTMLAttributes),0]},
 })
 
-// Local-raster-only block image. No external URL can be parsed or rendered.
+// Local-raster-only block image. Saved content is JSON; HTML pastes must not
+// bypass the image picker re-encoding (which strips private metadata).
 export const SafeImage = Node.create({
   name:'image',group:'block',atom:true,draggable:true,
   addAttributes(){return {
@@ -26,7 +27,7 @@ export const SafeImage = Node.create({
     width:{default:null,parseHTML:el=>dimension(el.getAttribute('width'))},
     height:{default:null,parseHTML:el=>dimension(el.getAttribute('height'))},
   }},
-  parseHTML(){return [{tag:'img[src]',getAttrs:el=>rasterInfo(el.getAttribute('src'))?null:false}]},
+  parseHTML(){return []},
   renderHTML({node}){
     if(!rasterInfo(node.attrs.src))return ['span',{'aria-label':'Unsupported image'}]
     const attributes:Record<string,string|number>={src:node.attrs.src}

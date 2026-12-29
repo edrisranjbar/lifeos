@@ -149,6 +149,10 @@ describe('Vue SPA Notepad', () => {
     await input.insertImage(new File([png],'test.png',{type:'image/png'}))
     expect(app.get('#notepadInput img').attributes('src')).toBe('data:image/png;base64,'+base64)
     expect(close).toHaveBeenCalledOnce()
+    editor.commands.insertContent('<img src="https://example.test/track.png">')
+    editor.commands.insertContent('<img src="data:image/png;base64,'+base64+'">')
+    expect(app.get('#notepadInput').findAll('img')).toHaveLength(1)
+
     await input.insertImage(new File(['<svg onload="alert(1)"></svg>'],'bad.svg',{type:'image/svg+xml'}))
     expect(app.get('#notepadInput').findAll('img')).toHaveLength(1)
     await vi.waitFor(()=>expect(JSON.parse(canonical).notes[0].format).toBe('rich'))
