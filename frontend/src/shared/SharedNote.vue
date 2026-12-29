@@ -68,6 +68,7 @@ async function claim(){
 }
 async function save() {
   if(!editable.value || !dirty.value || !note.value)return
+  if(format.value!=='html' && !rich.value?.isReady()){error.value='The document could not be loaded safely. Reload before editing.';return}
   busy.value=true;error.value='';status.value='Saving…'
   try {
     adopt(await api<Shared>({action:'update',...authPayload(),revision:note.value.revision,title:title.value,body:body.value,format:format.value}))
