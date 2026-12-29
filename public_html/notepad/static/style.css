@@ -552,6 +552,8 @@ html[dir="rtl"] .outline-toggle svg.collapsed {transform:rotate(90deg);}
 
 .md-toolbar select {max-width:145px;border:1px solid var(--border,#dadce0);border-radius:4px;padding:4px 6px;background:transparent;color:inherit;font:inherit;min-height:28px;}
 .document-size-select {max-width:90px !important;}
+.document-toolbar:has(.table-actions) {flex-wrap:wrap;}
+.document-toolbar .table-actions {order:3;flex:0 0 100%;min-width:0;}
 .table-actions {display:flex;flex-wrap:wrap;gap:4px;padding:4px;align-items:center;}
 .table-actions button {color:inherit;background:transparent;border:1px solid var(--border,#dadce0);border-radius:4px;padding:4px 8px;cursor:pointer;font:inherit;font-size:12px;}
 .document-paper img {display:block;max-width:100%;height:auto;margin:8px auto;}

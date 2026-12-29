@@ -53,10 +53,10 @@ export function parseRich(source:string):JSONContent|null{
     if(mark&&type==='textStyle')return only('fontFamily','fontSize')&&nullable('fontFamily',v=>FONTS.includes(v as typeof FONTS[number]))&&nullable('fontSize',v=>SIZES.includes(v as string))
     if(mark&&type==='link')return only('href','target','rel','class','title')&&typeof a.href==='string'&&a.href.length<=2048&&allowedLink(a.href)&&nullable('target',v=>v==='_blank')&&nullable('class',v=>v===null)&&nullable('title',v=>bounded(v,500))&&nullable('rel',v=>typeof v==='string'&&v.split(/\s+/).every(t=>['noopener','noreferrer','nofollow'].includes(t)))&&(a.target!=='_blank'||typeof a.rel==='string'&&a.rel.split(/\s+/).includes('noopener')&&a.rel.split(/\s+/).includes('noreferrer'))
     if(type==='heading')return only('level')&&integer(a.level,1,6)
-    if(type==='orderedList')return only('start','type')&&nullable('start',v=>integer(v,1,9999999))&&nullable('type',v=>['1','a','A','i','I'].includes(String(v)))
+    if(type==='orderedList')return only('start','type')&&nullable('start',v=>integer(v,1,9999999))&&nullable('type',v=>typeof v==='string'&&['1','a','A','i','I'].includes(v))
     if(type==='taskItem')return only('checked')&&nullable('checked',v=>typeof v==='boolean')
     if(type==='codeBlock')return only('language')&&nullable('language',v=>bounded(v,50))
-    if(type==='tableCell'||type==='tableHeader')return only('colspan','rowspan','colwidth')&&nullable('colspan',v=>integer(v,1,100))&&nullable('rowspan',v=>integer(v,1,100))&&nullable('colwidth',v=>Array.isArray(v)&&v.length===Number(a.colspan??1)&&v.every(n=>integer(n,1,5000)))
+    if(type==='tableCell'||type==='tableHeader')return only('colspan','rowspan','colwidth','align')&&nullable('align',v=>typeof v==='string'&&['left','right','center'].includes(v))&&nullable('colspan',v=>integer(v,1,100))&&nullable('rowspan',v=>integer(v,1,100))&&nullable('colwidth',v=>Array.isArray(v)&&v.length===Number(a.colspan??1)&&v.every(n=>integer(n,1,5000)))
     if(type==='image'){
       const info=rasterInfo(a.src)
       if(!info||!only('src','alt','title','width','height')||!nullable('alt',v=>bounded(v,500))||!nullable('title',v=>bounded(v,500))||!nullable('width',v=>integer(v,1,1600))||!nullable('height',v=>integer(v,1,1600)))return false
