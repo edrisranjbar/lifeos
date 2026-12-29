@@ -519,7 +519,7 @@ onBeforeUnmount(() => {
           <span id="writingStats">{{ writingStats }}</span>
           <span v-if="format === 'html'" class="status-dot" aria-hidden="true">·</span>
           <span v-if="format === 'html'" id="cursorPosition">{{ cursor }}</span>
-          <button type="button" id="downloadNote" :title="t(format !== 'markdown' ? 'Download this note as HTML' : 'Download this note as Markdown')" @click="exportNote"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m-5-5 5 5 5-5M5 20h14"/></svg>{{ t('Export') }}</button>
+          <button type="button" id="downloadNote" :title="format !== 'markdown' ? t('Download this note as HTML') : t('Download this note as Markdown')" @click="exportNote"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m-5-5 5 5 5-5M5 20h14"/></svg>{{ t('Export') }}</button>
         </footer>
       </div>
     </section>
