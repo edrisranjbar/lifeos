@@ -88,11 +88,14 @@ export function richPlainText(source:string):string{
 }
 export async function encodeRaster(file:File):Promise<string>{
   if(!['image/png','image/jpeg','image/webp'].includes(file.type)||file.size>12*1024*1024)throw Error('Choose a PNG, JPEG or WebP image under 12 MB.')
-  const read=(blob:Blob)=>new Promise<string>((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result));reader.onerror=()=>reject(Error('Unable to read image.'));reader.readAsDataURL(blob)})
-  const original=await read(file)
-  if(rasterInfo(original))return original
-  // Decode local pixels only. Never accept external URLs or SVG.
-  const signature=new Uint8Array(await file.slice(0,12).arrayBuffer())
+  // Check only the local file header before decoding. Re-encode every
+  // image from pixels to strip EXIF, location and other application metadata.
+  const signature=await new Promise<Uint8Array>((resolve,reject)=>{
+    const reader=new FileReader()
+    reader.onload=()=>resolve(new Uint8Array(reader.result as ArrayBuffer))
+    reader.onerror=()=>reject(Error('Unable to read image.'))
+    reader.readAsArrayBuffer(file.slice(0,12))
+  })
   const sig=String.fromCharCode(...signature)
   if(!(file.type==='image/png'&&sig.slice(1,4)==='PNG'||file.type==='image/jpeg'&&signature[0]===255&&signature[1]===216||file.type==='image/webp'&&sig.startsWith('RIFF')&&sig.slice(8,12)==='WEBP'))throw Error('Choose a valid PNG, JPEG or WebP image.')
   const bitmap=await createImageBitmap(file)

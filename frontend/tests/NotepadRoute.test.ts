@@ -140,9 +140,15 @@ describe('Vue SPA Notepad', () => {
     editor.commands.createParagraphNear()
     const base64='iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a5mQAAAAASUVORK5CYII='
     const png=Uint8Array.from(atob(base64),c=>c.charCodeAt(0))
+    const close=vi.fn()
+    vi.stubGlobal('createImageBitmap',vi.fn(async()=>({width:1,height:1,close})))
+    vi.spyOn(HTMLCanvasElement.prototype,'getContext').mockReturnValue({drawImage:vi.fn()} as unknown as CanvasRenderingContext2D)
+    vi.spyOn(HTMLCanvasElement.prototype,'toDataURL').mockReturnValue('data:image/png;base64,'+base64)
+
     const input=app.findComponent(RichDocument).vm as unknown as {insertImage(f:File):Promise<void>}
     await input.insertImage(new File([png],'test.png',{type:'image/png'}))
     expect(app.get('#notepadInput img').attributes('src')).toBe('data:image/png;base64,'+base64)
+    expect(close).toHaveBeenCalledOnce()
     await input.insertImage(new File(['<svg onload="alert(1)"></svg>'],'bad.svg',{type:'image/svg+xml'}))
     expect(app.get('#notepadInput').findAll('img')).toHaveLength(1)
     await vi.waitFor(()=>expect(JSON.parse(canonical).notes[0].format).toBe('rich'))
