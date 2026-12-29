@@ -1,0 +1,45 @@
+name: LifeOS production
+on:
+  workflow_run:
+    workflows: [Tests]
+    branches: [main]
+    types: [completed]
+permissions:
+  contents: read
+concurrency:
+  group: lifeos-production
+  cancel-in-progress: false
+jobs:
+  release:
+    if: >-
+      vars.LIFEOS_DEPLOY_ENABLED == 'true' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.head_repository.full_name == github.repository &&
+      github.event.workflow_run.head_branch == 'main'
+    runs-on: ubuntu-24.04
+    environment: production
+    timeout-minutes: 30
+    env:
+      REVISION: ${{ github.event.workflow_run.head_sha }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.15.0'
+      - name: Build tested commit without production credentials
+        run: |
+          test "$(git rev-parse HEAD)" = "$REVISION"
+          php -l tools/production/install.php
+          bash tools/build-release.sh "$RUNNER_TEMP/release.zip"
+          unzip -tq "$RUNNER_TEMP/release.zip"
+      - name: Publish to private FTPS inbox and verify activation
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FTP_USER: ${{ secrets.LIFEOS_FTP_USER }}
+          FTP_PASSWORD: ${{ secrets.LIFEOS_FTP_PASSWORD }}
+          SIGNING_KEY: ${{ secrets.LIFEOS_SIGNING_KEY }}
+        run: python3 -I tools/production/publish.py
