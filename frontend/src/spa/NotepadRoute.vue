@@ -320,7 +320,7 @@ async function prepareShare() {
 function exportNote() {
   if (!note.value) return
   const html = format.value !== 'markdown'
-  if(format.value==='rich'&&!rich.value)return
+  if(format.value==='rich'&&!rich.value?.isReady()){saveError.value=t('Unable to load workspace data.');return}
   const outgoing=format.value==='rich'?htmlDocument(rich.value?.exportHTML()??''):body.value
   const url = URL.createObjectURL(new Blob([outgoing],{type:html ? 'text/html;charset=utf-8' : 'text/markdown;charset=utf-8'}))
   const link = document.createElement('a')

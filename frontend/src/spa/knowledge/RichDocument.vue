@@ -20,6 +20,7 @@ let lastSource = props.body
 let lastFormat = props.format
 let lastValid = ''
 let adopting = false
+let valid = false
 
 // Legacy Markdown treats raw HTML as literal text. Keep that contract;
 // code fences and inline code already preserve literal text.
@@ -41,7 +42,7 @@ function syncText(instance:CoreEditor) {
 function adopt() {
   const source=props.body
   const instance = editor.value
-  if (!instance || source === lastSource && props.format===lastFormat) return
+  if (!instance || valid && source === lastSource && props.format===lastFormat) return
   adopting = true
   try {
     if(props.format==='rich'){const parsed=parseRich(source); if(!parsed)throw Error('Invalid document'); instance.commands.setContent(parsed,{emitUpdate:false,errorOnInvalidContent:true})}
@@ -49,8 +50,10 @@ function adopt() {
     lastFormat=props.format
     lastValid=JSON.stringify(instance.getJSON())
     lastSource = source
+    valid=true
+    instance.setEditable(props.active,false)
     syncText(instance)
-  } catch {instance.setEditable(false,false);emit('error',props.t('Unable to load workspace data.'))} finally { adopting = false }
+  } catch {valid=false;lastValid='';instance.setEditable(false,false);instance.commands.clearContent(false);syncText(instance);emit('error',props.t('Unable to load workspace data.'))} finally { adopting = false }
 }
 onMounted(() => {
   try {
@@ -70,7 +73,7 @@ onMounted(() => {
       },
       onTransaction:()=>{transaction.value++},
       onUpdate:({editor:current})=>{
-        if(adopting || !props.active) return
+        if(adopting || !valid || !props.active || !current.isEditable) return
         const json=JSON.stringify(current.getJSON())
         if(!parseRich(json)){
           if(lastValid){adopting=true;try{current.commands.setContent(JSON.parse(lastValid),{emitUpdate:false})}finally{adopting=false}}
@@ -82,6 +85,7 @@ onMounted(() => {
       onBlur:()=>emit('save'),
     })
     editor.value = instance
+    valid=true
     lastValid=JSON.stringify(instance.getJSON())
     syncText(instance)
   } catch {
@@ -89,7 +93,7 @@ onMounted(() => {
   }
 })
 watch(()=>[props.body,props.format],adopt)
-watch(()=>props.active,value=>editor.value?.setEditable(value,false))
+watch(()=>props.active,value=>editor.value?.setEditable(valid&&value,false))
 watch(()=>props.label,value=>{
   if(editor.value)editor.value.view.dom.setAttribute('aria-label',value)
 })
@@ -98,10 +102,10 @@ watch(()=>props.body,source=>{
   if(instance)instance.view.dom.dir=noteDirection(props.format==='rich'?richPlainText(source):source)
 })
 onBeforeUnmount(()=>editor.value?.destroy())
-function focus(){editor.value?.commands.focus(undefined,{scrollIntoView:false})}
+function focus(){if(valid)editor.value?.commands.focus(undefined,{scrollIntoView:false})}
 function format(kind:string){
   const e=editor.value
-  if(!e || !props.active) return
+  if(!e || !valid || !props.active || !e.isEditable) return
   const chain=e.chain().focus(undefined,{scrollIntoView:false})
   switch(kind){
     case 'undo': return chain.undo().run()
@@ -146,7 +150,7 @@ function isActive(kind:string){
 }
 function dictate(text:string){
   const instance=editor.value
-  if(!instance || !props.active || !text.trim())return
+  if(!instance || !valid || !props.active || !instance.isEditable || !text.trim())return
   const {from,to}=instance.state.selection
   const before=instance.state.doc.textBetween(Math.max(0,from-1),from)
   const after=instance.state.doc.textBetween(to,Math.min(instance.state.doc.content.size,to+1))
@@ -167,20 +171,21 @@ function jumpToHeading(position:number){
   if(element instanceof HTMLElement)element.scrollIntoView?.({block:'start',behavior:'smooth'})
 }
 function fontValue(attr:'fontFamily'|'fontSize'){void transaction.value;return editor.value?.getAttributes('textStyle')[attr]??''}
-function setFont(value:string){if(!props.active)return;if(FONTS.includes(value as typeof FONTS[number])||!value)editor.value?.chain().focus().setMark('textStyle',{fontFamily:value||null}).run()}
-function setSize(value:string){if(!props.active)return;if(SIZES.includes(value)||!value)editor.value?.chain().focus().setMark('textStyle',{fontSize:value||null}).run()}
+function setFont(value:string){if(!valid||!props.active||!editor.value?.isEditable)return;if(FONTS.includes(value as typeof FONTS[number])||!value)editor.value?.chain().focus().setMark('textStyle',{fontFamily:value||null}).run()}
+function setSize(value:string){if(!valid||!props.active||!editor.value?.isEditable)return;if(SIZES.includes(value)||!value)editor.value?.chain().focus().setMark('textStyle',{fontSize:value||null}).run()}
 async function insertImage(file:File){
-  const instance=editor.value;if(!instance||!props.active)return
+  const instance=editor.value;if(!instance||!valid||!props.active||!instance.isEditable)return
   try{
     const src=await encodeRaster(file)
-    if(instance.isDestroyed||!props.active)return
+    if(instance.isDestroyed||!valid||!props.active||!instance.isEditable)return
     let count=0;instance.state.doc.descendants(n=>{if(n.type.name==='image')count++})
     if(count>=2)throw Error('A note can contain up to two images.')
     instance.chain().focus().insertContent({type:'image',attrs:{src,alt:file.name.slice(0,500)}}).run()
   }catch(error){emit('error',props.t(error instanceof Error?error.message:'Unable to insert image.'))}
 }
-function exportHTML(){return editor.value?.getHTML()??''}
-defineExpose({editor,focus,format,isActive,dictate,jumpToHeading,fontValue,setFont,setSize,insertImage,exportHTML})
+function isReady(){void transaction.value;return valid&&!!editor.value}
+function exportHTML(){return valid?editor.value?.getHTML()??'':''}
+defineExpose({editor,focus,format,isActive,dictate,jumpToHeading,fontValue,setFont,setSize,insertImage,exportHTML,isReady})
 </script>
 <template>
   <EditorContent v-if="editor" :editor="editor" class="document-paper" @keydown="key" />

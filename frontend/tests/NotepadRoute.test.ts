@@ -159,6 +159,23 @@ describe('Vue SPA Notepad', () => {
     expect(app.get('#notepadInput span').attributes('style')).toContain('Georgia')
     expect(app.get('#notepadInput span').attributes('style')).toContain('24pt')
   })
+  it('fails closed on an invalid incoming rich revision without writing stale content',async () => {
+    const good=JSON.stringify({type:'doc',content:[{type:'paragraph',content:[{type:'text',text:'Good'}]}]})
+    const bad=JSON.stringify({type:'doc',content:[{type:'image',attrs:{src:'https://example.test/track.png'}}]})
+    const editorComponent=mount(RichDocument,{attachTo:document.body,props:{body:good,format:'rich',active:true,label:'Document',t}})
+    wrapper=editorComponent
+    await vi.waitFor(()=>expect(editorComponent.get('#notepadInput').text()).toBe('Good'))
+    await editorComponent.setProps({body:bad})
+    expect(editorComponent.get('#notepadInput').text()).toBe('')
+    await editorComponent.setProps({active:false})
+    await editorComponent.setProps({active:true})
+    expect((editorComponent.vm.editor as Editor).isEditable).toBe(false)
+    editorComponent.vm.format('bold')
+    expect(editorComponent.emitted('change')).toBeUndefined()
+    await editorComponent.setProps({body:good})
+    expect((editorComponent.vm.editor as Editor).isEditable).toBe(true)
+    expect(editorComponent.get('#notepadInput').text()).toBe('Good')
+  })
   it('preserves existing formats and never executes raw HTML from a note',async () => {
     canonical = documentFor(note('one','First','# Title\n- [ ] Task\n<a>literal</a>'), note('two','Code','<script>alert(1)</script>', 'html'))
     const app = await openRoute()
