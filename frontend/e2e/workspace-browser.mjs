@@ -31,6 +31,12 @@ state.set('daramd_periods_v1',JSON.stringify({Current:{
   incomes:[{id:'fixture-income',name:'Fixture salary',amount:1500,dateISO:day}],
   expenses:[{id:'fixture-expense',categoryId:'fruits',desc:'Fixture fruit',amount:200,dateISO:day}],
 }}))
+state.set('edi_notepad_v1',JSON.stringify({notes:[
+  {id:'fixture-html',title:'Legacy source',body:'<p>Legacy HTML source</p>',format:'html',updatedAt:1},
+  {id:'fixture-doc',title:'Shared document fixture',body:'# Private fixture heading',format:'markdown',updatedAt:2},
+],activeId:'fixture-html',sort:'manual'}))
+let fixtureGrant=null
+const shareToken='b'.repeat(64)
 const requests = []
 const failures = []
 let active = null
@@ -79,6 +85,22 @@ const server = createServer(async (req, res) => {
         assert.equal(req.headers['x-csrf-token'], fixtureCsrf, `missing CSRF on ${name}`)
       }
       requests.push({name, method:req.method, body})
+      if (name === '/notepad-shares.php') {
+        if (get) {assert.equal(url.searchParams.get('note'),'fixture-doc');return json(res,{csrf:fixtureCsrf,grants:fixtureGrant?[fixtureGrant]:[],emailAvailable:false})}
+        if (body.action==='create') {
+          assert.deepEqual(body,{action:'create',noteId:'fixture-doc',mode:'read'})
+          fixtureGrant={id:'a'.repeat(32),kind:'link',mode:'read',status:'active'}
+          return json(res,{grant:fixtureGrant, token:shareToken})
+        }
+        if (body.action==='revoke'){assert.equal(body.id,fixtureGrant.id);fixtureGrant=null;return json(res,{ok:true})}
+      }
+      if (name === '/shared-note.php') {
+        if (get)return json(res,{csrf:fixtureCsrf,authenticated:false})
+        assert.deepEqual(body,{action:'read',token:shareToken})
+        if(!fixtureGrant)return json(res,{error:'Shared note not found or access has expired.'},404)
+        const note=JSON.parse(state.get('edi_notepad_v1')).notes.find(row=>row.id==='fixture-doc')
+        return json(res,{id:fixtureGrant.id,mode:'read',note,revision:revision(JSON.stringify(note))})
+      }
       if (name === '/state.php') {
         if (get) return json(res, workspace())
         const previous = state.get(body.key)
@@ -154,7 +176,7 @@ const server = createServer(async (req, res) => {
     const parts = decodeURIComponent(name).split('/').filter(Boolean)
     if (parts.some(part => part.startsWith('.') || part.includes('\\'))) return json(res,{error:'Not found'},404)
     if (blockBundle && name.startsWith('/assets/vue/')) return json(res,{error:'Missing asset fixture'},404)
-    let filename = path.resolve(assetRoot,...parts)
+    let filename = name==='/shared-note'?path.join(assetRoot,'shared-note.html'):path.resolve(assetRoot,...parts)
     if (name.endsWith('/')) filename = path.join(filename,'index.html')
     const body = await readFile(filename)
     res.writeHead(200,{'Content-Type':mime[path.extname(filename)] || 'application/octet-stream','Cache-Control':'no-store'})
@@ -496,12 +518,34 @@ try {
 
     await nav('notepad').click()
     const pad = native('notepad')
-    await pad.locator('#noteFormat').selectOption('html')
+    assert.equal(await pad.locator('#noteFormat').count(),0)
     await pad.locator('#notepadInput').fill('<h1 id="isolated-preview-marker">Private fixture preview</h1>')
-    const preview = pad.locator('iframe#htmlPreview')
-    assert.equal(await preview.getAttribute('sandbox'),'')
-    await pad.frameLocator('iframe#htmlPreview').locator('#isolated-preview-marker').waitFor({state:'attached'})
+    assert.equal(await pad.locator('iframe').count(),0)
     assert.equal(await p.locator('#isolated-preview-marker').count(),0)
+    if(await pad.locator('#notesSidebar').isHidden()) await pad.locator('#toggleNotes').click()
+    await pad.locator('[data-open-note="fixture-doc"]').click()
+    await pad.locator('#notepadInput h1').waitFor()
+    await pad.locator('#notepadInput').fill('Single note draft')
+    await pad.locator('#shareNote').click()
+    await pad.locator('.notepad-share-dialog[open]').waitFor()
+    await pad.getByRole('button',{name:'Create share link'}).click()
+    const shareUrl=await pad.locator('.share-url').inputValue()
+    assert.equal(shareUrl,base+'/shared-note#token='+shareToken)
+    const recipient=await pilot.context.newPage()
+    await recipient.goto(shareUrl)
+    await recipient.locator('.tiptap').waitFor()
+    assert.equal(await recipient.locator('.tiptap').getAttribute('contenteditable'),'false')
+    assert.match(await recipient.locator('.tiptap').innerText(),/Single note draft/)
+    assert.equal(await recipient.getByText('Private fixture preview').count(),0)
+    assert.equal(await recipient.getByRole('button',{name:'Save changes'}).count(),0)
+    await pad.locator('.share-grants li button').click()
+    await pad.getByText('Access revoked.').waitFor()
+    await recipient.reload()
+    await recipient.getByRole('alert').waitFor()
+    assert.equal(await recipient.locator('.tiptap').count(),0)
+    await recipient.close()
+    await pad.locator('.notepad-share-dialog button').first().click()
+    await pad.locator('.notepad-share-dialog').waitFor({state:'hidden'})
     await nav('goals').click()
     const goals = native('goals')
     await goals.locator('#newGoalBtn').click()
@@ -528,9 +572,10 @@ try {
     await goals.locator('#closeDetail').click()
     report('Native Goals SMART wizard, keyboard access, and numerical progress persist')
     await nav('notepad').click()
-    assert.match(await pad.locator('#notepadInput').inputValue(),/Private fixture preview/)
+    assert.match(await pad.locator('#notepadInput').innerText(),/Single note draft/)
+    assert.match(JSON.parse(state.get('edi_notepad_v1')).notes.find(row=>row.id==='fixture-html').body,/Private fixture preview/)
     assert.equal(await p.locator(frames).count(),0)
-    report('Native calendar deep link, Settings dialog, parked note draft, and isolated HTML preview pass')
+    report('Native calendar deep link, Settings dialog, parked note draft, legacy HTML text safety and scoped public note sharing pass')
     assert.deepEqual(requestedLegacyUI,[],'the Vue SPA requested a rollback UI script')
     assertNoErrors(pilot.errors,'SPA pilot')
     await pilot.context.close()

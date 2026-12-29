@@ -48,6 +48,7 @@ jobs:
           npm run build --prefix frontend
           test -s public_html/assets/vue-spa/entry.js
           test -s public_html/assets/vue/assistant-chat-pilot.mjs
+          test -s public_html/assets/vue/shared-note.mjs
 
       - name: Browser workspace regressions
         run: |
@@ -75,6 +76,9 @@ jobs:
 
       - name: Run API tests
         run: php tests/api_test.php
+
+      - name: Run note sharing security tests
+        run: php tests/notepad_sharing_test.php
 
       - name: Run obligations tests
         run: php tests/obligations_test.php

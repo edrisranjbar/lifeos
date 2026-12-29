@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-const LIFE_OS_SCHEMA_VERSION = 6;
+const LIFE_OS_SCHEMA_VERSION = 7;
 
 function life_os_schema_version(PDO $db): int {
     try { return (int) $db->query('SELECT MAX(version) FROM schema_migrations')->fetchColumn(); }
@@ -23,7 +23,7 @@ function life_os_migrate(PDO $db): int {
         $db->exec('CREATE TABLE IF NOT EXISTS schema_migrations (version INT UNSIGNED PRIMARY KEY, applied_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP) ENGINE=InnoDB');
         $current = life_os_schema_version($db);
         $applied = 0;
-        foreach ([1 => 'life_os_schema_initial', 2 => 'life_os_schema_upgrade', 3 => 'life_os_schema_users', 4 => 'life_os_schema_mail', 5 => 'life_os_schema_notepad_history', 6 => 'life_os_schema_account_owner'] as $version => $migration) {
+        foreach ([1 => 'life_os_schema_initial', 2 => 'life_os_schema_upgrade', 3 => 'life_os_schema_users', 4 => 'life_os_schema_mail', 5 => 'life_os_schema_notepad_history', 6 => 'life_os_schema_account_owner', 7 => 'life_os_schema_notepad_shares'] as $version => $migration) {
             if ($version <= $current) continue;
             $migration($db);
             $db->prepare('INSERT INTO schema_migrations (version) VALUES (?)')->execute([$version]);
@@ -33,6 +33,31 @@ function life_os_migrate(PDO $db): int {
     } finally {
         $release = $db->prepare('SELECT RELEASE_LOCK(?)'); $release->execute([$lock]);
     }
+}
+
+/** No pre-existing note becomes shared: migration starts with an empty capability table. */
+function life_os_schema_notepad_shares(PDO $db): void
+{
+    if ($db->getAttribute(PDO::ATTR_DRIVER_NAME) === 'sqlite') {
+        $db->exec("CREATE TABLE IF NOT EXISTS notepad_shares (id TEXT PRIMARY KEY, owner_id INTEGER NOT NULL, note_id TEXT NOT NULL, mode TEXT NOT NULL, kind TEXT NOT NULL, email TEXT NULL, token_hash TEXT UNIQUE, recipient_id INTEGER NULL, expires_at INTEGER NULL, created_at INTEGER NOT NULL, revoked_at INTEGER NULL)");
+        return;
+    }
+    $db->exec("CREATE TABLE IF NOT EXISTS notepad_shares (
+        id CHAR(32) CHARACTER SET ascii COLLATE ascii_bin PRIMARY KEY,
+        owner_id INT UNSIGNED NOT NULL,
+        note_id VARBINARY(100) NOT NULL,
+        mode ENUM('read','edit') NOT NULL,
+        kind ENUM('link','email') NOT NULL,
+        email VARCHAR(254) NULL,
+        token_hash CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NULL UNIQUE,
+        recipient_id INT UNSIGNED NULL,
+        expires_at BIGINT UNSIGNED NULL,
+        created_at BIGINT UNSIGNED NOT NULL,
+        revoked_at BIGINT UNSIGNED NULL,
+        INDEX idx_share_owner (owner_id, note_id),
+        INDEX idx_share_recipient (recipient_id, revoked_at),
+        INDEX idx_share_created (owner_id, created_at)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin");
 }
 
 /** Preserve the original administrator as the sole owner, unless the operator

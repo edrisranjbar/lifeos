@@ -55,3 +55,35 @@ Deploy the complete Laravel release and its matching browser assets together. Th
 ## Implementation validation
 
 The account/schema changes need functional validation on a disposable database before production deployment, including separate-user reads/writes, account creation, deactivation, password changes and legacy-owner migration. Automated migration tests (`tests/migrations_test.php`) cover the original owner, explicit owner selection, preserved account state, and invalid-owner rejection. The Laravel HTTP contract (`laravel/tests/http-contract.mjs`) covers member isolation, owner-only account management, role-grant rejection, deactivation, password changes and session invalidation. Run these against a disposable local database or CI; see [deployment guide](deployment.md).
+
+
+## Sharing individual Notepad documents
+
+Notes are private by default. A document owner may grant read-only or edit access
+(explicitly limited to that single note). A share never grants the right to delete
+the document, manage the owner's permissions or view the rest of the workspace.
+Public links are unguessable and revocable; anyone holding an edit link can edit
+that specific note. Copy a new link when creating it: the capability is stored only
+as a SHA-256 hash and cannot be recovered from the grant list.
+
+Email invitations require an operator-configured outbound PHP `mail()` transport
+and these two settings in `config.php`, disabled by default:
+
+```php
+'note_share_base_url' => 'https://your-trusted-lifeos-origin.example',
+'note_share_from' => 'authorized-sender@example.com',
+```
+
+Set the sender to a valid address approved by your mail server and the base URL
+to the trusted, deployed HTTPS origin (without a path or trailing slash). A successful
+transport submission is not a guarantee of mailbox delivery. Messages contain a
+one-time invitation URL only, not note content. The recipient must already have an
+active LifeOS account, sign in, and claim the invitation from their mailbox within
+24 hours. Claiming binds access to that account ID; the token is destroyed. LifeOS
+usernames are not assumed to be verified email addresses. If email is not configured
+or submission fails, no usable invite is issued. Do not send unreviewed mail in a
+production smoke test; the security suite exercises a fake transport only.
+
+Owner and recipient writes share the same state transaction/revision protection.
+Revoking a grant or deleting the note invalidates access immediately, including
+when the same note ID is restored later. Sharing does not expose document history.

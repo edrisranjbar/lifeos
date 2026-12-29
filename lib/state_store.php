@@ -100,7 +100,10 @@ final class StateStore
                 }
                 $json = json_encode(state_preserve_containers($value, $originals[$key]), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRESERVE_ZERO_FRACTION | JSON_THROW_ON_ERROR);
                 if (strlen($json) > 2_000_000) throw new ApiException(413, 'state_too_large', 'Document exceeds 2 MB.');
-                if ($key === 'edi_notepad_v1') notepad_capture_revisions($this->db, json_encode($originals[$key], JSON_THROW_ON_ERROR), $json);
+                if ($key === 'edi_notepad_v1') {
+                    state_validate_document($key, $json);
+                    notepad_capture_revisions($this->db, json_encode($originals[$key], JSON_THROW_ON_ERROR), $json);
+                }
                 $write->execute([$json, $key]);
             }
             $this->db->commit();

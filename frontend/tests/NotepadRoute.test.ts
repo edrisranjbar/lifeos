@@ -2,6 +2,9 @@ import { mount, type VueWrapper } from '@vue/test-utils'
 import { nextTick } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import NotepadRoute from '../src/spa/NotepadRoute.vue'
+import RichDocument from '../src/spa/knowledge/RichDocument.vue'
+import type { Editor } from '@tiptap/vue-3'
+import { htmlDocument } from '../src/spa/knowledge/notepad-model'
 
 vi.mock('../../public_html/notepad/static/style.css?raw', () => ({default: ''}))
 
@@ -15,6 +18,8 @@ let writeChecked:ReturnType<typeof vi.fn>
 let mutateItem:ReturnType<typeof vi.fn>
 let wrapper:VueWrapper | undefined
 const t = (key:string, params:Record<string,unknown> = {}) => key.replace(/\{(\w+)\}/g,(a,k) => String(params[k] ?? a))
+const richEditor = (app:VueWrapper) => app.findComponent(RichDocument).vm.editor as Editor
+const docText = (app:VueWrapper) => app.get('#notepadInput').text()
 const openRoute = async () => {
   const result = mount(NotepadRoute, {attachTo: document.body, props:{active:true,params:{}}})
   wrapper = result
@@ -50,63 +55,103 @@ beforeEach(() => {
 afterEach(() => { wrapper?.unmount(); wrapper = undefined; vi.unstubAllGlobals(); vi.restoreAllMocks() })
 
 describe('Vue SPA Notepad', () => {
+  it('uses one editable document page without format or view mode controls',async () => {
+    localStorage.removeItem('lifeos-notepad-sidebar')
+    const app = await openRoute()
+    expect(app.get('#editorShell').attributes('data-view')).toBe('write')
+    expect(app.get('#notesSidebar').attributes('hidden')).toBeDefined()
+    expect(app.get('.document-toolbar [data-md="bold"]').exists()).toBe(true)
+    expect(app.find('#noteFormat').exists()).toBe(false)
+    expect(app.find('.view-switch').exists()).toBe(false)
+    expect(app.find('.preview-pane').exists()).toBe(false)
+    expect(app.get('#notepadInput h1').text()).toBe('Hello')
+    await app.get('#toggleNotes').trigger('click')
+    expect(app.get('#notesSidebar').attributes('hidden')).toBeUndefined()
+    expect(app.get('.outline-entries button').text()).toBe('Hello')
+    expect(app.find('.note-tab-preview').exists()).toBe(false)
+    expect(app.find('.note-tab-meta').exists()).toBe(false)
+    await app.get('.outline-entries button').trigger('click')
+    expect(richEditor(app).state.selection.from).toBe(1)
+    expect(docText(app)).toBe('Hello')
+    expect(writeChecked).not.toHaveBeenCalled()
+    localStorage.removeItem('lifeos-notepad-sidebar')
+  })
   it('keeps VDOM-owned tabs stable while editing, reorders and deletes without copying content',async () => {
     const app = await openRoute()
     const first = app.get('[data-open-note="one"]').element
     expect(first.querySelector('strong')).toBeNull()
     expect(first.textContent).toContain('<strong>literal</strong>')
-    const editor = app.get<HTMLTextAreaElement>('#notepadInput')
+    if(app.get('#notesSidebar').attributes('hidden') !== undefined) await app.get('#toggleNotes').trigger('click')
     await app.get('[data-open-note="two"]').trigger('click')
-    expect(editor.element.value).toBe('Second body')
+    await vi.waitFor(() => expect(docText(app)).toBe('Second body'))
+    await app.get('[data-note-options="two"]').trigger('click')
     await app.get('[data-note-id="two"] [data-move-note="up"]').trigger('click')
     expect(app.get('#noteTabs').element.firstElementChild?.getAttribute('data-note-id')).toBe('two')
+    await app.get('[aria-controls="noteFilters"]').trigger('click')
     await app.get<HTMLInputElement>('#noteSearch').setValue('hello')
     expect(app.get('[data-note-id="two"]').attributes('hidden')).toBeDefined()
     await app.get<HTMLInputElement>('#noteSearch').setValue('')
+    await app.get('[data-note-options="two"]').trigger('click')
     await app.get('[data-delete-note="two"]').trigger('click')
     await vi.waitFor(() => expect(JSON.parse(canonical).notes).toHaveLength(1))
-    expect(editor.element.value).toBe('# Hello')
+    await vi.waitFor(() => expect(docText(app)).toBe('Hello'))
     expect(app.get('[data-open-note="one"]').element).toBe(first)
     expect(JSON.parse(canonical).notes[0].body).toBe('# Hello')
   })
-  it('renders checklists and preview formats with a permanently sandboxed HTML document',async () => {
+  it('renders formatted text directly and saves Markdown without exposing its markers',async () => {
+    canonical = documentFor(note('one','First','Hello world'), note('two','Other','Second body'))
     const app = await openRoute()
+    const editor = richEditor(app)
+    editor.commands.setTextSelection({from:1,to:6})
+    await app.get('[data-md="bold"]').trigger('click')
+    await vi.waitFor(() => expect(app.get('#notepadInput strong').text()).toBe('Hello'))
+    expect(docText(app)).toBe('Hello world')
+    expect(docText(app)).not.toContain('**')
+    await vi.waitFor(() => expect(JSON.parse(canonical).notes[0].body).toContain('**Hello**'))
+    await app.get('[data-open-note="two"]').trigger('click')
+    await vi.waitFor(() => expect(docText(app)).toBe('Second body'))
+    await app.get('[data-open-note="one"]').trigger('click')
+    await vi.waitFor(() => expect(app.get('#notepadInput strong').text()).toBe('Hello'))
+    expect(docText(app)).toBe('Hello world')
+  })
+  it('preserves existing formats and never executes raw HTML from a note',async () => {
+    canonical = documentFor(note('one','First','# Title\n- [ ] Task\n<a>literal</a>'), note('two','Code','<script>alert(1)</script>', 'html'))
+    const app = await openRoute()
+    expect(app.get('#notepadInput h1').text()).toBe('Title')
+    expect(app.find('#notepadInput input[type=checkbox]').exists()).toBe(true)
+    expect(docText(app)).toContain('<a>literal</a>')
+    expect(app.find('#notepadInput a').exists()).toBe(false)
+    expect(writeChecked).not.toHaveBeenCalled()
+    await app.get('[data-open-note="two"]').trigger('click')
     const editor = app.get<HTMLTextAreaElement>('#notepadInput')
-    await editor.setValue('# Title\n- [ ] Task\n<a>literal</a>')
-    expect(app.get('#notepadPreview h1').text()).toBe('Title')
-    expect(app.find('#notepadPreview a').exists()).toBe(false)
-    await app.get<HTMLInputElement>('#notepadPreview [data-task-line]').setValue(true)
-    expect(editor.element.value).toContain('- [x] Task')
-    await app.get<HTMLSelectElement>('#noteFormat').setValue('html')
-    const frame = app.get<HTMLIFrameElement>('#htmlPreview')
-    expect(frame.attributes('sandbox')).toBe('')
-    expect(frame.attributes('referrerpolicy')).toBe('no-referrer')
-    expect(frame.element.srcdoc).toContain("script-src 'none'")
-    expect(app.get('#notepadPreview').attributes('hidden')).toBeDefined()
-    await app.get('[data-view="preview"]').trigger('click')
-    expect(app.get('#editorShell').attributes('data-view')).toBe('preview')
+    expect(editor.element.value).toBe('<script>alert(1)</script>')
+    expect(app.get('.md-toolbar').attributes('hidden')).toBeDefined()
+    expect(app.find('iframe').exists()).toBe(false)
+    expect(htmlDocument(editor.element.value)).toContain("script-src 'none'")
+    await editor.setValue('<p>Existing HTML source edited safely</p>')
+    await editor.trigger('blur')
+    await vi.waitFor(() => expect(JSON.parse(canonical).notes[1].body).toBe('<p>Existing HTML source edited safely</p>'))
+    expect(JSON.parse(canonical).notes[1].format).toBe('html')
   })
   it('adopts a clean remote update on activation but never rebases a conflicted draft',async () => {
     const app = await openRoute()
-    const editor = app.get<HTMLTextAreaElement>('#notepadInput')
     await app.setProps({active:false})
     canonical = documentFor(note('one','First','Remote update'))
     revision = 'r2'
     window.dispatchEvent(new Event('app-storage-change'))
     await nextTick()
-    expect(editor.element.value).toBe('# Hello')
+    expect(docText(app)).toBe('Hello')
     await app.setProps({active:true})
-    await vi.waitFor(() => expect(editor.element.value).toBe('Remote update'))
+    await vi.waitFor(() => expect(docText(app)).toBe('Remote update'))
     expect(sync).toHaveBeenCalledOnce()
-    await editor.setValue('Keep typed draft')
+    richEditor(app).commands.setContent('Keep typed draft',{contentType:'markdown'})
     revision = 'r3'
     canonical = documentFor(note('one','First','Other client edit'))
     window.dispatchEvent(new Event('app-storage-change'))
-    await editor.trigger('blur')
     await vi.waitFor(() => expect(app.get('#saveStatus').attributes('data-state')).toBe('failed'))
     expect(writeChecked.mock.calls[0]).toEqual([noteKey, expect.stringContaining('Keep typed draft'), 'r2'])
     expect(canonical).toContain('Other client edit')
-    expect(editor.element.value).toBe('Keep typed draft')
+    expect(docText(app)).toBe('Keep typed draft')
     expect(app.attributes('data-lifeos-draft')).toBe('true')
   })
   it('previews saved history and restores through the canonical CSRF/revision mutation',async () => {
@@ -127,7 +172,7 @@ describe('Vue SPA Notepad', () => {
     await app.get('[data-revision="v1"]').trigger('click')
     await vi.waitFor(() => expect(app.get<HTMLTextAreaElement>('.revision-detail textarea').element.value).toBe('Restored'))
     await app.get('.revision-restore').trigger('click')
-    await vi.waitFor(() => expect(app.get<HTMLTextAreaElement>('#notepadInput').element.value).toBe('Restored'))
+    await vi.waitFor(() => expect(docText(app)).toBe('Restored'))
     expect(request.mock.calls.find(([,options]) => options.method === 'POST')).toEqual(['/notepad-history.php',expect.objectContaining({
       body:'{"revision":"v1","expectedRevision":"r1"}',headers:expect.objectContaining({'X-CSRF-Token':'fixture-csrf'}),
     })])

@@ -31,6 +31,27 @@ final class AssetController
         return $bundle;
     }
 
+    public function sharedNotePage(Request $request): Response
+    {
+        $response = $this($request, 'shared-note.html');
+        $response->headers->set('Cache-Control', 'no-store');
+        return $response;
+    }
+
+    public function sharedNoteBundle(Request $request): Response
+    {
+        $response = $this($request, 'assets/vue/shared-note.mjs');
+        $response->headers->set('Cache-Control', 'no-store');
+        return $response;
+    }
+
+    public function sharedNoteStyle(Request $request): Response
+    {
+        $response = $this($request, 'assets/shared-note.css');
+        $response->headers->set('Cache-Control', 'no-store');
+        return $response;
+    }
+
     public function __invoke(Request $request, string $path = ''): Response
     {
         $root = realpath(dirname(__DIR__, 4).'/public_html');

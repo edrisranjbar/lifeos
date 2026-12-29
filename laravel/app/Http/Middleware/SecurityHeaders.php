@@ -17,7 +17,14 @@ final class SecurityHeaders
         $response = $next($request);
         $response->headers->set('Content-Security-Policy', self::CSP);
         $response->headers->set('X-Frame-Options', 'SAMEORIGIN');
-        $response->headers->set('Referrer-Policy', 'strict-origin-when-cross-origin');
+        $shared = in_array($request->path(), ['shared-note', 'shared-note.php', 'shared-note.html', 'notepad-shares.php', 'assets/vue/shared-note.mjs', 'assets/shared-note.css'], true);
+        $response->headers->set('Referrer-Policy', $shared ? 'no-referrer' : 'strict-origin-when-cross-origin');
+        if ($shared) {
+            $response->headers->set('Cache-Control', 'private, no-store');
+            $response->headers->set('X-Robots-Tag', 'noindex, nofollow');
+            $response->headers->set('X-Frame-Options', 'DENY');
+            $response->headers->set('Content-Security-Policy', str_replace("frame-ancestors 'self'", "frame-ancestors 'none'", self::CSP));
+        }
         $response->headers->set('X-Content-Type-Options', 'nosniff');
         if ($request->isSecure()) {
             $response->headers->set('Strict-Transport-Security', 'max-age=31536000');

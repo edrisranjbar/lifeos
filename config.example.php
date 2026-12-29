@@ -29,4 +29,8 @@ return [
     'weather_location' => 'Qeshm',
     // true only behind a TLS-terminating reverse proxy you control.
     'trust_proxy' => false,
+    // Email note invitations stay disabled unless both values are configured and PHP mail is operational.
+    // Use this site's trusted HTTPS origin (without a path or trailing slash) and an authorized sender.
+    'note_share_base_url' => '',
+    'note_share_from' => '',
 ];
