@@ -1,6 +1,7 @@
+import { richPlainText } from './rich-format'
 export const NOTEPAD = 'edi_notepad_v1'
 export type Sort = 'manual' | 'title' | 'recent'
-export type Format = 'markdown' | 'html'
+export type Format = 'markdown' | 'html' | 'rich'
 export type Note = { id: string; title: string; body: string; format: Format; updatedAt: number }
 export type NoteBook = { notes: Note[]; activeId: string; sort: Sort }
 export type Translate = (key: string, values?: Record<string, unknown>) => string
@@ -25,7 +26,7 @@ export function normalizeBook(raw:unknown, t: Translate, legacy?:unknown, prefer
     return [{
       id: note.id, title: typeof note.title === 'string' ? note.title : t('Untitled note'),
       body: typeof note.body === 'string' ? note.body : '',
-      format: (note.format === 'html' ? 'html' : 'markdown') as Format,
+      format: (note.format === 'html' ? 'html' : note.format === 'rich' ? 'rich' : 'markdown') as Format,
       updatedAt: Number.isFinite(Number(note.updatedAt)) && Number(note.updatedAt) > 0 ? Number(note.updatedAt) : Date.now(),
     }]
   })
@@ -41,7 +42,7 @@ export function normalizeBook(raw:unknown, t: Translate, legacy?:unknown, prefer
 
 export function noteSnippet(note: Note, t: Translate) {
   const title = note.title.trim().toLowerCase()
-  return note.body.split(/\r?\n/).map(line => line
+  return (note.format==='rich'?richPlainText(note.body):note.body).split(/\r?\n/).map(line => line
     .replace(/^\s*(?:#{1,6}\s+|>\s*|[-*+]\s+(?:\[[ xX]\]\s+)?|\d+\.\s+)/, '')
     .replace(/[*_~`]/g, '').trim())
     .find(line => line && line.toLowerCase() !== title) || t('Empty note')

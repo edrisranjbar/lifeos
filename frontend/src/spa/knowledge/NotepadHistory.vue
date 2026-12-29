@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { nextTick, onBeforeUnmount, ref, watch } from 'vue'
+import RichDocument from './RichDocument.vue'
 import type { Translate } from './notepad-model'
 
 type Summary = { id: string; created_at: string; event: string }
-type Version = Summary & { note: {title: string; body: string} }
+type Version = Summary & { note: {title: string; body: string; format?: string} }
 type HistoryDoc = {note_id: string; title: string}
 const props = defineProps<{
   active: boolean; activeId: string; t: Translate; prepare(): Promise<boolean>;
@@ -111,7 +112,8 @@ defineExpose({open})
       </div>
       <div class="revision-detail">
         <h3>{{ selected ? selected.note.title || t('Untitled note') : '' }}</h3>
-        <textarea readonly dir="auto" :aria-label="t('Version preview')" :value="selected?.note.body || ''"></textarea>
+        <RichDocument v-if="selected?.note.format === 'rich'" :body="selected.note.body" format="rich" input-id="notepadVersionInput" :active="false" :label="t('Version preview')" :t="t" />
+        <textarea v-else readonly dir="auto" :aria-label="t('Version preview')" :value="selected?.note.body || ''"></textarea>
         <button type="button" class="revision-restore" :disabled="busy || loading || !selected" @click="restore">{{ t('Restore this version') }}</button>
       </div>
     </div>
