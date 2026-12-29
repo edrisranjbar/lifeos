@@ -34,7 +34,11 @@ jobs:
         run: |
           test "$(git rev-parse HEAD)" = "$REVISION"
           php -l tools/production/install.php
+          python3 tools/production/test_install.py
+          composer audit --working-dir=laravel --locked
+          sha256sum --check tools/production/shared-music.sha256
           bash tools/build-release.sh "$RUNNER_TEMP/release.zip"
+          zip -dq "$RUNNER_TEMP/release.zip" '.editorconfig' 'public_html/assets/music/*.mp3'
           unzip -tq "$RUNNER_TEMP/release.zip"
       - name: Publish to private FTPS inbox and verify activation
         env:

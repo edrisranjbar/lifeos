@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed, nextTick, reactive, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import TodoHabits from './TodoHabits.vue'
 import TodoTaskRow from './TodoTaskRow.vue'
-import { inView, LIST_COLORS, normalize, sortTasks, VIEWS, type Priority, type Sort, type Subtask, type Task } from './todo-model'
+import { avoidFriday, nextDue, REPEATS, type Repeat, inView, LIST_COLORS, normalize, sortTasks, VIEWS, type Priority, type Sort, type Subtask, type Task } from './todo-model'
 import { loadClassicScript } from './classic'
 import css from '../../../public_html/todo/static/style.css?raw'
 
@@ -132,8 +133,25 @@ function edit(debounce=false) {
 }
 const touch = (task:Task) => { task.updatedAt=Date.now() }
 function setDone(task:Task, done:boolean) {
+  if (task.done===done) return
+  if (done && task.repeat && !task.nextId) {
+    const now=Date.now()
+    const anchorDay=task.repeat==='Monthly' ? task.anchorDay || Number((task.due||today.value).slice(-2)) : undefined
+    const id=newId()
+    data.value.tasks.push({...task,id,anchorDay,createdAt:now,updatedAt:now,
+      due:nextDue(task.due,task.repeat,today.value,anchorDay,task.skipFriday),
+      subtasks:task.subtasks.map(sub=>({...sub,id:newId(),done:false}))})
+    task.nextId=id
+  } else if (!done && task.nextId) {
+    // Undo only an untouched successor. Preserve later work as its own series.
+    const next=data.value.tasks.find(item=>item.id===task.nextId)
+    if (next && !next.done && next.updatedAt===next.createdAt)
+      data.value.tasks=data.value.tasks.filter(item=>item.id!==next.id)
+    else task.repeat=undefined
+    task.nextId=undefined
+  }
   task.done=done; task.completedAt=done ? Date.now() : null; touch(task); edit()
-  if (done) notify(t('Task completed'),()=>{ const live=data.value.tasks.find(item=>item.id===task.id); if(live) { live.done=false; live.completedAt=null; touch(live); edit() } })
+  if (done) notify(t('Task completed'),()=>{ const live=data.value.tasks.find(item=>item.id===task.id); if(live) setDone(live,false) })
 }
 function selectTask(id:string|null) { selected.value=id }
 function selectView(view:string) {
@@ -203,10 +221,16 @@ function clearCompleted() {
     edit()
   })
 }
-function changeDetail<K extends 'title'|'due'|'notes'|'priority'|'listId'>(field:K,value:Task[K]) {
+function changeDetail<K extends 'skipFriday'|'repeat'|'title'|'due'|'notes'|'priority'|'listId'>(field:K,value:Task[K]) {
   const task=current.value
   if (!task || task[field]===value) return
-  task[field]=value; touch(task); edit(field==='title'||field==='notes')
+  if(field==='due'||field==='repeat') task.anchorDay=undefined
+  if(field==='repeat' && value && !task.due) task.due=today.value
+  if(field==='due' && !value) task.repeat=undefined
+  task[field]=value
+  if (!task.repeat) task.skipFriday=undefined
+  avoidFriday(task)
+  touch(task); edit(field==='title'||field==='notes')
 }
 function finishTitle() {
   const task=current.value
@@ -424,6 +448,7 @@ onBeforeUnmount(()=>{disposed=true;lifetime.abort();clearTimeout(saveTimer);clea
           <button type="submit" class="btn-primary">{{t('Add')}}</button>
         </form>
 
+        <TodoHabits v-if="active && (data.view==='today'||data.view==='all')" :day="today" :options="data.habitOptions" :query="query" :t="t" :num="num"/>
         <ol class="task-list" id="taskList" :aria-label="t('Tasks')">
           <TodoTaskRow v-for="task in visible" :key="task.id" :task="task" :selected="selected===task.id" :list="task.listId!==data.view?byList(task.listId):undefined" :today="today" :due-label="dueLabel" :t="t" :num="num" @open="force=>selectTask(force||selected!==task.id?task.id:null)" @done="done=>setDone(task,done)"/>
         </ol>
@@ -458,6 +483,17 @@ onBeforeUnmount(()=>{disposed=true;lifetime.abort();clearTimeout(saveTimer);clea
           <label class="field">
             <span>{{t('Due date')}}</span>
             <input type="date" id="detailDue" :value="current.due" @change="changeDetail('due',value($event))">
+          </label>
+          <label class="field">
+            <span>{{t('Repeat')}}</span>
+            <select id="detailRepeat" class="select" :disabled="current.done" :value="current.repeat || ''" @change="changeDetail('repeat',(value($event)||undefined) as Repeat|undefined)">
+              <option value="">{{t('Does not repeat')}}</option>
+              <option v-for="r in REPEATS" :key="r" :value="r">{{t(r)}}</option>
+            </select>
+          </label>
+          <label v-if="current.repeat && !current.done">
+            <input id="skipFriday" type="checkbox" :checked="current.skipFriday" @change="changeDetail('skipFriday',checked($event))">
+            {{t('Skip Fridays')}}
           </label>
           <label class="field">
             <span>{{t('Priority')}}</span>

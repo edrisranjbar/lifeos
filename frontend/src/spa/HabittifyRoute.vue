@@ -147,6 +147,7 @@ function assignLog(source, habitId, iso, done) {
 function toggle(habitId, iso) {
   return write('check:' + habitId + ':' + iso, async () => {
     const result = await api('logs/toggle','POST',{habit_id:habitId,date:iso,done:!hasDone(habitId,iso)})
+    window.dispatchEvent(new Event('lifeos-habit-changed'))
     revision++
     assignLog(logs.value,habitId,iso,result.done)
     assignLog(recent.value,habitId,iso,result.done)
@@ -206,6 +207,9 @@ function preferencesChanged() {
   if (reset) month.value = monthOf(nextDate)
   void refresh().catch(error => message(error.message))
 }
+watch(() => props.active,active=>{
+  if(active && ready.value) void refresh().catch(error=>message(error.message))
+})
 watch([() => props.active, dialog], ([active, current]) => {
   for (const [name, modal] of [['add',addDialog.value],['edit',editDialog.value]]) {
     if (active && current === name) { if (modal && !modal.open) modal.showModal() }
@@ -232,6 +236,9 @@ onMounted(async () => {
     month.value = monthOf(today.value)
     ready.value = true
     await refresh()
+    const syncHabits = () => { if (props.active) void refresh().catch(error=>message(error.message)) }
+    window.addEventListener('lifeos-todo-checkin',syncHabits,{signal:life.signal})
+    window.addEventListener('focus',syncHabits,{signal:life.signal})
     window.addEventListener('app-storage-change',preferencesChanged,{signal:life.signal})
   } catch (error) { message(error.message) }
   finally { loading.value = false }

@@ -7,7 +7,7 @@ This workflow runs after the Tests workflow succeeds for a main push. It builds 
 1. Verify the current domain router and storage layout before installing. The scripts expect the existing Laravel installation at releaseb88e15d beside public_html. Keep that folder as the configuration, key path, session storage and initial fallback. Back up the router, config, private files and database outside the FTP inbox. Check available disk space for the current site, a full new release, the ZIP and temporary files.
 2. In the life.edii.ir domain directory create lifeos-deploy and lifeos-deploy/inbox, both private and owned by the web account. Install install.php inside lifeos-deploy, outside public_html and the inbox. Create an empty lifeos-inbox marker file in the inbox. Create a dedicated FTP account jailed to that inbox only. Verify explicit TLS works with the certificate for edii.ir. Never reuse the existing web-root FTP login.
 3. Generate a fresh 64-character lowercase hex key with a password manager or openssl rand -hex 32. Save it as lifeos-deploy/signing.key with owner-only permissions (0600). Keep the key outside the repository and inbox. Use the same value for LIFEOS_SIGNING_KEY below.
-4. Verify PHP CLI 8.4 with zip, curl, symlink support and HTTPS access to the site. Schedule the following DirectAdmin cron job every minute, substituting the host's actual PHP binary and absolute domain directory.
+4. Verify PHP CLI 8.4 with zip, curl, shared Laravel storage access and HTTPS access to the site. Schedule the following DirectAdmin cron job every minute, substituting the host's actual PHP binary and absolute domain directory.
 
        /usr/local/php84/bin/php /absolute/domain/lifeos-deploy/install.php >> /absolute/domain/lifeos-deploy/install.log 2>&1
 

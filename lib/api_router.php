@@ -51,6 +51,11 @@ function api_dispatch_workspace(StateStore $store, PDO $db, string $method, stri
     if ($resource === 'dashboard' && $id === null) { api_method(['GET'], $method); return [api_dashboard($store, $db), 200]; }
     $status = $method === 'POST' && $action === '' && !in_array($resource, ['habits'], true) ? 201 : 200;
     if ($resource === 'goals' && $action === '') return [goals_api($store, $method, $id, $body, $db), $status];
+    if ($resource === 'todos' && $action === '') {
+        api_method(['GET'], $method);
+        require_once __DIR__.'/todos.php';
+        return [todos_read($store, $id, $query), 200];
+    }
     if ($resource === 'tasks' && ($action === '' || ($id !== null && $action === 'complete'))) {
         if ($action === 'complete') api_fields($body, []);
         return [tasks_api($store, $method, $id, $action === 'complete', $body, $query), $status];

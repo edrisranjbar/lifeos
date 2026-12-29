@@ -2,7 +2,7 @@ import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import TodoRoute from '../src/spa/TodoRoute.vue'
 import { hasReloadDraft } from '../src/spa/reload-guard'
-import type { Todo } from '../src/spa/todo-model'
+import { inView, normalize, nextDue, type Todo } from '../src/spa/todo-model'
 
 // Visual parity is exercised by Chromium against the production CSS.
 vi.mock('../../public_html/todo/static/style.css?raw', () => ({default:''}))
@@ -37,6 +37,58 @@ async function open(taskId?:string) {
   await flushPromises()
 }
 describe('Vue Todo route',()=>{
+  it('uses the existing habit log for a walking target without creating tasks',async()=>{
+    raw=JSON.stringify({...data(),view:'today',habitOptions:{2:{target:'Walk for 20 minutes'},1:{skipFriday:true}}})
+    Object.assign((window as any).appStorage,{csrfToken:async()=> 'test'})
+    const api=vi.fn(async (url:string,opts:RequestInit)=>{
+      const body=opts.body ? JSON.parse(String(opts.body)) : null
+      return {ok:true,json:async()=>body || (url.includes('logs')?{logs:{}}:{habits:[{id:2,name:'Exercise'},{id:1,name:'Deep work'}]})}
+    })
+    vi.stubGlobal('fetch',api)
+    await open()
+    expect(wrapper.text()).toContain('Walk for 20 minutes')
+    expect(wrapper.text()).not.toContain('Deep work')
+    const box=wrapper.get('.todo-habits input')
+    for (const done of [true,false]){
+      await box.setValue(done)
+      await flushPromises()
+      expect(JSON.parse(String(api.mock.calls.at(-1)?.[1].body))).toEqual({habit_id:2,date:'2026-03-20',done})
+      expect((box.element as HTMLInputElement).checked).toBe(done)
+    }
+    expect(data().tasks).toHaveLength(1)
+  })
+  it('keeps Friday free even for overdue work and returns to the first next month',async()=>{
+    expect(nextDue('2026-12-24','Daily','2026-12-24',undefined,true)).toBe('2026-12-26')
+    expect(nextDue('2026-12-01','Monthly','2026-12-31',1,true)).toBe('2027-01-02')
+    expect(nextDue('2027-01-02','Monthly','2027-01-02',1,true)).toBe('2027-02-01')
+    await open('one')
+    await wrapper.get('#detailRepeat').setValue('Daily')
+    await flushPromises()
+    await wrapper.get('#skipFriday').setValue(true)
+    await flushPromises()
+    const task=normalize(data()).tasks[0]
+    expect(task.due).toBe('2026-03-21')
+    expect(inView(task,'today','2026-03-27')).toBe(false)
+    expect(inView(task,'today','2026-03-28')).toBe(true)
+  })
+  it('skips missed dates and preserves month-end anchors',()=>{
+    expect(nextDue('2026-03-01','Daily','2026-03-20')).toBe('2026-03-21')
+    expect(nextDue('2026-03-01','Weekly','2026-03-20')).toBe('2026-03-22')
+    expect(nextDue('2028-01-31','Monthly','2028-01-31')).toBe('2028-02-29')
+    expect(nextDue('2028-02-29','Monthly','2028-02-29',31)).toBe('2028-03-31')
+  })
+  it('saves a repeat rule, creates one successor and supports undo',async()=>{
+    await open('one')
+    await wrapper.get('#detailRepeat').setValue('Weekly')
+    await flushPromises()
+    expect(data().tasks[0].due).toBe('2026-03-20')
+    await wrapper.get('#detailDone').setValue(true)
+    await flushPromises()
+    expect(data().tasks[1]).toMatchObject({repeat:'Weekly',due:'2026-03-27',done:false})
+    await wrapper.get('#toast button').trigger('click')
+    await flushPromises()
+    expect(data().tasks).toEqual([expect.objectContaining({done:false,repeat:'Weekly'})])
+  })
   it('moves a task into Completed and restores the same record', async () => {
     await open()
     const toggle = '[data-id="one"] [data-toggle]'

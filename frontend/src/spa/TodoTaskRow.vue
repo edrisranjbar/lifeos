@@ -24,7 +24,7 @@ const due=computed(()=>props.task.done || !props.task.due ? '' : props.task.due<
       <div class="task-meta">
         <span v-if="task.due" class="chip" :class="due">
           <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4M17 3v4M3 11h18"/></svg>
-          {{dueLabel(task.due)}}
+          {{dueLabel(task.due)}}<span v-if="task.repeat"> ↻ {{t(task.repeat)}}</span>
         </span>
         <span v-if="task.subtasks.length" class="chip" :class="{complete:completed===task.subtasks.length}">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h11M13 12h7M13 18h7M4 4v10a2 2 0 0 0 2 2h3"/></svg>

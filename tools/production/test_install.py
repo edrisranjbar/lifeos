@@ -17,15 +17,14 @@ with tempfile.TemporaryDirectory() as tmp:
              'public_html/index.html':'workspace-boot.mjs?v=test',
              'public_html/assets/workspace-boot.mjs':'vue-spa/entry.js?v=test',
              'laravel/storage/framework/sessions/':'','laravel/storage/logs/':''}
+    controller='laravel/app/Http/Controllers/AssetController.php'
+    files[controller]=(source.parents[1]/controller).read_text()
     for path in ('lib/secret_box.php','laravel/app/Infrastructure/SessionKey.php','laravel/app/Infrastructure/AttachmentStorage.php'):
         f = shared/path
         f.parent.mkdir(exist_ok=True, parents=True)
         files[path] = (source.parents[1]/path).read_text()
         f.write_text(files[path])
     script = (source/'install.php').read_text().replace('$ok=healthy($id)',"$ok=getenv('HEALTH')==='ok'")
-    if os.name=='nt':
-        script=script.replace('symlink(', 'test_link(')
-        script+='\nfunction test_link($from,$to){return is_dir($from)?mkdir($to):copy($from,$to);}\n'
     (host/'install.php').write_text(script)
     def run(i,health='ok',tamper=False):
         name='b'*40+'-'+f'{i:016x}'

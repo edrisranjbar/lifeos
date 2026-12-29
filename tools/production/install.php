@@ -60,14 +60,14 @@ function deploy(string $ticket, string $id): void {
             check(is_file("$dir/$file") && filesize("$dir/$file")>0,'Incomplete build');
         $shared="$base/releaseb88e15d";
         check(is_file("$shared/config.php") && !file_exists("$dir/config.php"),'Missing private config');
-        check(symlink("$shared/config.php","$dir/config.php"),'Config link failed');
-        foreach (['framework/sessions','app','logs'] as $folder) {
-            $target="$shared/laravel/storage/$folder";
-            $link="$dir/laravel/storage/$folder";
-            check(is_dir($target) || mkdir($target,0700,true),'Missing shared storage');
-            if(is_dir($link)) check(rmdir($link),'Expected empty storage directory');
-            check(symlink($target,$link),'Storage link failed');
-        }
+        $config="<?php return require dirname(__DIR__).'/releaseb88e15d/config.php';";
+        check(file_put_contents("$dir/config.php",$config)===strlen($config),'Config bridge failed');
+        $controller="$dir/laravel/app/Http/Controllers/AssetController.php";
+        $asset=file_get_contents($controller);
+        $needle = '$relative = trim($path,';
+        $music = 'if (preg_match("~^assets/music/[a-zA-Z0-9_-]+[.]mp3$~D",ltrim($path, "/"))) $root = '.var_export($shared.'/public_html',true).';';
+        $asset=str_replace($needle,$music."\n        ".$needle,$asset,$changes);
+        check($changes===1 && file_put_contents($controller,$asset)===strlen($asset),'Shared music mapping failed');
         // Keep server-specific paths and loaded keys identical across releases.
         foreach(['lib/secret_box.php'=>1,'laravel/app/Infrastructure/SessionKey.php'=>3,'laravel/app/Infrastructure/AttachmentStorage.php'=>3] as $file=>$depth){
             $old=file_get_contents("$shared/$file");
