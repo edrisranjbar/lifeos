@@ -60,7 +60,6 @@ onMounted(() => {
       extensions:[StarterKit.configure({
         link:{openOnClick:false,autolink:false,linkOnPaste:true,
           isAllowedUri:(url,ctx)=>ctx.defaultValidate(url) && allowedLink(url)},
-        underline:false,
       }), Markdown.configure({markedOptions:{gfm:true,breaks:true}}),
         TaskList, TaskItem.configure({nested:true,onReadOnlyChecked:()=>false}), TableKit.configure({table:{resizable:false}}),SafeTextStyle,SafeImage],
       content, ...(props.format==='rich'?{}:{contentType:'markdown' as const}),errorOnInvalidContent:true,
