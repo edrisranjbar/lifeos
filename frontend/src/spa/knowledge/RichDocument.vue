@@ -65,7 +65,8 @@ onMounted(() => {
           isAllowedUri:(url,ctx)=>ctx.defaultValidate(url) && allowedLink(url)},
       }), Markdown.configure({markedOptions:{gfm:true,breaks:true}}),
         TaskList, TaskItem.configure({nested:true,onReadOnlyChecked:()=>false}), TableKit.configure({table:{resizable:false}}),SafeTextStyle,SafeImage],
-      content, ...(props.format==='rich'?{}:{contentType:'markdown' as const}),errorOnInvalidContent:true,
+      content, ...(props.format==='rich'?{}:{contentType:'markdown' as const}),enableContentCheck:true,
+      onContentError:({error})=>{throw error},
       editable:props.active,
       editorProps:{
         attributes:{id:props.inputId??'notepadInput',role:'textbox','aria-multiline':'true','aria-label':props.label,
