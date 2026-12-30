@@ -18,7 +18,7 @@
   "devDependencies": {
     "@vitejs/plugin-vue": "^6.0.0",
     "@vue/test-utils": "^2.4.0",
-    "jsdom": "^29.1.1",
+    "jsdom": "^31.3.0",
     "postcss": "^8.5.35",
     "typescript": "npm:typescript-native-bridge@6.0.3-tsgo.7.1.2.bridge.2",
     "vite": "^8.4.6",
