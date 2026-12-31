@@ -12,6 +12,8 @@ use LifeOS\Http\Controllers\KanbanController;
 use LifeOS\Http\Controllers\FinanceAnalysisController;
 use LifeOS\Http\Controllers\MailController;
 use LifeOS\Http\Controllers\NotepadHistoryController;
+use LifeOS\Http\Controllers\NotepadSharesController;
+use LifeOS\Http\Controllers\SharedNoteController;
 use LifeOS\Http\Controllers\ObligationsController;
 use LifeOS\Http\Controllers\StateController;
 use LifeOS\Http\Controllers\TimeLogsController;
@@ -23,6 +25,10 @@ use LifeOS\Http\Middleware\BrowserAccount;
 Route::any('/api/v1/{path?}', ApiController::class)->where('path', '.*')->withoutMiddleware('web')->middleware(BearerAccount::class);
 // Only the standalone sign-in module is needed before authentication.
 Route::get('/assets/vue/login.mjs', [AssetController::class, 'loginBundle'])->withoutMiddleware('web');
+Route::get('/shared-note', [AssetController::class, 'sharedNotePage'])->withoutMiddleware('web');
+Route::get('/assets/vue/shared-note.mjs', [AssetController::class, 'sharedNoteBundle'])->withoutMiddleware('web');
+Route::get('/assets/shared-note.css', [AssetController::class, 'sharedNoteStyle'])->withoutMiddleware('web');
+Route::match(['get', 'post'], '/shared-note.php', SharedNoteController::class);
 Route::match(['get', 'post'], '/login.php', [AuthController::class, 'login']);
 Route::any('/logout.php', [AuthController::class, 'logout']);
 Route::middleware(BrowserAccount::class)->group(function (): void {
@@ -39,6 +45,7 @@ Route::middleware(BrowserAccount::class)->group(function (): void {
     Route::any('/finance-analysis.php', FinanceAnalysisController::class);
     Route::any('/mail.php', MailController::class);
     Route::any('/notepad-history.php', NotepadHistoryController::class);
+    Route::any('/notepad-shares.php', NotepadSharesController::class);
     Route::any('/users.php', UsersController::class);
     Route::any('/weather.php', WeatherController::class);
     Route::get('/{path?}', AssetController::class)->where('path', '.*');

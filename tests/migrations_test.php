@@ -26,6 +26,7 @@ try {
     check(life_os_migrate($db) === LIFE_OS_SCHEMA_VERSION, 'Fresh database runs every migration');
     check(life_os_schema_version($db) === LIFE_OS_SCHEMA_VERSION, 'Current schema version is recorded');
     check((int) $db->query('SELECT COUNT(*) FROM notepad_revisions')->fetchColumn() === 0, 'Fresh Notepad revision table is empty');
+    check((int) $db->query('SELECT COUNT(*) FROM notepad_shares')->fetchColumn() === 0, 'Notes remain private by default after migration');
     check((int) $db->query('SELECT COUNT(*) FROM mail_accounts')->fetchColumn() === 0 && (int) $db->query('SELECT COUNT(*) FROM mail_digests')->fetchColumn() === 0, 'Mail tables created empty');
     check((int) $db->query("SELECT COUNT(*) FROM app_users WHERE id = 1 AND role = 'admin' AND active = 1")->fetchColumn() === 1, 'Fresh database has an active original administrator');
     check((int) $db->query('SELECT COUNT(*) FROM habits')->fetchColumn() === 3, 'First setup seeds defaults');
@@ -96,7 +97,7 @@ try {
     // policy does not change sign-in credentials or any workspace state.
     $roles = database();
     life_os_migrate($roles);
-    $roles->exec('DELETE FROM schema_migrations WHERE version = 6');
+    $roles->exec('DELETE FROM schema_migrations WHERE version >= 6');
     $hash2 = password_hash('former-admin-test-only', PASSWORD_DEFAULT);
     $insertUser = $roles->prepare('INSERT INTO app_users (id, username, password_hash, role, active) VALUES (?, ?, ?, ?, ?)');
     $insertUser->execute([2, 'active-admin', $hash2, 'admin', 1]);
@@ -104,14 +105,14 @@ try {
     $insertUser->execute([4, 'existing-member', $hash2, 'user', 1]);
     $roles->exec("INSERT INTO app_state (user_id, state_key, state_value) VALUES (2, 'preserve', 'second account')");
     $accountsBefore = $roles->query('SELECT id, username, password_hash, active FROM app_users ORDER BY id')->fetchAll(PDO::FETCH_ASSOC);
-    check(life_os_migrate($roles) === 1, 'Version 5 upgrades to one owner');
+    check(life_os_migrate($roles) === LIFE_OS_SCHEMA_VERSION - 5, 'Version 5 upgrades to one owner');
     check($roles->query('SELECT id, role FROM app_users ORDER BY id')->fetchAll(PDO::FETCH_KEY_PAIR) === [1 => 'admin', 2 => 'user', 3 => 'user', 4 => 'user'], 'Only the original active administrator is retained as owner');
     check($roles->query('SELECT id, username, password_hash, active FROM app_users ORDER BY id')->fetchAll(PDO::FETCH_ASSOC) === $accountsBefore, 'Migration preserves passwords, usernames and all active statuses');
     check($roles->query("SELECT state_value FROM app_state WHERE user_id = 2 AND state_key = 'preserve'")->fetchColumn() === 'second account', 'Member workspace state is unchanged');
 
     // With an inactive original owner, reject migration until the operator
     // explicitly identifies another active administrator. Never elevate a member.
-    $roles->exec('DELETE FROM schema_migrations WHERE version = 6');
+    $roles->exec('DELETE FROM schema_migrations WHERE version >= 6');
     $roles->exec("UPDATE app_users SET active = 0 WHERE id = 1");
     $roles->exec("UPDATE app_users SET role = 'admin' WHERE id = 2");
     $rolesBefore = $roles->query('SELECT id, role FROM app_users ORDER BY id')->fetchAll(PDO::FETCH_KEY_PAIR);
@@ -123,7 +124,7 @@ try {
     catch (RuntimeException $error) { check(str_contains($error->getMessage(), 'active administrator'), 'Explicit member owner is rejected'); }
     check(life_os_schema_version($roles) === 5 && $roles->query('SELECT id, role FROM app_users ORDER BY id')->fetchAll(PDO::FETCH_KEY_PAIR) === $rolesBefore, 'Invalid explicit owner does not change roles or advance schema');
     file_put_contents($fixture . '/config.php', '<?php return ' . var_export($fixtureConfig + ['account_owner_id' => 2], true) . ';');
-    check(life_os_migrate($roles) === 1, 'Explicit active administrator can be retained as owner');
+    check(life_os_migrate($roles) === LIFE_OS_SCHEMA_VERSION - 5, 'Explicit active administrator can be retained as owner');
     check($roles->query('SELECT id, role FROM app_users ORDER BY id')->fetchAll(PDO::FETCH_KEY_PAIR) === [1 => 'user', 2 => 'admin', 3 => 'user', 4 => 'user'], 'Explicit choice leaves exactly one owner');
     check(life_os_migrate($roles) === 0, 'Re-running migration preserves explicit owner');
     $credentials = $roles->prepare('INSERT INTO app_users (username, password_hash) VALUES (?, ?)');

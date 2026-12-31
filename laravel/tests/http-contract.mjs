@@ -46,7 +46,7 @@ async function login(session, username, password, redirect = '/') {
     return (await request('/state.php', { session })).data;
 }
 
-for (const path of ['state.php','users.php','credentials.php','habittify/api.php','kanban.php','finance-obligations.php','notepad-history.php','mail.php','weather.php','attachments.php','time-logs.php']) {
+for (const path of ['state.php','users.php','credentials.php','habittify/api.php','kanban.php','finance-obligations.php','notepad-history.php','notepad-shares.php','mail.php','weather.php','attachments.php','time-logs.php']) {
     await request('/' + path, { want: 401 });
 }
 await request('/api/v1/health', { want: 401 });
@@ -188,6 +188,71 @@ await request('/users.php', {...auth, method:'POST', want:400,
 await request('/users.php', {...auth, method:'POST', want:400,
     body:{action:'update',id:own.user_id,username:owner,current_password:secret,active:false}});
 assert.equal((await request('/credentials.php', memberAuth)).data.role, 'user');
+
+// Notepad shares: a public shell exposes no note, no book, and no credentials.
+accounts.guest = new Map();
+const publicShell = await request('/shared-note', {json:false});
+assert.equal(publicShell.response.headers.get('referrer-policy'),'no-referrer');
+assert.match(publicShell.response.headers.get('cache-control'), /no-store/);
+assert.equal(publicShell.response.headers.get('x-frame-options'),'DENY');
+assert.match(publicShell.text,/shared-note\.mjs/);
+assert.equal(publicShell.response.headers.get('set-cookie'),null);
+for (const path of ['/assets/shared-note.css', ...(process.env.LIFEOS_TEST_VUE_ASSETS === '1' ? ['/assets/vue/shared-note.mjs'] : [])]) {
+    const asset=await request(path,{json:false});
+    assert.equal(asset.response.headers.get('referrer-policy'),'no-referrer');
+    assert.match(asset.response.headers.get('cache-control'), /no-store/);
+    assert.equal(asset.response.headers.get('set-cookie'),null);
+}
+const shareSetup = (await request('/shared-note.php',{session:'guest'})).data;
+assert.equal(shareSetup.authenticated,false);
+assert.equal(typeof shareSetup.csrf,'string');
+const guest = {session:'guest',csrf:shareSetup.csrf};
+const guestShare = (body,want=200) => request('/shared-note.php',{...guest,method:'POST',body,want});
+await guestShare({action:'read',token:'1'.repeat(64)},404);
+await guestShare({action:'list'},401);
+await request('/shared-note.php',{session:'guest',method:'POST',body:{action:'read',token:'1'.repeat(64)},want:403});
+const notebook = {notes:[{id:'fixture-shared-note',title:'Shared note',body:'Selected content',format:'markdown',updatedAt:1},
+    {id:'fixture-private-note',title:'Private note',body:'private notebook fixture never exposed',format:'markdown',updatedAt:2}],activeId:'fixture-shared-note',sort:'manual'};
+const initialNotepad = (await request('/state.php',auth)).data;
+await saveDate('edi_notepad_v1',JSON.stringify(notebook),initialNotepad.revisions.edi_notepad_v1 ?? null);
+const ownerShares = '/notepad-shares.php';
+const listGrants = (await request(ownerShares+'?note=fixture-shared-note',auth)).data;
+assert.deepEqual(listGrants.grants,[]);
+assert.equal(listGrants.emailAvailable,false);
+const createShare = (mode,options={})=>request(ownerShares,{...auth,method:'POST',body:{action:'create',noteId:'fixture-shared-note',mode},want:201,...options});
+await request(ownerShares,{session:'owner',method:'POST',body:{action:'create',noteId:'fixture-shared-note',mode:'read'},want:403});
+await createShare('admin',{want:422});
+await createShare('read',{...memberAuth,want:404});
+await createShare('read',{body:{action:'create',noteId:'fixture-shared-note',mode:'read',email:'fixture@example.test'},want:503});
+const readGrant=(await createShare('read')).data;
+const editGrant=(await createShare('edit')).data;
+assert.equal(readGrant.token.length,64);
+assert.equal(editGrant.token.length,64);
+assert.notEqual(readGrant.token,editGrant.token);
+const sharedRead=(await guestShare({action:'read',token:readGrant.token})).data;
+assert.equal(sharedRead.note.body,'Selected content');
+assert.deepEqual(Object.keys(sharedRead.note),['id','title','body','format','updatedAt']);
+assert(!JSON.stringify(sharedRead).includes('private notebook fixture'));
+await guestShare({action:'update',token:readGrant.token,revision:sharedRead.revision,body:'forbidden'},403);
+await request('/shared-note.php',{...memberAuth,method:'POST',body:{action:'read',id:editGrant.grant.id},want:404});
+await request(ownerShares,{...memberAuth,method:'POST',body:{action:'revoke',id:editGrant.grant.id},want:404});
+await guestShare({action:'update',token:editGrant.token,revision:sharedRead.revision,noteId:'fixture-private-note',body:'forbidden'},422);
+const changedShare=(await guestShare({action:'update',token:editGrant.token,revision:sharedRead.revision,body:'Shared content edited'})).data;
+assert.equal(changedShare.note.body,'Shared content edited');
+assert.notEqual(changedShare.revision,sharedRead.revision);
+await guestShare({action:'update',token:editGrant.token,revision:sharedRead.revision,body:'stale'},409);
+const currentNotebook=(await request('/state.php',auth)).data;
+assert.equal(JSON.parse(currentNotebook.data.edi_notepad_v1).notes[1].body,notebook.notes[1].body);
+await request(ownerShares,{...auth,method:'POST',body:{action:'revoke',id:readGrant.grant.id}});
+await guestShare({action:'read',token:readGrant.token},404);
+const withoutSharedNote={...notebook,notes:[notebook.notes[1]],activeId:'fixture-private-note'};
+await saveDate('edi_notepad_v1',JSON.stringify(withoutSharedNote),currentNotebook.revisions.edi_notepad_v1);
+await guestShare({action:'read',token:editGrant.token},404);
+const afterDeletion=(await request('/state.php',auth)).data;
+await saveDate('edi_notepad_v1',JSON.stringify(notebook),afterDeletion.revisions.edi_notepad_v1);
+await guestShare({action:'read',token:editGrant.token},404);
+assert(!JSON.stringify((await request(ownerShares+'?note=fixture-shared-note',auth)).data).includes(editGrant.token));
+
 
 const chatPath = '/assistant-chat.php/';
 const chat = (action, body, options = {}) => request(chatPath + action, {...auth, method:'POST', body, ...options});

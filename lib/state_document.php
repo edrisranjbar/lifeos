@@ -80,7 +80,10 @@ function state_validate_document(string $key, string $raw): void
             break;
         case 'edi_notepad_v1':
             // Revision capture additionally checks unique note IDs and handles older stored bodies.
-            state_document_list($document, 'notes', true);
+            require_once __DIR__ . '/notepad_rich.php';
+            foreach (state_document_list($document, 'notes', true) as $note) {
+                if (($note->format ?? null) === 'rich') notepad_validate_rich($note->body ?? null);
+            }
             break;
         case 'edi_todos_v1':
             foreach (state_document_list($document, 'tasks', true) as $task) state_document_list($task, 'subtasks');
