@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+require_once __DIR__ . '/notepad_rich.php';
+
 const NOTEPAD_KEY = 'edi_notepad_v1';
 
 function notepad_document(array $doc): array
@@ -18,11 +20,16 @@ function notepad_validate(array $body, array $existing = []): array
 {
     api_fields($body, ['title', 'body', 'format']);
     $note = $existing ?: ['id' => api_uuid(), 'title' => 'Untitled note', 'body' => '', 'format' => 'markdown'];
+    $format = api_enum($body['format'] ?? ($note['format'] ?? 'markdown'), 'format', ['markdown', 'html', 'rich']);
     foreach ($body as $key => $value) {
-        $note[$key] = $key === 'format' ? api_enum($value, 'format', ['markdown', 'html'])
-            : api_text($value, $key, $key === 'title' ? 100 : 100000);
+        if ($key === 'format') $note[$key] = api_enum($value, 'format', ['markdown', 'html', 'rich']);
+        elseif ($key === 'body' && $format === 'rich') {
+            notepad_validate_rich($value);
+            $note[$key] = $value;
+        } else $note[$key] = api_text($value, $key, $key === 'title' ? 100 : 100000);
     }
     $note['format'] ??= 'markdown';
+    if ($format === 'rich') notepad_validate_rich($note['body'] ?? null);
     $note['updatedAt'] = api_now();
     return $note;
 }

@@ -6,11 +6,19 @@
     "node": "^22.22.2 || ^24.15.0"
   },
   "scripts": {
-    "build": "vue-tsc --noEmit && vite build && vite build --mode login && vite build --config spa.vite.config.ts",
+    "build": "vue-tsc --noEmit && vite build && vite build --mode login && vite build --mode shared && vite build --config spa.vite.config.ts",
     "typecheck": "vue-tsc --noEmit",
     "test": "vitest run"
   },
   "dependencies": {
+    "@tiptap/core": "3.35.3",
+    "@tiptap/extension-table": "3.35.3",
+    "@tiptap/extension-task-item": "3.35.3",
+    "@tiptap/extension-task-list": "3.35.3",
+    "@tiptap/markdown": "3.35.3",
+    "@tiptap/pm": "3.35.3",
+    "@tiptap/starter-kit": "3.35.3",
+    "@tiptap/vue-3": "3.35.3",
     "pinia": "^4.1.1",
     "vue": "^3.5.0",
     "vue-router": "^5.7.7"

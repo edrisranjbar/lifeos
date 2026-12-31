@@ -34,5 +34,10 @@ function notepad_capture_revisions(PDO $db, ?string $before, string $after): voi
     }
     foreach ($oldNotes as $id => $note) notepad_record_snapshot($db, life_os_user_id(), $note, 'saved');
     foreach ($newNotes as $note) notepad_record_snapshot($db, life_os_user_id(), $note, 'saved');
-    foreach (array_diff_key($oldNotes, $newNotes) as $note) notepad_record_snapshot($db, life_os_user_id(), $note, 'deleted');
+    foreach (array_diff_key($oldNotes, $newNotes) as $note) {
+        notepad_record_snapshot($db, life_os_user_id(), $note, 'deleted');
+        // Revoke in the same locked state transaction: restoring or reusing this ID cannot revive old shares.
+        $db->prepare('UPDATE notepad_shares SET revoked_at = ?, token_hash = NULL, email = NULL, recipient_id = NULL WHERE owner_id = ? AND note_id = ? AND revoked_at IS NULL')
+            ->execute([time(), life_os_user_id(), $note['id']]);
+    }
 }
