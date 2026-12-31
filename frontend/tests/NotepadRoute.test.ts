@@ -50,6 +50,20 @@ beforeEach(() => {
 afterEach(() => { wrapper?.unmount(); wrapper = undefined; vi.unstubAllGlobals(); vi.restoreAllMocks() })
 
 describe('Vue SPA Notepad', () => {
+  it('keeps the full-width document workspace, collapsible sidebar and fullscreen controls in the Vue route',async () => {
+    const app = await openRoute()
+    expect(app.get('.notepad-workspace').exists()).toBe(true)
+    expect(app.get('#notesSidebar').exists()).toBe(true)
+    expect(app.get('#fullscreenNote').exists()).toBe(true)
+    const sidebar = app.get('#notesSidebar')
+    await app.get('#toggleNotes').trigger('click')
+    await nextTick()
+    expect(sidebar.attributes('hidden')).toBeDefined()
+    await app.get('#toggleNotes').trigger('click')
+    await nextTick()
+    expect(sidebar.attributes('hidden')).toBeUndefined()
+  })
+
   it('keeps VDOM-owned tabs stable while editing, reorders and deletes without copying content',async () => {
     const app = await openRoute()
     const first = app.get('[data-open-note="one"]').element
