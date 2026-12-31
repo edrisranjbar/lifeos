@@ -1,6 +1,10 @@
 # LifeOS workspace chat
 
-Open the chat button in any LifeOS workspace view. Configure an AI provider in Settings first. The assistant understands English and Persian and keeps a bounded recent conversation in the authenticated session.
+Open the chat button in any LifeOS workspace view. Configure an AI provider in **Settings → AI settings** first: Anthropic (Claude), OpenAI, Google Gemini or any OpenAI-compatible API. The assistant understands English and Persian and keeps a bounded recent conversation in the authenticated session.
+
+## Saved settings
+
+The provider, model, address and key are saved per account in the `ai_settings` table and survive signing out. They also power Finance suggestions, and are separate from the email summary settings. The key is encrypted with the key described in the [email guide](email.md#for-operators) and never returned to the browser. Changing the provider or address requires entering a key again; only a loopback model server enabled by the operator can run without one. **Clear settings** deletes the saved row.
 
 ## Data and capabilities
 

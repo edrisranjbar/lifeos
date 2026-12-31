@@ -111,7 +111,7 @@ const server = createServer(async (req, res) => {
         state.set(body.key, body.value)
         return json(res,{ok:true,revision:revision(body.value)})
       }
-      if (name === '/finance-analysis.php' && get) return json(res,{csrf:fixtureCsrf,baseUrl:'https://fixture.invalid/v1',model:'fixture-model'})
+      if (name === '/finance-analysis.php' && get) return json(res,{csrf:fixtureCsrf,provider:'openai',baseUrl:'',model:'fixture-model',hasKey:true,providers:[{id:'openai',name:'OpenAI'}]})
       if (name === '/credentials.php') return json(res,{ csrf:fixtureCsrf, user_id:7, username:'browser-fixture', role:'admin' })
       if (name === '/users.php') return json(res,{ csrf:fixtureCsrf, current_user_id:7, users:[{ id:7, username:'browser-fixture',role:'admin',active:true }] })
       if (name === '/attachments.php') return json(res,{attachments:[]})

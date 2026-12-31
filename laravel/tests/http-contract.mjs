@@ -262,7 +262,31 @@ await chat('message',{message:'Show my tasks'},{want:403});
 const configureChat = options => request('/finance-analysis.php',{...options,method:'POST',
     body:{action:'save',key:'fixture',model:'test/chat',baseUrl:'https://example.org/v1'}});
 await configureChat(auth);
-await configureChat({session:'other',csrf:second.csrf});
+// Settings belong to the account, not the session, and the key never comes back.
+const aiSettings = async session => (await request('/finance-analysis.php',{session})).data;
+const savedAi = await aiSettings('owner');
+assert.deepEqual([savedAi.provider,savedAi.model,savedAi.baseUrl,savedAi.hasKey],['openai_compatible','test/chat','https://example.org/v1',true]);
+assert.deepEqual(Object.keys(savedAi).sort(),['baseUrl','csrf','hasKey','model','provider','providers']);
+accounts.returning = new Map();
+const visit = await login('returning', owner, secret);
+assert.equal((await aiSettings('returning')).model,'test/chat');
+await request('/logout.php',{session:'returning',csrf:visit.csrf,method:'POST'});
+await request('/finance-analysis.php',{session:'returning',want:401});
+const revisit = await login('returning', owner, secret);
+assert.equal((await aiSettings('returning')).hasKey,true);
+assert.match((await chat('message',{message:'Show my goals'},{session:'returning',csrf:revisit.csrf})).data.reply,/goal/i);
+// Another account neither sees nor borrows them.
+const memberAi = {session:'other',csrf:second.csrf,method:'POST'};
+assert.deepEqual([(await aiSettings('other')).model,(await aiSettings('other')).hasKey],['',false]);
+await chat('message',{message:'Show my goals'},{session:'other',csrf:second.csrf,want:403});
+await request('/finance-analysis.php',{...memberAi,want:422,body:{action:'save',provider:'openai_compatible',model:'test/chat',baseUrl:'https://example.org/v1',key:''}});
+// A saved key is never reused for a different provider or address.
+for (const change of [{provider:'openai'},{provider:'openai_compatible',baseUrl:'https://other.example.org/v1'}]) {
+    await request('/finance-analysis.php',{...auth,method:'POST',want:422,body:{action:'save',model:'test/chat',key:'',...change}});
+}
+await request('/finance-analysis.php',{...auth,csrf:null,method:'POST',want:403,body:{action:'clear'}});
+assert.equal((await aiSettings('owner')).baseUrl,'https://example.org/v1');
+await configureChat(memberAi);
 const originalTodos = (await request('/state.php',auth)).data;
 const todoProposal = (await chat('message',{message:'ثبت تسک: تماس با علی'})).data.proposal;
 assert.equal(todoProposal.key,'edi_todos_v1');
@@ -318,6 +342,8 @@ assert.equal(habitData.habits.find(h=>h.id===assistantHabit.id).done,true);
 assert.notEqual(second.user_id, first.user_id);
 await request('/finance-analysis.php',{...auth,method:'POST',body:{action:'clear'}});
 await chat('message',{message:'Show my goals'},{want:403});
+assert.equal((await aiSettings('returning')).model,'');
+assert.equal((await aiSettings('other')).model,'test/chat');
 assert.equal(second.data.edi_notes_v1, undefined);
 assert.equal(second.data.edi_timezone_v1, undefined);
 assert.equal(second.data.edi_calendar_v1, undefined);

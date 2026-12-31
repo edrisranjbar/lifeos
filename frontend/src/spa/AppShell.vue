@@ -71,7 +71,7 @@ onBeforeUnmount(()=>{sceneLife.abort();window.clearInterval(sceneTimer)})
   </Workspace>
   <WorkspaceDue />
   <WorkspaceTimeLog />
-  <Teleport to="body"><div v-if="chat && aiConfig?.model && aiConfig?.baseUrl" data-lifeos-chat="vue" data-i18n-skip><AssistantChat :chat="chat" :t="t" :page="String(route.name ?? '')"/></div></Teleport>
+  <Teleport to="body"><div v-if="chat && aiConfig?.model" data-lifeos-chat="vue" data-i18n-skip><AssistantChat :chat="chat" :t="t" :page="String(route.name ?? '')"/></div></Teleport>
 </template>
 
 <style>

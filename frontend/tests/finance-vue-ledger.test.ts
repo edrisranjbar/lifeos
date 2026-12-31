@@ -98,7 +98,9 @@ it('prints analysis without an AI request and resets for empty periods', async (
 it('discovers models and sends only summary data on explicit generation', async () => {
   const {mount,flushPromises}=await import('@vue/test-utils')
   const {default:Analysis}=await import('../src/spa/FinanceAnalysis.vue')
-  const responses=[{csrf:'test',model:'',baseUrl:''},{models:[{id:'example/chat'}]},{ok:true},{text:'Example highlight'},{ok:true}]
+  const providers=[{id:'openai',name:'OpenAI'},{id:'openai_compatible',name:'Compatible'}]
+  const empty={csrf:'test',provider:'',model:'',baseUrl:'',hasKey:false,providers}
+  const responses=[empty,{models:[{id:'example/chat'}]},{...empty,provider:'openai_compatible',model:'example/chat',baseUrl:'https://example.org/v1',hasKey:true},{text:'Example highlight'},empty]
   const fetch=vi.fn(async (_url:string,_init:RequestInit)=>({ok:true,json:async()=>responses.shift()}))
   vi.stubGlobal('fetch',fetch)
   const snapshot={state,period:'Current',periods:['Current'],currency:'Toman'}
@@ -115,16 +117,17 @@ it('discovers models and sends only summary data on explicit generation', async 
   const settings=mount(Settings,{props:{t:(s:string)=>s}})
   unmount=()=>{settings.unmount();wrapper.unmount();updateAi()}
   await flushPromises()
+  await settings.get('select').setValue('openai_compatible')
   await settings.get('input[type=url]').setValue('https://example.org/v1')
   await settings.get('input[type=password]').setValue('dummy')
   await click('Fetch models')
-  await settings.get('select').setValue('example/chat')
+  await settings.get('select[aria-label=Model]').setValue('example/chat')
   await click('Save')
   expect(fetch).toHaveBeenCalledTimes(3)
   expect(fetch.mock.calls[1][1].body).not.toContain('summary')
   await click('Generate suggestions')
   const payload=JSON.parse(String(fetch.mock.calls[3][1].body))
-  expect(payload).toMatchObject({action:'suggest',model:'example/chat',summary:{income:200,spent:255,balance:-55}})
+  expect(payload).toMatchObject({action:'suggest',provider:'openai_compatible',model:'example/chat',summary:{income:200,spent:255,balance:-55}})
   expect(JSON.stringify(payload)).not.toMatch(/Earlier|Fine|dummy|dateISO/)
   expect(wrapper.text()).toContain('Example highlight')
   await wrapper.setProps({snapshot:{...snapshot,period:'Next'}})

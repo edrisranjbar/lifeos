@@ -2,12 +2,7 @@
 
 declare(strict_types=1);
 
-require_once __DIR__.'/ai_client.php';
-
-function workspace_ai_slot(): string
-{
-    return 'finance_ai_'.life_os_user_id();
-}
+require_once __DIR__.'/ai_settings.php';
 
 function workspace_ai_http(string $base): callable
 {

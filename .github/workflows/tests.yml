@@ -92,6 +92,9 @@ jobs:
       - name: Run email and summary tests
         run: php tests/mail_test.php
 
+      - name: Run saved AI settings tests
+        run: php tests/ai_settings_test.php
+
       - name: Run credential bootstrap tests
         run: php tests/credentials_test.php
 

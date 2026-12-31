@@ -234,6 +234,15 @@ function life_os_schema_initial(PDO $db): void
         created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
         INDEX idx_attachment_card (board_id, card_id)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci');
+    // Chat and Finance AI settings. Separate from mail_accounts, whose rows require a mailbox.
+    $db->exec("CREATE TABLE IF NOT EXISTS ai_settings (
+        user_id INT UNSIGNED PRIMARY KEY,
+        provider VARCHAR(32) NOT NULL,
+        model VARCHAR(200) NOT NULL,
+        base_url VARCHAR(255) NOT NULL DEFAULT '',
+        secret TEXT NULL,
+        updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
     // Existing empty installations stay empty; defaults belong only to first setup.
     if ($freshHabits) {
         $now = gmdate('Y-m-d\TH:i:s\Z');

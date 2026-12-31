@@ -28,6 +28,7 @@ try {
     check((int) $db->query('SELECT COUNT(*) FROM notepad_revisions')->fetchColumn() === 0, 'Fresh Notepad revision table is empty');
     check((int) $db->query('SELECT COUNT(*) FROM notepad_shares')->fetchColumn() === 0, 'Notes remain private by default after migration');
     check((int) $db->query('SELECT COUNT(*) FROM mail_accounts')->fetchColumn() === 0 && (int) $db->query('SELECT COUNT(*) FROM mail_digests')->fetchColumn() === 0, 'Mail tables created empty');
+    check((int) $db->query('SELECT COUNT(*) FROM ai_settings')->fetchColumn() === 0, 'Chat AI settings start empty');
     check((int) $db->query("SELECT COUNT(*) FROM app_users WHERE id = 1 AND role = 'admin' AND active = 1")->fetchColumn() === 1, 'Fresh database has an active original administrator');
     check((int) $db->query('SELECT COUNT(*) FROM habits')->fetchColumn() === 3, 'First setup seeds defaults');
     $db->exec('DELETE FROM habits');

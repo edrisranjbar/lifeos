@@ -55,7 +55,7 @@ async function suggest(){
     const summary={periodCount:current.periods.length,currency:current.currency,income,spent,balance,cappedBudget:budget,cappedSpent,categories:rows.value.slice(0,20)}
     const response=await fetch('/finance-analysis.php',{method:'POST',cache:'no-store',redirect:'error',signal:lifetime.signal,
       headers:{'Content-Type':'application/json','X-CSRF-Token':config.csrf},
-      body:JSON.stringify({action:'suggest',baseUrl:config.baseUrl,model:config.model,summary,language:document.documentElement.lang.split('-')[0]})})
+      body:JSON.stringify({action:'suggest',provider:config.provider,baseUrl:config.baseUrl,model:config.model,summary,language:document.documentElement.lang.split('-')[0]})})
     if(!response.ok) throw Error()
     const data=await response.json()
     if(current===props.snapshot && config===aiConfig.value) advice.value=data.text

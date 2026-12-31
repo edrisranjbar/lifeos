@@ -26,18 +26,19 @@ final class AssistantChatController extends BrowserEndpoint
         }
         require_once dirname(__DIR__, 4).'/lib/workspace_ai.php';
         require_once dirname(__DIR__, 4).'/lib/chat_finance.php';
-        if (!$request->session()->has(workspace_ai_slot())) {
-            return $this->reply(['error' => 'Configure AI in Settings first.'], 403);
-        }
         try {
             $db = $this->database->connection();
+            $config = ai_settings_load($db);
+            if ($config === null) {
+                return $this->reply(['error' => 'Configure AI in Settings first.'], 403);
+            }
             $store = new StateStore($db);
-            return $this->reply(life_os_with_workspace_dates($store, function () use ($request, $store, $db): array {
+            return $this->reply(life_os_with_workspace_dates($store, function () use ($request, $store, $db, $config): array {
                 $body = $this->body($request);
                 $result = $request->route('action') === 'message'
-                    ? $this->message($request, $store, $db, $body)
+                    ? $this->message($request, $store, $db, $body, $config)
                     : $this->decision($request, $store, $db, $body);
-                $historyKey = $this->historyKey($request);
+                $historyKey = $this->historyKey($config);
                 $history = $request->session()->get($historyKey, []);
                 if ($request->route('action') === 'message') $history[] = ['role'=>'user', 'text'=>mb_substr($body['message'], 0, 1000)];
                 $history[] = ['role'=>'assistant', 'text'=>mb_substr($result['reply'].(isset($result['proposal']) ? ' (Proposed, not applied: '.$result['proposal']['label'].')' : ''), 0, 1000)];
@@ -52,21 +53,21 @@ final class AssistantChatController extends BrowserEndpoint
         }
     }
 
-    private function message(Request $request, StateStore $store, \PDO $db, array $body): array
+    private function message(Request $request, StateStore $store, \PDO $db, array $body, array $config): array
     {
         api_fields($body, ['message']);
         $text = api_text($body['message'] ?? '', 'message', 2000, true);
         $fa = (bool) preg_match('/[\p{Arabic}]/u', $text);
         $session = $request->session();
         $session->forget(self::PENDING);
-        $history = $session->get($this->historyKey($request), []);
-        $intent = workspace_chat_intent($session->get(workspace_ai_slot()), $text, null, $history, ['today'=>api_today(), ...life_os_effective_dates()]);
+        $history = $session->get($this->historyKey($config), []);
+        $intent = workspace_chat_intent($config, $text, null, $history, ['today'=>api_today(), ...life_os_effective_dates()]);
         $action = $intent['action'];
         if ($action === 'query') {
             require_once dirname(__DIR__, 4).'/lib/workspace_chat_query.php';
             if (!is_array($intent['queries'] ?? null)) throw new ApiException(422, 'validation_error', 'Invalid workspace query.');
             $context = workspace_chat_query($store, $db, $intent['queries']);
-            return ['reply' => workspace_chat_answer($session->get(workspace_ai_slot()), $text, $context + ['recent_conversation'=>$history])];
+            return ['reply' => workspace_chat_answer($config, $text, $context + ['recent_conversation'=>$history])];
         }
         if ($action === 'reply') {
             return ['reply' => api_text($intent['text'] ?? '', 'text', 4000, true)];
@@ -344,10 +345,9 @@ final class AssistantChatController extends BrowserEndpoint
         return ['reply' => $reply, 'changed' => ['key' => $key, 'value' => $value, 'revision' => $revision]];
     }
 
-    private function historyKey(Request $request): string
+    private function historyKey(array $config): string
     {
-        $config = $request->session()->get(workspace_ai_slot(), []);
-        return self::HISTORY.life_os_user_id().'_'.hash('sha256', json_encode([$config['provider'] ?? '', $config['model'] ?? '', $config['baseUrl'] ?? ''], JSON_THROW_ON_ERROR));
+        return self::HISTORY.life_os_user_id().'_'.hash('sha256', json_encode([$config['provider'], $config['model'], $config['baseUrl']], JSON_THROW_ON_ERROR));
     }
 
     private function decode(?string $raw, array $default): array
