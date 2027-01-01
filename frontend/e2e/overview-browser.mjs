@@ -54,7 +54,7 @@ const fixtures = {
 const data = {...fixtures}
 const revision = value => createHash('sha256').update(value).digest('hex')
 const totals = { scheduled:0, committed:0, paid:0, remaining:0, skipped:0, overdue:0, carryOver:0, later:0, openEnded:0 }
-const mime = { '.html':'text/html; charset=utf-8','.js':'text/javascript','.mjs':'text/javascript','.json':'application/json','.css':'text/css','.svg':'image/svg+xml','.png':'image/png','.ico':'image/x-icon','.woff2':'font/woff2' }
+const mime = { '.html':'text/html; charset=utf-8','.js':'text/javascript','.mjs':'text/javascript','.json':'application/json','.css':'text/css','.svg':'image/svg+xml','.png':'image/png','.webp':'image/webp','.ico':'image/x-icon','.woff2':'font/woff2' }
 const allowedWrites = new Set(['edi_os_theme','edifinance_theme','habittify_theme','edi_kanban_theme','edi_goals_theme','edi_notes_theme'])
 let locale = 'en'
 const requests = []
@@ -169,8 +169,8 @@ try {
   const sidebarFill = await page.locator('.os-nav').evaluate(node => getComputedStyle(node).backgroundColor)
   const panelColor = node => getComputedStyle(node).backgroundColor
   await page.locator('html[data-theme="dark"]').waitFor()
-  assert.equal(await schedulePanel.evaluate(panelColor),'rgb(23, 25, 30)')
-  assert.equal(await page.locator('.plan-inbox').evaluate(panelColor),'rgb(23, 25, 30)')
+  assert.equal(await schedulePanel.evaluate(panelColor),'rgb(32, 33, 40)')
+  assert.equal(await page.locator('.plan-inbox').evaluate(panelColor),'rgb(32, 33, 40)')
   assert.equal(await column(page,0).locator('.plan-current-time').getAttribute('datetime'),'09:12')
   assert.equal(await column(page,1).locator('.plan-current-time').count(),0)
   assert.ok(Number(await column(page,0).locator('.plan-day-load').innerText()) >= 2)
@@ -190,25 +190,22 @@ try {
   await screenshots(page,'overview-dark-desktop-en')
   await theme.click()
   await page.locator('html[data-theme="light"]').waitFor()
-  assert.equal(await schedulePanel.evaluate(panelColor),'rgb(255, 254, 250)')
-  assert.equal(await page.locator('.os-nav').evaluate(panelColor),sidebarFill)
+  assert.equal(await schedulePanel.evaluate(panelColor),'rgb(255, 255, 255)')
+  assert.equal(sidebarFill,'rgb(16, 17, 22)')
+  assert.equal(await page.locator('.os-nav').evaluate(panelColor),'rgb(252, 251, 247)')
   const metricContrast = await page.locator('.dash-metric .metric-label').first().evaluate(label => {
-    const probe = document.createElement('span')
-    probe.style.color = 'var(--surface)'
-    label.append(probe)
     const luminance = rgb => rgb.match(/[\d.]+/g).slice(0,3).map(Number)
       .map(c => c/255 <= 0.04045 ? c/255/12.92 : ((c/255+0.055)/1.055)**2.4)
       .reduce((sum, c, i) => sum + c*[0.2126,0.7152,0.0722][i], 0)
-    const lighter = luminance(getComputedStyle(probe).color)
-    const darker = luminance(getComputedStyle(label).color)
-    probe.remove()
-    return (lighter+0.05)/(darker+0.05)
+    const bg = luminance(getComputedStyle(label.closest('.dash-metric')).backgroundColor)
+    const fg = luminance(getComputedStyle(label).color)
+    return (Math.max(bg,fg)+0.05)/(Math.min(bg,fg)+0.05)
   })
   assert.ok(metricContrast >= 4.5, 'Light dashboard metric labels retain at least 4.5:1 contrast')
   await screenshots(page,'overview-light-desktop-en')
   await theme.click()
   await page.locator('html[data-theme="dark"]').waitFor()
-  report('Calendar and Inbox follow the active theme, sidebar remains unchanged, and the workspace-time indicator appears on Today')
+  report('Calendar, Inbox and sidebar follow the active theme, and the workspace-time indicator appears on Today')
   assert.ok(sidebarBox && dayBox && inboxBox && sidebarBox.x < dayBox.x && dayBox.x < inboxBox.x,
     `desktop sidebar, planner, inbox geometry: ${JSON.stringify({sidebarBox,dayBox,inboxBox})}`)
   assert.ok(await widthOverflow(page) <= 1)
@@ -275,16 +272,16 @@ try {
   const persianType = await rtl.page.evaluate(async () => {
     const title = document.querySelector('.plan-heading h2')
     const css = getComputedStyle(title)
-    const faces = await document.fonts.load('650 16px "Overview Vazirmatn"', 'Ø¨Ø±Ù†Ø§Ù…Ù‡')
+    const faces = await document.fonts.load('650 16px Estedad', '\u0628')
     return {
       font:css.fontFamily, spacing:css.letterSpacing, loaded:faces.some(face=>face.status==='loaded'),
       sidebarFont:getComputedStyle(document.querySelector('.os-nav')).fontFamily,
     }
   })
-  assert.match(persianType.font,/^"Overview Vazirmatn"/)
-  assert.ok(persianType.loaded,'Bundled Vazirmatn must load even with external resources blocked')
+  assert.match(persianType.font,/^Estedad/)
+  assert.ok(persianType.loaded,'Bundled Estedad must load even with external resources blocked')
   assert.equal(persianType.spacing,'normal')
-  assert.doesNotMatch(persianType.sidebarFont,/Overview Vazirmatn/)
+  assert.match(persianType.sidebarFont,/Estedad/)
   await screenshots(rtl.page,'overview-mobile-fa')
   assert.deepEqual(rtl.errors,[],'Persian mobile uncaught browser errors')
   await rtl.page.setViewportSize({width:320,height:740})

@@ -20,7 +20,6 @@ onBeforeUnmount(() => window.removeEventListener('pageshow', resetSubmission))
 </script>
 
 <template>
-  <h1 class="text-center">Welcome</h1>
   <div v-if="error" class="error" role="alert">{{ error }}</div>
   <form action="/login.php" method="post" :aria-busy="submitting ? 'true' : undefined" @submit="submit">
     <input type="hidden" name="_token" :value="csrf">

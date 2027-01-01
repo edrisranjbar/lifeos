@@ -30,18 +30,18 @@ const scoreCopy=computed(()=>{
 })
 const context=computed(()=>[
   {route:'focus',symbol:'focus',id:'focus',deltaId:'focus',label:'Focus time today',value:number(m.value.todayMin),unit:t('min'),progress:m.value.focusPct,
-    delta:m.value.focusDelta.kind,deltaText:m.value.focusDelta.amount===null?'—':pct(m.value.focusDelta.amount),
+    delta:m.value.focusDelta.kind,deltaText:m.value.focusDelta.amount===null?'':pct(m.value.focusDelta.amount),
     foot:t(m.value.todaySessions===1?'{count} session today':'{count} sessions today',{count:number(m.value.todaySessions)})+
       (m.value.liveMin?' '+t('(+{minutes} min in progress)',{minutes:number(m.value.liveMin)}):'')+' · '+t('week avg {minutes} min',{minutes:number(Math.round(m.value.avg7))})},
   {route:'habittify',symbol:'habit',id:'habits',deltaId:'habit',label:'Habits completed',value:m.value.habitOk?number(m.value.todayDone):'—',
     unit:m.value.habitOk?'/ '+number(m.value.totalHabits):'',progress:m.value.todayPct,delta:m.value.habitDelta.kind,
-    deltaText:m.value.habitDelta.amount===null?'—':pct(m.value.habitDelta.amount),
+    deltaText:m.value.habitDelta.amount===null?'':pct(m.value.habitDelta.amount),
     foot:m.value.habitOk?t('{percent} of daily habits',{percent:pct(m.value.todayPct)}):t('Unable to load habits. Refresh to retry.')},
   {route:'goals',symbol:'goal',id:'goals',deltaId:'goal',label:'Active goals',value:number(m.value.activeGoals),unit:t('open'),progress:m.value.goalAvg,delta:'flat',
-    deltaText:m.value.dueSoon?t('{count} soon',{count:number(m.value.dueSoon)}):t('on track'),
+    deltaText:'',
     foot:m.value.dueSoon?t('{count} due within a week · avg {percent}',{count:number(m.value.dueSoon),percent:pct(m.value.goalAvg)}):t('avg progress {percent}',{percent:pct(m.value.goalAvg)})},
   {route:'kanban',symbol:'work',id:'tasks',deltaId:'task',label:'Cards in flight',value:number(m.value.inFlight),unit:t('moving'),progress:m.value.doneShare,delta:'flat',
-    deltaText:t('{percent} done',{percent:pct(m.value.doneShare)}),
+    deltaText:m.value.flowTotal?t('{percent} done',{percent:pct(m.value.doneShare)}):'',
     foot:t(m.value.boards===1?'{done} done · {total} total across {boards} board':'{done} done · {total} total across {boards} boards',{
       done:number(m.value.doneCards),total:number(m.value.flowTotal),boards:number(m.value.boards)})},
 ])
@@ -61,16 +61,33 @@ const focusPartHint="Today's focus time toward a 90-minute daily target"
 const parts=[['focus','Focus today'],['habits','Habits'],['goals','Goals'],['work','Work']]
 </script>
 <template>
+  <section class="dash-metrics" :aria-label="t('Key metrics today')">
+    <a v-for="card in context" :key="card.id" :href="'#'+card.route" class="dash-metric" :class="'metric-'+card.symbol">
+      <div class="metric-top">
+        <span class="metric-symbol" aria-hidden="true"><DashboardIcon :name="card.symbol"/></span>
+        <span class="metric-label">{{ t(card.label) }}</span>
+      </div>
+      <div class="metric-reading">
+        <span class="metric-value-row"><strong class="metric-value" :id="'m-'+card.id">{{ card.value }}</strong><span class="metric-unit" :id="card.id==='habits'?'m-habits-unit':undefined">{{ card.unit }}</span></span>
+        <span v-if="card.deltaText" class="metric-delta" :class="card.delta" :id="card.deltaId+'-delta'">
+          <bdi v-if="card.delta!=='flat'">{{ card.delta==='up' ? '+' : '−' }}</bdi>{{ card.deltaText }}
+        </span>
+      </div>
+      <span class="metric-foot" :id="'m-'+card.id+'-foot'">{{ card.foot }}</span>
+      <span class="metric-track" aria-hidden="true"><span :id="'m-'+card.id+'-track'" :style="{width:width(card.progress)}"></span></span>
+    </a>
+  </section>
+  <slot name="planner"/>
   <section class="dash-score" :aria-label="t('Productivity score')">
-    <div class="score-ring-wrap" aria-hidden="true">
-      <svg viewBox="0 0 120 120"><defs><linearGradient id="scoreGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="var(--accent)"/><stop offset="1" stop-color="#2bd39c"/></linearGradient></defs><circle class="ring-bg" cx="60" cy="60" r="52"/>
+    <div class="score-ring-wrap">
+      <svg viewBox="0 0 120 120" aria-hidden="true"><defs><linearGradient id="scoreGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="var(--accent)"/><stop offset="1" stop-color="var(--accent-strong)"/></linearGradient></defs><circle class="ring-bg" cx="60" cy="60" r="52"/>
         <circle class="ring-fg" id="ring-fg" cx="60" cy="60" r="52" fill="none" :stroke-dasharray="circumference.toFixed(2)" :style="{strokeDashoffset:(circumference*(1-m.score/100)).toFixed(2)}"/></svg>
       <div class="score-center"><strong id="score-value">{{ number(m.score) }}</strong><span>{{ t('Score') }}</span></div>
     </div>
     <div class="score-summary"><h2>{{ t('Your productivity pulse') }}</h2><p id="score-copy">{{ scoreCopy }}</p>
       <div class="score-meta"><span class="score-grade">{{ t('Grade:') }} <em id="score-grade">{{ t(m.grade) }}</em></span>
         <span class="score-delta" id="score-delta" :class="m.prevScore>0?(diff>=0?'up':'down'):''">
-          <svg v-if="m.prevScore>0" class="darr" viewBox="0 0 12 12" aria-hidden="true"><path :d="diff>=0?'M6 2l4.5 7h-9z':'M6 10L1.5 3h9z'" fill="currentColor"/></svg>
+          <bdi v-if="m.prevScore>0">{{ diff>=0 ? '+' : '−' }}</bdi>
           {{ m.prevScore>0?t('{points} pts vs last week',{points:number(Math.abs(diff))}):t('vs last week — establishing baseline') }}
         </span>
       </div>
@@ -82,18 +99,6 @@ const parts=[['focus','Focus today'],['habits','Habits'],['goals','Goals'],['wor
     </div>
   </section>
   <slot name="time-log"/>
-  <section class="dash-metrics" :aria-label="t('Key metrics today')">
-    <a v-for="card in context" :key="card.id" :href="'#'+card.route" class="dash-metric">
-      <div class="metric-top"><span class="metric-symbol" :class="'symbol-'+card.symbol" aria-hidden="true"><DashboardIcon :name="card.symbol"/></span>
-        <span class="metric-delta" :class="card.delta" :id="card.deltaId+'-delta'">
-          <svg v-if="card.delta!=='flat'" class="darr" viewBox="0 0 12 12" aria-hidden="true"><path :d="card.delta==='up'?'M6 2l4.5 7h-9z':'M6 10L1.5 3h9z'" fill="currentColor"/></svg>{{ card.deltaText }}
-        </span>
-      </div>
-      <span class="metric-label">{{ t(card.label) }}</span>
-      <span class="metric-value-row"><strong class="metric-value" :id="'m-'+card.id">{{ card.value }}</strong><span class="metric-unit" :id="card.id==='habits'?'m-habits-unit':undefined">{{ card.unit }}</span></span>
-      <span class="metric-foot" :id="'m-'+card.id+'-foot'">{{ card.foot }}</span><span class="metric-track"><span :id="'m-'+card.id+'-track'" :style="{width:width(card.progress)}"></span></span>
-    </a>
-  </section>
   <slot name="weather"/>
   <section class="dash-row tri" :aria-label="t('Goals, workflow and finance')">
     <article class="dash-card">

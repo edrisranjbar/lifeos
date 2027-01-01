@@ -124,7 +124,7 @@ test('French dictionary loads before readiness, keeps LTR and localizes numbers,
   context.window = context;
   vm.runInNewContext(script, context);
   await context.appStorageReady;
-  assert.equal(requests[0][0], '/assets/i18n/fr.json?v=french-locale-2');
+  assert.equal(requests[0][0], '/assets/i18n/fr.json?v=workspace-type-3');
   assert.equal(requests[0][1], 'error');
   assert.equal(root.lang, 'fr');
   assert.equal(root.dir, 'ltr');

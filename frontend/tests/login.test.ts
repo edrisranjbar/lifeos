@@ -4,8 +4,9 @@ import { enhanceLogin } from '../src/login/enhance'
 
 function bladeForm(error = '') {
   document.body.innerHTML = `
-  <main id="lifeos-login">
-    <h1>Welcome</h1>
+  <main aria-labelledby="sign-in-title">
+    <h1 id="sign-in-title">Sign in</h1>
+    <div id="lifeos-login">
     <div role="alert"></div>
     <form method="post" action="/login.php">
       <input type="hidden" name="_token" value="laravel-session-token">
@@ -14,8 +15,9 @@ function bladeForm(error = '') {
       <label for="password">Password</label><input id="password" name="password" autocomplete="current-password" type="password" required>
       <button type="submit">Sign in</button>
     </form>
+    </div>
   </main>`
-  const page = document.querySelector<HTMLElement>('main')!
+  const page = document.querySelector<HTMLElement>('#lifeos-login')!
   page.querySelector('[role="alert"]')!.textContent = error
   return page
 }
@@ -29,7 +31,8 @@ describe('Vue progressive sign-in', () => {
     fallback.querySelector<HTMLInputElement>('#username')!.focus()
     const app = enhanceLogin(fallback)!
     dispose = () => app.unmount()
-    expect(document.querySelector('main')?.dataset.lifeosLogin).toBe('vue')
+    expect(document.querySelector<HTMLElement>('#lifeos-login')?.dataset.lifeosLogin).toBe('vue')
+    expect(document.querySelector('main > h1')?.textContent).toBe('Sign in')
     const form = document.querySelector<HTMLFormElement>('main form')!
     expect(form.method).toBe('post')
     expect(form.getAttribute('action')).toBe('/login.php')

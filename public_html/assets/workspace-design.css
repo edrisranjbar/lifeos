@@ -1,0 +1,300 @@
+@font-face {
+  font-family: Geist;
+  src: url("fonts/Geist-Latin.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Instrument Serif";
+  src: url("fonts/InstrumentSerif-Latin.woff2") format("woff2");
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: Estedad;
+  src: url("fonts/Estedad-Arabic.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+}
+
+html[data-workspace-page] {
+  --font-sans: Geist, Estedad, system-ui, sans-serif;
+  --font-display: "Instrument Serif", Georgia, serif;
+  --font-rtl: Estedad, Geist;
+  --workspace-rail: 214px;
+  --workspace-gutter: clamp(16px, 3vw, 44px);
+  --workspace-bg: #15161b;
+  --workspace-panel: #202128;
+  --workspace-recess: #191a20;
+  --workspace-rail-bg: #101116;
+  --workspace-line: #333641;
+  --workspace-line-strong: #555967;
+  --workspace-text: #f6f5ee;
+  --workspace-secondary: #ceced6;
+  --workspace-muted: #a7aab8;
+  --workspace-accent: #b8c5ff;
+  --workspace-accent-hover: #d0d9ff;
+  --workspace-on-accent: #121b48;
+  --workspace-tint: #262e50;
+  --workspace-hover: #2a2d37;
+  --workspace-shadow: 0 1px 2px #06071260, 0 12px 30px #06071226;
+}
+html[data-workspace-page][data-theme="light"] {
+  --workspace-bg: #f6f5ef;
+  --workspace-panel: #fff;
+  --workspace-recess: #eeede6;
+  --workspace-rail-bg: #fcfbf7;
+  --workspace-line: #dfded6;
+  --workspace-line-strong: #a8a8a0;
+  --workspace-text: #1c1d22;
+  --workspace-secondary: #484b55;
+  --workspace-muted: #5f636e;
+  --workspace-accent: #2139ca;
+  --workspace-accent-hover: #1629a8;
+  --workspace-on-accent: #fff;
+  --workspace-tint: #e6eaff;
+  --workspace-hover: #efeff6;
+  --workspace-shadow: 0 1px 2px #24221a0a, 0 12px 30px #24221a0d;
+  --good: #126e53;
+  --warn: #825516;
+  --danger: #a93e35;
+}
+
+/* Route styles are isolated, so map their local surface tokens at each host. */
+html[data-workspace-page],
+html[data-workspace-page] .lifeos-native-route > :is(
+  .lifeos-spa-todo, .lifeos-spa-habittify, .lifeos-spa-goals,
+  .lifeos-spa-notes, .lifeos-spa-notepad, .lifeos-spa-settings, .lifeos-spa-finance,
+  [data-lifeos-route]
+) {
+  --bg: var(--workspace-bg);
+  --surface: var(--workspace-panel);
+  --surface-2: var(--workspace-recess);
+  --border: var(--workspace-line);
+  --border-strong: var(--workspace-line-strong);
+  --text: var(--workspace-text);
+  --text-secondary: var(--workspace-secondary);
+  --text-tertiary: var(--workspace-muted);
+  --card-hover: var(--workspace-hover);
+  --shadow-card: var(--workspace-shadow);
+  --accent: var(--workspace-accent);
+  --accent-strong: var(--workspace-accent-hover);
+  --accent-soft: var(--workspace-tint);
+  --on-accent: var(--workspace-on-accent);
+  --radius-lg: 18px;
+  --radius-md: 12px;
+}
+html[data-workspace-page] body::before { display: none; }
+html[data-workspace-page] {
+  --focus-ring: 0 0 0 3px color-mix(in srgb, var(--accent) 35%, transparent);
+}
+html[data-workspace-page] .skip-link {
+  inset-inline-start: 16px;
+  inset-inline-end: auto;
+  color: var(--on-accent);
+}
+html[data-workspace-page] .lifeos-native-route > :is(.lifeos-spa-todo, .lifeos-spa-notepad, .lifeos-spa-notes, .lifeos-spa-goals, .lifeos-spa-finance) {
+  --muted: var(--workspace-secondary);
+  --muted-2: var(--workspace-muted);
+}
+html[data-workspace-page] .lifeos-native-route > .lifeos-spa-finance {
+  --ink: var(--workspace-bg);
+  --ink-soft: var(--workspace-recess);
+  --ink-card: var(--workspace-panel);
+  --ink-line: var(--workspace-line);
+  --line-strong: var(--workspace-line-strong);
+  --chart-label: var(--workspace-secondary);
+  --chart-tick: var(--workspace-muted);
+  --chart-grid: var(--workspace-line);
+  --chart-tip-bg: var(--workspace-recess);
+  --chart-tip-border: var(--workspace-line-strong);
+  --chart-border: var(--workspace-panel);
+}
+html[data-workspace-page] .lifeos-native-route > .lifeos-spa-notepad {
+  --docs-workspace: var(--workspace-recess);
+  --docs-line: var(--workspace-line);
+  --docs-chrome: var(--workspace-panel);
+  --docs-toolbar: var(--workspace-recess);
+  --docs-control: var(--workspace-accent);
+  --docs-selection: var(--workspace-tint);
+}
+
+.os-nav { background: var(--workspace-rail-bg); border-color: var(--border); }
+.os-nav .brand { color: var(--accent); }
+.os-nav .brand-word {
+  color: var(--text);
+  font: 400 26px/1 var(--font-display);
+  letter-spacing: -.025em;
+}
+.workspace-nav-group { display: grid; align-content: start; gap: 2px; }
+.workspace-nav-group + .workspace-nav-group { margin-block-start: 12px; }
+.workspace-nav-label {
+  margin: 0 0 4px;
+  padding-inline: 12px;
+  color: var(--text-tertiary);
+  font-size: 11px;
+  font-weight: 750;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+}
+:is(.os-nav, .mobile-menu) #app-navigation a[aria-current="page"] {
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 750;
+}
+:is(.os-nav, .mobile-menu) #app-navigation a > svg { opacity: .8; }
+:is(.os-nav, .mobile-menu) #app-navigation a[aria-current="page"] > svg { opacity: 1; }
+:is(.os-nav, .mobile-menu) :is(button, a):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.nav-footer .account-chip {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 9px;
+  background: none;
+  border: 0;
+  border-radius: 9px;
+  width: auto;
+  min-width: 0;
+}
+.account-initials {
+  flex: none;
+  display: grid;
+  place-items: center;
+  inline-size: 32px;
+  block-size: 32px;
+  border-radius: 10px;
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+.account-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
+@media (min-width: 901px) {
+  html[data-workspace-page] body { padding-inline-start: var(--workspace-rail); }
+  .os-nav {
+    inline-size: var(--workspace-rail);
+    padding: 21px 13px 15px;
+  }
+  .os-nav .nav-brand-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 5px;
+    padding: 0 2px 18px;
+  }
+  .os-nav .brand { gap: 7px; justify-self: start; }
+  .os-nav .brand-logo { inline-size: 32px; block-size: 32px; }
+  .os-nav .nav-brand-actions { gap: 5px; }
+  .os-nav .nav-brand-actions :is(.due-bell, .log-nav) {
+    display: grid;
+    place-items: center;
+    flex: none;
+    inline-size: 36px;
+    block-size: 36px;
+    padding: 0;
+    color: var(--text-secondary);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: var(--surface);
+  }
+  .os-nav .nav-brand-actions button:hover { color: var(--accent); border-color: var(--accent); }
+  .os-nav .due-bell-count {
+    inset-block-start: -6px;
+    right: auto;
+    inset-inline-end: -4px;
+    border-color: var(--workspace-rail-bg);
+  }
+  .os-nav .nav-brand-row:has(.log-nav.is-running) .brand-word { display: none; }
+  .os-nav .nav-brand-actions .log-nav.is-running {
+    inline-size: auto;
+    padding-inline: 8px;
+    font-size: 12px;
+    color: var(--accent);
+  }
+  .os-nav #app-navigation { padding: 1px 2px; }
+  .os-nav #app-navigation a {
+    min-block-size: 36px;
+    padding: 7px 11px;
+    border-radius: 8px;
+  }
+  .os-nav #app-navigation a:hover { background: var(--workspace-hover); color: var(--text); }
+  .os-nav .nav-footer { margin-block-start: 10px; padding-block-start: 10px; }
+  .os-nav .nav-footer .account-chip { flex: 0 1 auto; inline-size: auto; }
+  html[data-workspace-page] .due-panel {
+    inset-inline-start: calc(var(--workspace-rail) + 12px);
+    inset-inline-end: auto;
+  }
+}
+@media (max-width: 900px) {
+  .os-nav { gap: 8px; }
+  .os-nav .nav-brand-row { gap: 4px; }
+  .account-name { display: none; }
+  .mobile-menu { background: var(--workspace-rail-bg); }
+  .mobile-menu .workspace-nav-label { margin-block-start: 5px; }
+  .mobile-menu #app-navigation a { padding-inline: 12px; }
+}
+
+.os-nav .nav-brand-actions .log-nav:not(.is-running) {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  inline-size: 36px;
+  min-block-size: 36px;
+  font-size: 0;
+}
+.os-nav .nav-brand-actions .log-nav:not(.is-running)::before {
+  content: "";
+  inline-size: 17px;
+  block-size: 17px;
+  background: currentColor;
+  mask: center / contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='12' r='8.5' fill='none' stroke='black' stroke-width='1.7'/%3E%3Cpath d='M12 7.5V12l3 2' fill='none' stroke='black' stroke-width='1.7' stroke-linecap='round'/%3E%3C/svg%3E");
+}
+
+/* Shared headings and controls, with document and canvas tools kept full-height. */
+.lifeos-native-route :is(
+  .page-header h1, .page-heading h1, .board-header h1, .calendar-brand h1,
+  .hero-copy h1, .page-head h1, .page h1
+),
+#focus .page-heading h1 {
+  font-family: var(--font-sans);
+  font-size: clamp(28px, 3.2vw, 43px);
+  font-weight: 690;
+  line-height: 1.18;
+  letter-spacing: -.04em;
+  overflow-wrap: anywhere;
+}
+.lifeos-native-route .calendar-brand h1 { font-size: clamp(23px, 3vw, 32px); }
+.lifeos-native-route :is(.lifeos-spa-todo, .lifeos-spa-habittify, .lifeos-spa-goals, [data-lifeos-route]) {
+  font-family: var(--font-sans);
+}
+.lifeos-native-route :is(.lifeos-spa-habittify, .lifeos-spa-goals, .lifeos-spa-todo, [data-lifeos-route="kanban"]) :is(.btn-primary, .primary-btn) {
+  color: var(--on-accent);
+}
+.lifeos-native-route :is(.lifeos-spa-habittify .week-panel, .lifeos-spa-settings .settings-card) {
+  background: linear-gradient(155deg, var(--surface), var(--surface-2));
+}
+.lifeos-native-route :is(.lifeos-spa-habittify .today-check.done, .lifeos-spa-todo .task-check:checked) {
+  color: var(--on-accent);
+}
+
+html:not([dir="rtl"]) :is(#focus .page-heading h1, .lifeos-native-route .hero-copy h1) {
+  font: 400 clamp(36px, 5vw, 64px)/1 var(--font-display);
+  letter-spacing: -.025em;
+}
+html[dir="rtl"] .os-nav .brand-word {
+  --font-rtl: Geist;
+  font-size: 14px;
+  font-weight: 650;
+}
+html[data-workspace-page] :is(.lifeos-spa-finance, .lifeos-spa-habittify) {
+  font-family: var(--font-sans);
+}
