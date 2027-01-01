@@ -1,232 +1,364 @@
-@font-face {
-  font-family: "Overview Vazirmatn";
-  src: url("fonts/Vazirmatn-Variable.woff2") format("woff2");
-  font-style: normal;
-  font-weight: 100 900;
-  font-display: swap;
+.dashboard {
+  --gap: clamp(18px, 2.4vw, 28px);
+  --overview-title: clamp(26px, 3.2vw, 38px);
+  --overview-section: clamp(17px, 1.65vw, 21px);
+  max-width: 1560px;
+  padding: clamp(18px, 3vw, 44px) var(--workspace-gutter) 72px;
 }
+.dashboard .dash-topbar {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  align-items: stretch;
+  gap: clamp(16px, 3vw, 40px);
+  margin-block-end: var(--gap);
+}
+.dash-greeting {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 220px;
+  padding-block: 12px;
+}
+.dashboard .dash-dateline {
+  margin: 0 0 15px;
+  gap: 8px;
+  color: var(--text-tertiary);
+  font: 650 12px/1.5 var(--font-sans);
+  letter-spacing: .045em;
+  text-transform: uppercase;
+}
+.dashboard .dash-dot { color: var(--accent); }
+.dashboard .dash-topbar h1 {
+  margin: 0;
+  color: var(--text);
+  font: 400 clamp(58px, 7vw, 106px)/.91 var(--font-display);
+  letter-spacing: -.035em;
+}
+[dir="rtl"] .dashboard .dash-topbar h1 {
+  font-size: clamp(36px, 5.2vw, 77px);
+  font-weight: 825;
+  line-height: 1.22;
+}
+.dashboard-shortcuts {
+  display: flex;
+  align-items: stretch;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-block-start: 23px;
+}
+.dashboard-shortcut {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-block-size: 44px;
+  gap: 8px;
+  padding: 8px 13px;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  background: var(--accent);
+  color: var(--on-accent);
+  text-decoration: none;
+  font-size: 13px;
+  font-weight: 680;
+}
+.dashboard-shortcut:hover { background: var(--accent-strong); color: var(--on-accent); }
+.dashboard-shortcut svg {
+  flex: none;
+  inline-size: 17px;
+  block-size: 17px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.65;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.dashboard .weather-peek {
+  inline-size: auto;
+  flex: 0 1 207px;
+  min-block-size: 44px;
+  gap: 7px;
+  padding: 5px 9px;
+  border-radius: 9px;
+}
+.dashboard #weather-peek-icon { inline-size: 26px; block-size: 25px; }
+.dashboard #weather-peek-condition { white-space: normal; overflow-wrap: anywhere; }
+.dashboard .weather-peek-copy strong { flex-wrap: wrap; gap: 1px 5px; }
 
-/* Reference-inspired Overview chrome. Other workspace routes retain their theme. */
-html[data-workspace-page] {
-  --overview-rail: 218px;
-  --overview-frame: #171718;
-  --overview-sidebar: #111112;
-  --overview-sidebar-line: #2a2a2c;
-  --overview-ink: #f3f2ef;
-  --overview-muted: #b6b4b1;
-  --overview-coral: #ff887a;
+.dashboard-focus {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  min-height: clamp(218px, 23vw, 302px);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: space-between;
+  padding: clamp(16px, 2.2vw, 29px);
+  gap: 18px;
+  border: 1px solid #5b69d6;
+  border-radius: 24px;
+  background: #101b8e;
+  color: #fff;
+  text-decoration: none;
 }
-html[data-workspace-page="dashboard"] body { background:var(--overview-frame); }
-
-html[data-workspace-page] .os-nav {
-  --bg:var(--overview-sidebar);
-  --surface:#1c1c1e;
-  --surface-2:#242426;
-  --border:var(--overview-sidebar-line);
-  --text:var(--overview-ink);
-  --text-secondary:var(--overview-muted);
-  --accent:var(--overview-coral);
-  --accent-soft:#332322;
-  background:var(--overview-sidebar);
-  color:var(--overview-ink);
+.dashboard-focus img,
+.dashboard-focus::after {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
 }
-html[data-workspace-page] .os-nav .brand { color:var(--overview-ink); }
-html[data-workspace-page] .os-nav .brand-logo { color:var(--overview-coral); }
-html[data-workspace-page] .os-nav .brand-word { font-weight:650; letter-spacing:-.02em; }
-html[data-workspace-page] .os-nav button:focus-visible,
-html[data-workspace-page] .os-nav a:focus-visible {
-  outline:2px solid var(--overview-coral);
-  outline-offset:-2px;
+.dashboard-focus img {
+  z-index: -2;
+  object-fit: cover;
+  object-position: center 54%;
 }
-html[data-workspace-page="dashboard"] #dashboard {
-  --overview-font: Manrope, ui-sans-serif, system-ui, -apple-system, "Segoe UI", "Overview Vazirmatn", sans-serif;
-  --overview-title: clamp(1.75rem, 1.35rem + 1.25vw, 2.25rem);
-  --overview-section: clamp(1.0625rem, .95rem + .35vw, 1.375rem);
-  font-family: var(--overview-font);
-  max-width:1536px;
-  padding:15px clamp(14px,2.1vw,30px) 72px;
+.dashboard-focus::after {
+  content: "";
+  z-index: -1;
+  background: linear-gradient(90deg, #091058c9 0%, #09105866 31%, transparent 65%),
+    linear-gradient(0deg, #07134eb3 0%, transparent 31%);
 }
-html[data-workspace-page="dashboard"] .dash-topbar {
-  display:flex;
-  align-items:center;
-  justify-content:space-between;
-  flex-direction:row;
-  flex-wrap:wrap;
-  gap:12px;
-  padding:0 0 11px;
-  margin-bottom:13px;
-  border-bottom:1px solid var(--overview-sidebar-line);
-  color:var(--overview-ink);
+[dir="rtl"] .dashboard-focus img,
+[dir="rtl"] .dashboard-focus::after { scale: -1 1; }
+.dashboard-focus-title {
+  color: inherit;
+  font: 400 clamp(38px, 4vw, 61px)/.95 var(--font-display);
 }
-html[data-workspace-page="dashboard"] .dash-topbar h1 {
-  margin:0;
-  color:var(--overview-ink);
-  font-family:inherit;
-  font-size:var(--overview-section);
-  font-weight:650;
-  line-height:1.3;
-  letter-spacing:-.02em;
-}
-html[data-workspace-page="dashboard"] .dash-dateline {
-  margin:0 0 5px;
-  gap:6px;
-  color:var(--overview-muted);
-  font-family:inherit;
-  font-size:12px;
-  font-weight:550;
-  line-height:1.45;
-  letter-spacing:0;
-  text-transform:none;
-}
-html[data-workspace-page="dashboard"] .weather-peek {
-  gap:8px;
-  padding:6px 9px;
-  inline-size:clamp(148px,19vw,196px);
-  min-block-size:38px;
-  border:1px solid #333335;
-  border-radius:8px;
-  background:#232325;
-  color:var(--overview-ink);
-}
-html[data-workspace-page="dashboard"] .weather-peek:hover { background:#2b2b2d; border-color:#4b4b4d; }
-html[data-workspace-page="dashboard"] #weather-peek-icon { inline-size:28px; block-size:27px; }
-html[data-workspace-page="dashboard"] .weather-peek-copy { gap:2px; }
-html[data-workspace-page="dashboard"] .weather-peek-copy strong { gap:6px; font-size:12px; }
-html[data-workspace-page="dashboard"] #weather-peek-temperature { font-size:12px; }
-html[data-workspace-page="dashboard"] #weather-peek-condition,
-html[data-workspace-page="dashboard"] .weather-peek-arrow { color:var(--overview-muted); }
-
-@media (min-width:901px) {
-  html[data-workspace-page] body { padding-inline-start:var(--overview-rail); }
-  html[data-workspace-page] .os-nav {
-    inline-size:var(--overview-rail);
-    padding:17px 11px 12px;
-    border-inline-end-color:var(--overview-sidebar-line);
-  }
-  html[data-workspace-page] .os-nav .nav-brand-row {
-    flex-wrap:wrap;
-    gap:10px;
-    padding:1px 5px 13px;
-  }
-  html[data-workspace-page] .os-nav .brand { gap:8px; }
-  html[data-workspace-page] .os-nav .brand-logo { inline-size:26px; block-size:26px; }
-  html[data-workspace-page] .nav-brand-actions {
-    margin-inline-start:0;
-    justify-content:flex-start;
-    gap:5px;
-  }
-  html[data-workspace-page] .os-nav .due-bell { flex-basis:28px; inline-size:28px; block-size:28px; }
-  html[data-workspace-page] .os-nav .log-nav { min-block-size:28px; padding:2px 6px; font-size:12px; }
-  html[data-workspace-page] .os-nav nav { gap:3px; }
-  html[data-workspace-page] .os-nav nav a {
-    min-block-size:35px;
-    padding:6px 10px;
-    gap:9px;
-    border-radius:7px;
-    color:var(--overview-muted);
-    font-size:12.5px;
-    font-weight:500;
-  }
-  html[data-workspace-page] .os-nav nav a:hover { background:#1e1e20; color:var(--overview-ink); }
-  html[data-workspace-page] .os-nav nav a[aria-current="page"] { background:#252527; color:var(--overview-ink); }
-  html[data-workspace-page] .os-nav nav a[aria-current="page"] svg { color:var(--overview-coral); }
-  html[data-workspace-page] #navTimer { color:var(--overview-coral); }
-  html[data-workspace-page] .nav-footer { margin-top:10px; padding-top:10px; }
-  html[data-workspace-page] .due-panel,
-  html[data-workspace-page][dir="rtl"] .due-panel {
-    inset-inline-start:calc(var(--overview-rail) + 12px);
-    inset-inline-end:auto;
-    width:min(340px,calc(100vw - var(--overview-rail) - 24px));
-  }
-}
-@media (max-width:560px) {
-  html[data-workspace-page="dashboard"] #dashboard { padding-inline:10px; padding-block-start:12px; }
-  html[data-workspace-page="dashboard"] .dash-topbar { gap:6px 10px; }
-  html[data-workspace-page="dashboard"] .dash-greeting { flex:1 1 152px; }
-  html[data-workspace-page="dashboard"] .weather-peek { inline-size:fit-content; max-inline-size:136px; }
-  html[data-workspace-page="dashboard"] .weather-peek-copy strong { flex-wrap:wrap; gap:0 5px; }
-  html[data-workspace-page="dashboard"] .weather-peek-arrow { display:none; }
-}
-
-html[data-workspace-page="dashboard"] body::before { background-image:none; }
-html[data-workspace-page="dashboard"] .plan-toolbar .plan-heading { color:var(--overview-ink); }
-html[data-workspace-page="dashboard"] .plan-toolbar .plan-eyebrow { color:var(--overview-muted); }
-
-@media (max-width:480px) {
-  html[data-workspace-page] .os-nav .log-nav:not(.is-running) {
-    display:grid;
-    place-items:center;
-    padding:0;
-    inline-size:36px;
-    min-block-size:36px;
-    font-size:0;
-  }
-  html[data-workspace-page] .os-nav .log-nav:not(.is-running)::before {
-    content:"";
-    inline-size:17px;
-    block-size:17px;
-    background:currentColor;
-    mask:center / contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='12' r='8.5' fill='none' stroke='black' stroke-width='1.7'/%3E%3Cpath d='M12 7.5V12l3 2' fill='none' stroke='black' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
-  }
-}
-
-html[data-workspace-page="dashboard"] .dashboard .due-banner { margin-block-end:17px; }
-/* Keep the same heading rhythm below the planner without changing nav type. */
-html[data-workspace-page="dashboard"] #dashboard :is(.score-summary h2, .card-title) {
-  font-family: inherit;
-  font-size: var(--overview-section);
-  font-weight: 670;
-  line-height: 1.32;
-  letter-spacing: -.02em;
-}
-html[data-workspace-page="dashboard"] #dashboard :is(.card-kicker, .metric-label, .score-part small) {
-  font-size: 12px;
-  font-weight: 600;
-  line-height: 1.45;
-  letter-spacing: .025em;
-}
-html[data-workspace-page="dashboard"] #dashboard :is(.metric-value, .score-part strong, .score-center strong) {
-  font-family: inherit;
+[dir="rtl"] .dashboard-focus-title { font-size: clamp(25px, 3.3vw, 42px); font-weight: 800; line-height: 1.2; }
+.dashboard-focus-title bdi {
+  display: block;
+  margin-block-start: 10px;
+  font: 580 15px/1.3 var(--font-sans);
   font-variant-numeric: tabular-nums;
 }
-/* The locale helper sets an important RTL font globally. Override it only in
-   Overview, so the existing sidebar and every other page remain unchanged. */
-html[data-workspace-page="dashboard"][lang="fa"] #dashboard {
-  --overview-font: "Overview Vazirmatn", Tahoma, "Segoe UI", sans-serif;
+.dashboard-focus-action {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: 39px;
+  gap: 8px;
+  padding: 7px 10px;
+  border: 1px solid #f4f3ff70;
+  border-radius: 999px;
+  background: #f0f3ff;
+  color: #10184f;
+  font-size: 12px;
+  font-weight: 660;
 }
-html[data-workspace-page="dashboard"][lang="fa"] #dashboard,
-html[data-workspace-page="dashboard"][lang="fa"] #dashboard :not(svg):not(svg *) {
-  font-family: var(--overview-font) !important;
-}
-html[lang="fa"] #dashboard :is(.dash-topbar h1, .plan-heading h2, .plan-item strong) {
-  line-height: 1.36;
-}
+.dashboard-focus:hover .dashboard-focus-action { background: #fff; color: #172fba; }
 
-/* Preserve the dashboard color hierarchy on light surfaces without fading small labels. */
-html[data-theme="light"][data-workspace-page="dashboard"] #dashboard {
-  --text-tertiary: #5e6a7c;
-  --accent: #116747;
-  --good: #116747;
-  --danger: #a03e24;
-  --warn: #775818;
+.dashboard .overview-planner {
+  --plan-panel: var(--surface);
+  --plan-header: var(--surface);
+  --plan-rail: var(--surface-2);
+  --plan-outline: var(--border);
+  --plan-weak: var(--card-hover);
+  --plan-text: var(--text);
+  --plan-muted: var(--text-secondary);
+  --plan-faint: var(--text-tertiary);
+  --plan-coral: var(--accent);
+  --plan-coral-wash: var(--accent-soft);
+  --plan-focus: var(--accent);
+  --plan-today: color-mix(in srgb, var(--accent) 6%, var(--surface));
+  --plan-item-bg: var(--surface-2);
+  --plan-item-border: var(--border);
+  --plan-item-hover: var(--card-hover);
+  --plan-marker: var(--text-tertiary);
+  margin-block-end: var(--gap);
 }
-html[data-theme="light"][data-workspace-page="dashboard"] #dashboard .growth-dim.is-empty .growth-dim-meta {
-  color: var(--text-tertiary);
+.dashboard .plan-layout { gap: 16px; }
+.dashboard :is(.plan-schedule, .plan-inbox, .dash-card, .dash-score) {
+  border-radius: 21px;
+  box-shadow: var(--shadow-card);
 }
-html[data-theme="light"][data-workspace-page="dashboard"] #dashboard .dash-disclosure {
-  background: var(--surface);
-  border: 1px solid var(--border);
+.dashboard .plan-rangebar,
+.dashboard .plan-inbox-header { background: var(--surface-2); }
+.dashboard .plan-inbox .plan-inbox-empty {
+  justify-items: start;
+  padding: 14px;
+  margin-block: 10px;
+  gap: 6px;
+  background: var(--surface-2);
   border-radius: 12px;
 }
-html[data-theme="light"][data-workspace-page="dashboard"] #dashboard .dash-disclosure > summary {
-  padding-inline: 12px;
+.plan-inbox-empty-icon {
+  display: grid;
+  place-items: center;
+  inline-size: 34px;
+  block-size: 34px;
+  margin-block-end: 2px;
+  border-radius: 50%;
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+.plan-inbox-empty-icon svg { inline-size: 20px; block-size: 20px; }
+.dashboard .plan-inbox-footer { margin-inline: 12px; padding-inline: 4px; color: var(--accent); }
+.dashboard :is(.score-summary h2, .card-title) {
+  font: 670 var(--overview-section)/1.32 var(--font-sans);
+  letter-spacing: -.025em;
+}
+.dashboard :is(.score-part small, .card-kicker) {
+  font-weight: 700;
+  letter-spacing: .045em;
+}
+.dashboard :is(.score-part strong, .score-center strong) { font-family: var(--font-sans); }
+.dashboard .dash-card .card-head {
+  padding-block-end: 12px;
+  border-block-end: 1px solid var(--border);
+}
+.dashboard .dash-metrics {
+  gap: 12px;
+  border: 0;
+  overflow: visible;
+  background: transparent;
 }
 
-/* Keep the weather summary readable on narrow phones. */
-@media (max-width: 560px) {
-  html[data-workspace-page="dashboard"] .dash-topbar { align-items: stretch; }
-  html[data-workspace-page="dashboard"] .weather-peek { inline-size: auto; max-inline-size: none; flex: 1 1 100%; justify-content: flex-start; }
-  html[data-workspace-page="dashboard"] .weather-peek-copy strong { justify-content: flex-start; }
-  html[data-workspace-page="dashboard"] .weather-peek-copy { min-width: 0; }
-  html[data-workspace-page="dashboard"] #weather-peek-condition { white-space: normal; overflow-wrap: anywhere; }
+.dashboard .metric-focus {
+  --tile-bg: #263dcd;
+  --tile-text: #fff;
+  --tile-muted: #e7ebff;
+  --tile-accent: #dce5ff;
+}
+.dashboard .metric-habit {
+  --tile-bg: #253b33;
+  --tile-text: #e8f8ee;
+  --tile-muted: #c5e0d0;
+  --tile-accent: #a4d5ba;
+}
+.dashboard .metric-goal {
+  --tile-bg: #3e3524;
+  --tile-text: #fff2d5;
+  --tile-muted: #ead9b5;
+  --tile-accent: #eac581;
+}
+.dashboard .metric-work {
+  --tile-bg: #2f3351;
+  --tile-text: #eff0ff;
+  --tile-muted: #d4d7f0;
+  --tile-accent: #c5caff;
+}
+[data-theme="light"] .dashboard .metric-habit {
+  --tile-bg: #e7f1e9;
+  --tile-text: #173a2d;
+  --tile-muted: #355749;
+  --tile-accent: #226246;
+}
+[data-theme="light"] .dashboard .metric-goal {
+  --tile-bg: #f8efdb;
+  --tile-text: #422d15;
+  --tile-muted: #63492a;
+  --tile-accent: #87551d;
+}
+[data-theme="light"] .dashboard .metric-work {
+  --tile-bg: #ebedfb;
+  --tile-text: #282e56;
+  --tile-muted: #494f77;
+  --tile-accent: #424e99;
+}
+.dashboard .dash-metrics .dash-metric {
+  position: relative;
+  padding: clamp(12px, 1.35vw, 20px);
+  border: 1px solid color-mix(in srgb, var(--tile-accent) 15%, var(--tile-bg));
+  border-radius: 22px;
+  background: var(--tile-bg);
+  color: var(--tile-text);
+  box-shadow: 0 2px 3px #10121e0a;
+}
+.dashboard .dash-metrics .dash-metric:hover {
+  border-color: color-mix(in srgb, var(--tile-accent) 58%, var(--tile-bg));
+  background: color-mix(in srgb, var(--tile-accent) 5%, var(--tile-bg));
+}
+.dashboard .dash-metrics .dash-metric:focus-visible { border-radius: 22px; }
+.dashboard .metric-top { justify-content: flex-start; gap: 9px; margin-block-end: 14px; }
+.dashboard .metric-top .metric-symbol {
+  inline-size: 30px;
+  block-size: 30px;
+  border-radius: 50%;
+  color: var(--tile-accent);
+  background: color-mix(in srgb, var(--tile-accent) 12%, var(--tile-bg));
+}
+.dashboard .metric-label {
+  color: var(--tile-text);
+  font-size: 14px;
+  font-weight: 590;
+  text-transform: none;
+  letter-spacing: 0;
+}
+.metric-reading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 5px 8px;
+  margin-block-start: 0;
+}
+.dashboard .metric-value-row { margin: 0; gap: 4px; white-space: normal; flex-wrap: wrap; }
+.dashboard .metric-value {
+  color: var(--tile-text);
+  font: 580 clamp(32px, 3.75vw, 54px)/1 var(--font-sans);
+}
+.dashboard .metric-unit,
+.dashboard .metric-delta { font-family: var(--font-sans); font-variant-numeric: tabular-nums; }
+.dashboard :is(.metric-unit, .metric-foot) { color: var(--tile-muted); }
+.dashboard .metric-delta {
+  padding: 3px 6px;
+  color: var(--tile-text);
+  background: color-mix(in srgb, var(--tile-accent) 11%, var(--tile-bg));
+  border-color: transparent;
+  white-space: normal;
+  text-align: center;
+  font-size: 10px;
+}
+.dashboard .metric-foot { min-height: 0; margin-block: 8px 11px; }
+.dashboard .metric-track {
+  flex: none;
+  height: 3px;
+  background: color-mix(in srgb, var(--tile-accent) 24%, var(--tile-bg));
+}
+.dashboard .metric-track span { background: var(--tile-accent); }
+.dashboard .dash-disclosure > summary { padding-inline: 12px; }
+
+.dashboard .plan-heading h2 {
+  font-family: var(--font-display);
+  font-weight: 400;
+}
+[dir="rtl"] .dashboard .plan-heading h2 { font-weight: 760; }
+.dashboard .plan-button { min-height: 42px; }
+.dashboard .due-banner { margin-block-end: 12px; }
+
+@keyframes dashboard-arrive {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .dash-greeting, .dashboard-focus, .dashboard .dash-metrics {
+    animation: dashboard-arrive .32s cubic-bezier(.22, 1, .36, 1) both;
+  }
+  .dashboard-focus { animation-delay: 45ms; }
+  .dashboard .dash-metrics { animation-delay: 80ms; }
+  .dashboard-focus img { transition: transform .42s cubic-bezier(.22, 1, .36, 1); }
+  .dashboard-focus:is(:hover, :focus-visible) img { transform: scale(1.035); }
+  .dashboard-focus-action { transition: background-color .18s, color .18s; }
+  .dashboard .dash-metric { transition: background .18s, border-color .18s, transform .18s; }
+  .dashboard .dash-metric:hover { transform: translateY(-2px); }
+}
+@media (max-width: 760px) {
+  .dashboard .dash-topbar { grid-template-columns: minmax(0, 1fr); gap: 13px; }
+  .dash-greeting { min-height: 0; padding-block: 5px; }
+  .dashboard .dash-topbar h1 { font-size: clamp(51px, 10vw, 75px); }
+  [dir="rtl"] .dashboard .dash-topbar h1 { font-size: clamp(34px, 8vw, 55px); }
+  .dashboard-shortcuts { margin-block-start: 15px; }
+  .dashboard .weather-peek { flex: 1 1 141px; max-inline-size: 207px; }
+  .dashboard .dash-metrics .dash-metric { border-radius: 16px; box-shadow: none; }
+  .dashboard-focus { min-height: 166px; }
+  .dashboard-focus img { object-position: center 56%; }
+  .dashboard .dash-metrics { gap: 8px; }
+  .dashboard .metric-top { gap: 6px; margin-block-end: 10px; }
+  .dashboard .metric-label { font-size: 12px; overflow-wrap: anywhere; }
+  .dashboard .metric-top .metric-symbol { inline-size: 24px; block-size: 24px; }
+  .dashboard .metric-symbol svg { inline-size: 15px; block-size: 15px; }
+  .dashboard .metric-value { font-size: clamp(28px, 7.5vw, 38px); }
+  .dashboard .metric-foot { flex: 1; min-height: 0; margin-block: 4px 7px; font-size: 11px; }
+  .dashboard .metric-delta { font-size: 11px; padding-inline: 5px; }
 }

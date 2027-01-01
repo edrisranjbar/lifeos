@@ -54,16 +54,29 @@ onBeforeUnmount(()=>{sceneLife.abort();window.clearInterval(sceneTimer)})
 <template>
   <Workspace :focus-scene="sceneStyle">
     <template #workspace-nav><WorkspaceNav :page="route.name as RouteName" :timer="timer"><span id="vue-due-nav" style="display:contents"/><span id="vue-log-nav" style="display:contents"/></WorkspaceNav></template>
-    <template #dashboard-greeting><DashboardGreeting /></template>
-    <template #dashboard-weather><DashboardWeather :active="route.name==='dashboard'" /></template>
-    <template #overview-planner><div id="vue-due-banner" style="display:contents"/><OverviewPlanner :active="route.name==='dashboard'" /></template>
+    <template #dashboard-greeting>
+      <DashboardGreeting><DashboardWeather :active="route.name==='dashboard'" /></DashboardGreeting>
+    </template>
+    <template #dashboard-focus>
+      <a href="#focus" class="dashboard-focus">
+        <img src="/assets/focus-dial.webp" width="1000" height="667" alt="" decoding="async">
+        <span class="dashboard-focus-title">{{ t('Focus') }} <bdi v-if="timer">{{ timer }}</bdi></span>
+        <span class="dashboard-focus-action">
+          {{ t('Go to Focus') }}
+        </span>
+      </a>
+    </template>
+    <template #dashboard-alerts><div id="vue-due-banner" style="display:contents"/></template>
     <template #dashboard-metrics>
-      <DashboardMetrics :active="route.name==='dashboard'"><template #time-log><div id="vue-log-overview" style="display:contents"/></template></DashboardMetrics>
+      <DashboardMetrics :active="route.name==='dashboard'">
+        <template #planner><OverviewPlanner :active="route.name==='dashboard'" /></template>
+        <template #time-log><div id="vue-log-overview" style="display:contents"/></template>
+      </DashboardMetrics>
     </template>
     <template #dashboard-tail><DashboardMail :active="route.name==='dashboard'"/></template>
     <template #focus><div id="vue-log-focus" style="display:contents"/><FocusRoute @timer="timer=$event" /></template>
     <template v-for="name in nativeSlots" #[name] :key="name">
-      <section class="lifeos-native-route" :data-lifeos-native-route="name" :hidden="route.name !== name">
+      <section class="lifeos-native-route" tabindex="-1" :data-lifeos-native-route="name" :hidden="route.name !== name">
         <component v-if="views[name]" :is="views[name]" :active="route.name === name" :params="state.targetsByRoute[name] ?? {}"
           :task-id="state.targetsByRoute[name]?.task" />
       </section>

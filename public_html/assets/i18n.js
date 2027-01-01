@@ -5,7 +5,7 @@
   const KEY = 'edi_language_v1';
   // Per-device hint so the first paint already has the right direction.
   const HINT = 'lifeos-language';
-  const VERSION = 'french-locale-2';
+  const VERSION = 'workspace-type-3';
   // Only list translations that this build actually ships.
   const LANGUAGES = [
     { code: 'en', name: 'English', dir: 'ltr', locale: null },
@@ -85,7 +85,7 @@
     });
     const style = document.createElement('style');
     // Inter and the display fonts have no Persian or Arabic letters.
-    style.textContent = 'html[dir=rtl] *:not(svg):not(svg *){font-family:Vazirmatn,Tahoma,"Segoe UI",sans-serif!important;letter-spacing:normal!important}';
+    style.textContent = 'html[dir=rtl] *:not(svg):not(svg *){font-family:var(--font-rtl,Vazirmatn),Tahoma,"Segoe UI",sans-serif!important;letter-spacing:normal!important}';
     document.head.append(link, style);
   }
 

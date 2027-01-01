@@ -1,5 +1,5 @@
 <script setup>
-defineProps({ item:{type:Object,required:true}, inbox:Boolean })
+defineProps({ item:{type:Object,required:true} })
 defineEmits(['open'])
 const {t,digits} = window.lifeOsI18n
 const kind = {todo:'Todo',kanban:'Kanban',goals:'Goals',finance:'Finance'}
@@ -13,6 +13,5 @@ const kind = {todo:'Todo',kanban:'Kanban',goals:'Goals',finance:'Finance'}
       <strong dir="auto" :title="item.title" data-i18n-skip>{{ item.title }}</strong>
       <small dir="auto" data-i18n-skip>{{ item.time ? digits(item.time) + ' · ' : '' }}{{ item.context || t(kind[item.source]) }}</small>
     </span>
-    <svg v-if="inbox" class="plan-item-arrow" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M5 15 15 5M6 5h9v9"/></svg>
   </button>
 </template>

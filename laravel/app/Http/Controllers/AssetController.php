@@ -17,7 +17,7 @@ final class AssetController
     private const MIME = [
         'html' => 'text/html; charset=utf-8', 'css' => 'text/css; charset=utf-8',
         'js' => 'application/javascript; charset=utf-8', 'mjs' => 'application/javascript; charset=utf-8',
-        'svg' => 'image/svg+xml', 'png' => 'image/png', 'jpg' => 'image/jpeg', 'jpeg' => 'image/jpeg',
+        'svg' => 'image/svg+xml', 'png' => 'image/png', 'webp' => 'image/webp', 'jpg' => 'image/jpeg', 'jpeg' => 'image/jpeg',
         'ico' => 'image/x-icon', 'woff' => 'font/woff', 'woff2' => 'font/woff2', 'ttf' => 'font/ttf',
         'mp3' => 'audio/mpeg', 'm4a' => 'audio/mp4', 'ogg' => 'audio/ogg', 'wav' => 'audio/wav',
     ];

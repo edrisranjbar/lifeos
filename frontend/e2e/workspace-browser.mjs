@@ -334,7 +334,14 @@ try {
     await nav('dashboard').click()
     await selected('dashboard').waitFor({state:'attached'})
     const overviewSidebar = await sidebar()
-    assert.equal(overviewSidebar[0], '218px')
+    assert.equal(overviewSidebar[0], await p.locator('html').evaluate(root =>
+      getComputedStyle(root).getPropertyValue('--workspace-rail').trim()))
+    await p.locator('.dashboard-shortcuts a[href="#todo"]').click()
+    await native('todo').locator(routes.todo).waitFor()
+    await nav('dashboard').click()
+    await p.locator('a.dashboard-focus[href="#focus"]').click()
+    await p.locator('#focus #start').waitFor()
+    await nav('dashboard').click()
     const frames = Object.keys(routes).map(id => 'iframe#' + id).join(',')
     const documentIdentity = await p.evaluate(() => performance.timeOrigin)
     for (const [id, selector] of Object.entries(routes)) {

@@ -93,7 +93,16 @@ defineExpose({refresh})
 </script>
 <template>
 <button ref="button" type="button" class="weather-peek" id="weather-open" aria-haspopup="dialog" aria-controls="weather-dialog" @click="open">
-  <span id="weather-peek-icon" aria-hidden="true"><WeatherIllustration v-if="current" :code="current.weather_code" :day="!!current.is_day" /></span><span class="weather-peek-copy"><strong><span id="weather-peek-location">{{ location }}</span><span id="weather-peek-temperature">{{ current?degrees(current.temperature_2m):'—°C' }}</span></strong><span id="weather-peek-condition">{{ condition }}</span></span><span class="weather-peek-arrow" aria-hidden="true">↗</span>
+  <span v-if="current" id="weather-peek-icon" aria-hidden="true">
+    <WeatherIllustration :code="current.weather_code" :day="!!current.is_day" />
+  </span>
+  <span class="weather-peek-copy">
+    <strong>
+      <span id="weather-peek-location">{{ location }}</span>
+      <span v-if="current" id="weather-peek-temperature">{{ degrees(current.temperature_2m) }}</span>
+    </strong>
+    <span id="weather-peek-condition">{{ condition }}</span>
+  </span>
 </button>
 <dialog ref="dialog" class="weather-dialog" id="weather-dialog" aria-labelledby="kish-weather-title" @close="closed">
   <div class="weather-dialog-toolbar"><span>{{ t('Weather forecast') }}</span><button type="button" id="weather-close" autofocus :aria-label="t('Close weather forecast')" @click="close">×</button></div>

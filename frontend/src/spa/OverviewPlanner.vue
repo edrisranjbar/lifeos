@@ -156,14 +156,14 @@ onBeforeUnmount(() => {
 <template>
   <section id="overview-planner" class="overview-planner" data-lifeos-overview-vue aria-labelledby="overview-planner-title">
     <div class="plan-toolbar">
-      <div class="plan-heading"><span class="plan-eyebrow">{{ t('Workspace') }}</span><h2 id="overview-planner-title">{{ t('Your schedule') }}</h2></div>
+      <div class="plan-heading"><h2 id="overview-planner-title">{{ t('Your schedule') }}</h2></div>
       <div class="plan-toolbar-actions">
         <label class="plan-search">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="10.5" cy="10.5" r="5.5"/><path d="m15 15 5 5"/></svg>
           <input id="overview-search" ref="search" v-model="query" type="search" :placeholder="t('Search schedule or inbox')" :aria-label="t('Search schedule or inbox')" aria-keyshortcuts="/" maxlength="120">
           <kbd aria-hidden="true">/</kbd>
         </label>
-        <a class="plan-button plan-calendar-link" href="#calendar">{{ t('Open Calendar') }} <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M5 15 15 5M6 5h9v9"/></svg></a>
+        <a class="plan-button plan-calendar-link" href="#calendar">{{ t('Open Calendar') }}</a>
       </div>
     </div>
     <div class="plan-layout">
@@ -205,19 +205,25 @@ onBeforeUnmount(() => {
         <p id="overview-finance-status" class="plan-notice" role="status" :hidden="!unavailable">{{ unavailable ? t('Financial dues unavailable. Refresh to retry.') : '' }}</p>
       </section>
       <aside class="plan-inbox" aria-labelledby="overview-inbox-title">
-        <div class="plan-inbox-header"><div><span class="plan-eyebrow">{{ t('Tasks') }}</span><h3 id="overview-inbox-title">{{ t('Inbox') }} <span id="overview-inbox-count">{{ number(inbox.length + overdue.length) }}</span></h3></div>
-          <a class="plan-icon-link" href="#todo" :aria-label="t('Open Todo')"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M5 15 15 5M6 5h9v9"/></svg></a></div>
+        <div class="plan-inbox-header"><div><h3 id="overview-inbox-title">{{ t('Inbox') }} <span id="overview-inbox-count">{{ number(inbox.length + overdue.length) }}</span></h3></div>
+        </div>
         <section id="overview-overdue" class="plan-overdue" aria-labelledby="overview-overdue-title" :hidden="!overdue.length">
           <h4 id="overview-overdue-title">{{ t('Overdue') }}</h4>
           <ol id="overview-overdue-list" class="plan-inbox-list">
-            <li v-for="item in overdue" :key="item.key"><OverviewPlanCard :item="item" inbox @open="open" /></li>
+            <li v-for="item in overdue" :key="item.key"><OverviewPlanCard :item="item" @open="open" /></li>
           </ol>
         </section>
         <ol id="overview-inbox-list" class="plan-inbox-list">
-          <li v-if="!inbox.length" class="plan-inbox-empty"><strong>{{ t(searchText ? 'No matching items' : 'Nothing in your inbox') }}</strong><span>{{ t(searchText ? 'Try another search.' : 'Unscheduled Todo items will appear here.') }}</span></li>
-          <li v-for="item in inbox" :key="item.key"><OverviewPlanCard :item="item" inbox @open="open" /></li>
+          <li v-if="!inbox.length" class="plan-inbox-empty">
+            <span class="plan-inbox-empty-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 13 7 6h10l3 7v5H4z"/><path d="M4 13h5l1 2h4l1-2h5"/></svg>
+            </span>
+            <strong>{{ t(searchText ? 'No matching items' : 'Nothing in your inbox') }}</strong>
+            <span>{{ t(searchText ? 'Try another search.' : 'Unscheduled Todo items will appear here.') }}</span>
+          </li>
+          <li v-for="item in inbox" :key="item.key"><OverviewPlanCard :item="item" @open="open" /></li>
         </ol>
-        <a href="#todo" class="plan-inbox-footer">{{ t('View Todo') }} <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M5 15 15 5M6 5h9v9"/></svg></a>
+        <a href="#todo" class="plan-inbox-footer">{{ t('View Todo') }}</a>
       </aside>
     </div>
   </section>
